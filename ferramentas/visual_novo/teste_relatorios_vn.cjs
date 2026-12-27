@@ -84,6 +84,24 @@ const comissoes = () => cena('relatorios/comissoes', {}, async (p, b) => {
   await p.evaluate(() => { const i = document.querySelector('[data-teste=relatorio] input[type=month]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ''); i.dispatchEvent(new Event('input', { bubbles: true })); }); await espera(700); confere('apagar o mês não derruba a tela', /Comissões/.test(await texto(p, PAINEL + 'h1')));
   await ir(p, 'markup'); await clicar(p, PAINEL + 'button', 'Licitações', 900); confere('markup: o funil filtra', /Olga Operadora/.test(await texto(p, PAINEL)) && !/Vera/.test(await texto(p, PAINEL)), await texto(p, PAINEL)); await clicar(p, PAINEL + 'button', 'Todos', 900); confere('markup: Todos os meses', /mes=todos/.test(await p.evaluate(() => location.hash)));
 });
+// 27/12/2026: quem não vê as comissões do RH, quem não vê valores, e a OP que já está em outra comissão
+const PRODUCAO = p => clicar(p, PAINEL + 'button', 'Produção, Serralheria', 1200), botaoPdf = p => p.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => /^Emitir documento/.test(x.innerText.trim())); return e && { travado: e.disabled, dica: e.title }; }, PAINEL + 'button');
+const comissoesAcesso = async () => {
+  await cena('relatorios/comissoes', { usuario: { perfil: 'Produção', abas_permitidas: ['relatorios'], permissoes_rh: [] }, antes: b => { b.T.rh_comissoes_fechamento = []; } }, async p => {
+    await PRODUCAO(p); confere('sem acesso às aprovadas: diz que não mostra', /não mostra as comissões aprovadas no RH/.test(await texto(p, PAINEL)) && /R\$/.test(await texto(p, PAINEL)) && !(await botaoPdf(p)).travado, await texto(p, PAINEL));
+    await clicar(p, PAINEL + 'button', 'A Faturar', 1200); confere('a faturar: ali ninguém é aprovado, sem aviso', !/não mostra as comissões/.test(await texto(p, PAINEL)));
+  });
+  await cena('relatorios/comissoes', { usuario: { ver_valores: false }, antes: b => { b.T.oples_valores = []; } }, async p => {
+    const v = await texto(p, PAINEL); confere('sem ver valores: avisa, mostra *** e trava o documento', /não tem "Ver valores"/.test(v) && /\*\*\*/.test(v) && !/R\$ ?[\d]/.test(v) && /D0918/.test(v) && (await botaoPdf(p)).travado, [v, await botaoPdf(p)]);
+    await PRODUCAO(p); const q = await texto(p, PAINEL); confere('sem ver valores, na produção: igual', /\*\*\*/.test(q) && !/R\$ ?[\d]/.test(q.replace(/sai R\$ 0,00/g, '')) && /D0917/.test(q) && (await botaoPdf(p)).travado && !/a conta de hoje dá outro/.test(q), q);
+    const l = await p.evaluate(s => [...document.querySelectorAll(s)].filter(e => /D0917/.test(e.textContent)).map(e => [...e.children].slice(7).map(c => c.textContent.trim()).join()), PAINEL + '.acn-com-tec tbody tr'); confere('sem ver valores: as quatro colunas de dinheiro com ***', l.length > 0 && l.every(x => x === '***,***,***,***'), l);
+  });
+  await cena('relatorios/comissoes', { antes: b => { b.T.rh_comissoes_fechamento.push({ id: 'f2', tecnico_id: b.T.rh_funcionarios[4].id, tecnico_nome: 'Lia Sem Custo', status: 'aprovado', aprovado_por: 'Rita do RH', mes: 1, ano: 2020, detalhes: [{ id: b.T.oples.find(o => /D0918/.test(o.opl)).id }] }, { ...b.T.rh_comissoes_fechamento[0], id: 'f3', tecnico_id: b.T.rh_funcionarios[3].id, tecnico_nome: 'Otto Terceiro', total_comissao: 321 }); } }, async p => {
+    await PRODUCAO(p); const c = await p.evaluate(s => [...document.querySelectorAll(s)].map(e => e.innerText.replace(/\s+/g, ' ')), PAINEL + '.acn-com-tec'); confere('o relatório avisa a comissão em dobro, só em quem repete', c.filter(x => /Comissão em dobro: D0918\.2612 já entrou na comissão de Lia Sem Custo aprovada em Jan\/2020/.test(x)).length === 1, c);
+    const c0 = (await texto(p, PAINEL)).replace(/\u00a0/g, ' '); confere('o relatório diz quem foi aprovado e sumiu do mês', /sem nenhuma OP ou OS no mês: Otto Terceiro \(R\$ 321,00\)/.test(c0), c0.slice(0, 600));
+    confere('com acesso e com valores: nada mudou', /Aprovado por Rita do RH/.test(c.join()) && !/não mostra as comissões|\*\*\*/.test(await texto(p, PAINEL)) && !(await botaoPdf(p)).travado);
+  });
+};
 const permissao = () => cena('relatorios', { usuario: { perfil: 'Produção', abas_permitidas: ['relatorios'], pode_ver_valores: false, permissoes_rh: [] } }, async p => {
   const l = await texto(p, LISTA); confere('quem não pode não vê Markup nem Custo da mão de obra', !/Markup|Custo da mão/.test(l) && /Comissões/.test(l), l);
   await ir(p, 'custohora'); confere('nem pelo endereço', !/Custo da mão/.test(await texto(p, PAINEL + 'h1')), await texto(p, PAINEL + 'h1'));
@@ -115,7 +133,7 @@ for (const [n, o] of Object.entries(TAM)) layout['layout-' + n] = () => cena('re
 });
 (async () => {
   if (RETRATO) { fs.writeFileSync(ARQ, JSON.stringify({ dia: D.HOJE, ...(await retratos()) }, null, 1)); console.log('retrato gravado', erros); return; }
-  const partes = { retrato, navegar, comissoes, 'comissoes-lote': comissoesLote, 'comissoes-tipo': comissoesTipo, 'comissoes-mes': comissoesMes, permissao, falhas, dashboard, ...layout }, fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
+  const partes = { retrato, navegar, comissoes, 'comissoes-lote': comissoesLote, 'comissoes-tipo': comissoesTipo, 'comissoes-mes': comissoesMes, 'comissoes-acesso': comissoesAcesso, permissao, falhas, dashboard, ...layout }, fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
   await Promise.all(Array.from({ length: +process.env.JUNTOS || 4 }, async () => { for (let x; (x = fila.shift());) try { await x[1](); } catch (e) { erros.push(x[0] + ' parou: ' + e.message); } }));
   for (const e of erros) console.log('FALHA', e); console.log(certos + ' conferências certas, ' + erros.length + ' falha(s)'); process.exit(erros.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

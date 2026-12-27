@@ -1,4 +1,5 @@
 import { departamentoPrincipal } from './RhDepartamentos';
+import { fraseDosSemItem, frasesDasRepetidas } from './ComissaoEmDobro';
 import { aprovadoComOutroValor } from './RhComum';
 import { CABECA_DO_PDF, COR_DO_PDF } from './VisualNovoImpresso';
 
@@ -139,9 +140,10 @@ const ORDEM_DEPTO = ['PRODUÇÃO', 'SERRALHERIA'];
 /**
  * `tecnicos`: o que a tela calculou ({ tecnicoNome, func, incideEm, percentual, ops, oss, totalBase, totalComissao }; cada item com base e papel).
  * `grupos`: o quadro de OP/OS por técnico, dupla e equipe. `semTecnico`: OP/OS do período que nenhum técnico foi apontado.
- * `aprovados`: os fechamentos já aprovados do mês (tecnico_id → { aprovado_por, aprovado_em }).
+ * `aprovados`: os fechamentos já aprovados do mês (tecnico_id → { aprovado_por, aprovado_em }). `semAprovacoes`: eles não foram lidos ('acesso' = quem emite não os vê; 'periodo' = cálculo por datas, que não é um mês), então ninguém sai como "Em cálculo".
+ * `jaPagas`: por técnico, a OP/OS que já está em outra comissão aprovada (ComissaoEmDobro.ts). `semItem`: { lista, mes, ano } de quem foi aprovado e hoje não tem nada no mês.
  */
-export function montarModeloTecnicos({ periodo, situacao, origem, tecnicos, grupos = [], semTecnico = [], aprovados = {}, emitidoPor, agora = new Date() }: ParametrosDoModelo) {
+export function montarModeloTecnicos({ periodo, situacao, origem, tecnicos, grupos = [], semTecnico = [], aprovados = {}, semAprovacoes = '', jaPagas = {}, semItem = null, emitidoPor, agora = new Date() }: ParametrosDoModelo) {
   const comissaoDoItem = (i: Solto, t: Solto) => (i.papel === 'apoio' ? i.base * 0.001 : i.base * (Number(t.percentual) || 0) / 100);
   // 14/10/2026: o departamento vem da lista do RH (departamentoPrincipal), não mais do texto livre, que misturava nome de empresa de prestador e grafias (RADIO)
   const depto = (t: Solto) => String(departamentoPrincipal(t.func, ORDEM_DEPTO)).trim().toUpperCase() || 'SEM DEPARTAMENTO';
@@ -164,7 +166,7 @@ export function montarModeloTecnicos({ periodo, situacao, origem, tecnicos, grup
       id: t.tecnicoId, nome: t.tecnicoNome, cargo: t.func?.cargo || '', depto: depto(t),
       regra: `${pct(t.percentual)} sobre ${t.incideEm}`, semPercentual: semPercentual(t.percentual),
       qtdOp: t.ops.length, qtdOs: t.oss.length, base: r2(t.totalBase), comissao: r2(t.totalComissao),
-      situacao: apr ? `Aprovado por ${apr.aprovado_por}${apr.aprovado_em ? ` em ${dataBR(apr.aprovado_em)}` : ''}${outro !== null ? ` no valor de ${reais(outro)} (a conta de hoje dá ${reais(r2(t.totalComissao))})` : ''}` : (semPercentual(t.percentual) && !itens.some((i: Solto) => i.papel === 'apoio') ? 'Sem percentual cadastrado' : 'Em cálculo'),
+      situacao: apr ? `Aprovado por ${apr.aprovado_por}${apr.aprovado_em ? ` em ${dataBR(apr.aprovado_em)}` : ''}${outro !== null ? ` no valor de ${reais(outro)} (a conta de hoje dá ${reais(r2(t.totalComissao))})` : ''}` : (semPercentual(t.percentual) && !itens.some((i: Solto) => i.papel === 'apoio') ? 'Sem percentual cadastrado' : semAprovacoes ? 'Aprovação não conferida' : 'Em cálculo'),
       head: HEAD, body: itens.map((i: Solto) => linhaDe(i, t)),
       subtotal: ['', '', '', '', '', '', '', `Subtotal (${itens.length})`, '', '', reais(t.totalBase), reais(t.totalComissao)],
     };
@@ -213,11 +215,17 @@ export function montarModeloTecnicos({ periodo, situacao, origem, tecnicos, grup
     })),
     atencao: semTecnico.length ? {
       titulo: `ATENÇÃO — ${semTecnico.length} OP/OS com faturamento no período SEM técnico apontado (não geram comissão de produção)`,
-      info: 'Aponte quem trabalhou em "👥 Equipe" da OP/OS (Produção) e calcule de novo.',
+      info: 'Aponte quem trabalhou em "Equipe" da OP/OS (Produção) e calcule de novo.',
       head: ['Tipo', 'Nº', 'Cliente', 'NF', 'Produção concluída', 'NF emitida em', 'Valor total'],
       body: semTecnico.map((i: Solto) => [i.tipo, i.numero || '—', i.cliente || '—', [i.nf, i.nf_servico ? `NFS-e ${i.nf_servico}` : ''].filter(Boolean).join(' · ') || '—', dataBR(i.data_conclusao), dataHoraBR(i.data_faturamento), reais(i.valor_total)]),
     } : null,
-    avisos: semPct.length ? [`Técnico(s) com OP/OS mas sem percentual de comissão cadastrado (comissão R$ 0,00 como responsável): ${semPct.map((l: Solto) => l.nome).join(', ')}.`] : [],
+    avisos: [
+      ...tecnicos.filter((t: Solto) => jaPagas[t.tecnicoId]?.length).map((t: Solto) => `COMISSÃO EM DOBRO — ${t.tecnicoNome}: ${frasesDasRepetidas(jaPagas[t.tecnicoId]).join('; ')}.`),
+      ...(semItem?.lista.length ? [fraseDosSemItem(semItem.lista, semItem, reais).replace(/^a/, 'A') + '.'] : []),
+      ...(semAprovacoes === 'acesso' ? ['Quem emitiu este documento não tem acesso às comissões aprovadas no RH: ele não diz quem já foi aprovado.'] : []),
+      ...(semAprovacoes === 'periodo' ? ['Cálculo por datas: este documento não diz quem já foi aprovado, nem se alguma OP já entrou na comissão de um mês.'] : []),
+      ...(semPct.length ? [`Técnico(s) com OP/OS mas sem percentual de comissão cadastrado (comissão R$ 0,00 como responsável): ${semPct.map((l: Solto) => l.nome).join(', ')}.`] : []),
+    ],
     totais: { base: totalBase, comissao: totalComissao, tecnicos: lista.length, semTecnico: semTecnico.length },
     arquivo: `Comissoes_Producao_${String(periodo).replace(/[^\w]+/g, '_')}.pdf`,
   };
@@ -263,7 +271,7 @@ export async function emitirDocumento(modelo: ModeloDoDocumento, { salvar = true
   texto(modelo.emitido, { tam: 8, cor: COR_DO_PDF.apagado });
   y += 1;
   modelo.criterio.forEach((c: string) => texto(c, { tam: 8, cor: COR_DO_PDF.apagado }));
-  (modelo.avisos || []).forEach((a: string) => texto(`⚠ ${a}`, { tam: 8, negrito: true, cor: COR_DO_PDF.atencao }));
+  (modelo.avisos || []).forEach((a: string) => texto(`ATENÇÃO: ${a}`, { tam: 8, negrito: true, cor: COR_DO_PDF.atencao }));
   y += 2;
 
   // resumo

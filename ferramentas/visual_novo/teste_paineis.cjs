@@ -201,6 +201,22 @@ async function mencoesIrmas() {
   } finally { await t.browser.close(); }
 }
 
+/** 27/12/2026: o ✕ e a ida ao registro fechavam o painel com a resposta escrita dentro. */
+async function mencoesSair() {
+  let segurar = false; const t = await sistema({ escritaSimulada: (url, metodo) => { const r = ACEITA_RESPOSTA.escritaSimulada(url, metodo); return segurar && metodo === 'POST' && /crm_historico/.test(url) ? new Promise(ok => setTimeout(() => ok(r), 2500)) : r; } }), p = t.page, dialogo = async () => (await textos(p, '.acn-dialogo')).join(), nao = () => clicar(p, '.acn-dialogo button.secundario');
+  try {
+    await abrirPainel(p, 'Menções'); await clicar(p, '.acn-gav .acn-fechar'); confere('Menções, sair: sem resposta escrita o ✕ fecha direto', !await ver(p, '.acn-gav') && !await dialogo());
+    await abrirPainel(p, 'Menções'); await cartao(p, 'Suporte'); await clicar(p, '[data-prova] button', 'Responder'); await p.type('.acn-men-resposta textarea', 'Quase pronta');
+    await clicar(p, '.acn-gav .acn-fechar'); confere('Menções, sair: o ✕ pergunta', /uma resposta escrita e não enviada.*descartar/.test(await dialogo()), await dialogo()); await nao(); confere('Menções, sair: desistir mantém o painel e o texto', await ver(p, '.acn-gav-mencao') && await p.evaluate(() => document.querySelector('.acn-men-resposta textarea').value) === 'Quase pronta');
+    const antes = await hash(p); await cartao(p, 'Vale Azul'); await clicar(p, '[data-prova] button', 'CRM'); confere('Menções, sair: ir ao registro pergunta', /descartar/.test(await dialogo()) && await hash(p) === antes && !gravou(t, '/mencoes', /"lida":true/), [await dialogo(), await hash(p)]); await nao();
+    await p.evaluate(() => [...document.querySelectorAll('.acn-men-desc.link')].find(e => e.innerText.includes('Suporte')).click()); await espera(400); confere('Menções, sair: abrir por cima também', /descartar/.test(await dialogo()), await dialogo()); await nao();
+    await fora(p); const n = await p.evaluate(() => document.querySelectorAll('.acn-dialogo').length); confere('Menções, sair: clicar fora pergunta uma vez só', n === 1, n); await p.evaluate(() => [...document.querySelectorAll('.acn-dialogo button')].find(b => /sem salvar|descartar/i.test(b.innerText)).click()); await espera(700); confere('Menções, sair: e fecha', !await ver(p, '.acn-gav') && !await dialogo(), await dialogo());
+    await abrirPainel(p, 'Menções'); await cartao(p, 'Vale Azul'); await clicar(p, '[data-prova] button', 'Responder'); await p.type('.acn-men-resposta textarea', 'Indo');
+    segurar = true; await clicar(p, '.acn-men-resposta button', 'Enviar resposta'); await clicar(p, '.acn-gav .acn-fechar'); confere('Menções, sair: com a resposta indo, diz isso em vez de falar em descartar', /ainda está sendo enviada/.test(await dialogo()) && !/descartar/.test(await dialogo()), await dialogo()); await nao(); confere('Menções, sair: e esperar mantém o painel', await ver(p, '.acn-gav-mencao') && !await dialogo()); await espera(3500); segurar = false; confere('Menções, sair: e ela foi', gravou(t, '/crm_historico', /Indo/)); await clicar(p, '.acn-gav .acn-fechar'); confere('Menções, sair: enviada, o ✕ fecha direto', !await ver(p, '.acn-gav') && !await dialogo(), await dialogo());
+    await abrirPainel(p, 'Menções'); await cartao(p, 'Vale Azul'); await clicar(p, '[data-prova] button', 'Responder'); await p.type('.acn-men-resposta textarea', 'Outra'); await clicar(p, '[data-prova] button', 'CRM'); await p.evaluate(() => [...document.querySelectorAll('.acn-dialogo button')].pop().click()); confere('Menções, sair: confirmar leva ao registro', await avisou(p, /abrir o card: não o encontrei/) && !await ver(p, '.acn-gav-mencao'), [await dialogo(), await lerAlertas(p)]);
+  } finally { await t.browser.close(); }
+}
+
 /** 27/12/2026: a conversa que chegou com a pessoa fora conta como não lida; no primeiro uso do chat neste navegador, o histórico não. */
 async function chatNovas() {
   const numero = p => p.$eval('.acn-chat-fab', e => e.getAttribute('aria-label'));
@@ -390,7 +406,7 @@ async function janelas(nome, largura, altura, toque, usuario) {
 }
 
 (async () => {
-  const partes = { mencoes, 'mencoes-enviada': mencoesEnviada, 'mencoes-resolvida': mencoesResolvida, avisos, analises, compras, chat, 'chat-ao-entrar': chatAoEntrar, 'chat-novas': chatNovas, 'mencoes-irmas': mencoesIrmas, recados, contatos, falhas };
+  const partes = { mencoes, 'mencoes-enviada': mencoesEnviada, 'mencoes-resolvida': mencoesResolvida, avisos, analises, compras, chat, 'chat-ao-entrar': chatAoEntrar, 'chat-novas': chatNovas, 'mencoes-irmas': mencoesIrmas, 'mencoes-sair': mencoesSair, recados, contatos, falhas };
   for (const n of Object.keys(PERFIS)) for (const x of ['gavetas', 'chat', 'janelas']) partes[`layout-${n}-${x}`] = () => layout(n, x);
   const so = (process.env.SO || '').split(',').filter(Boolean);
   const quais = Object.keys(partes).filter(k => !so.length || so.includes(k) || so.includes(k.split('-')[0]));

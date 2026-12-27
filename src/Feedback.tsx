@@ -127,11 +127,12 @@ export function perguntarSaida(o: { podeSalvar: boolean; salvarDesligado: boolea
   });
 }
 
-export function confirmar(mensagem: unknown): Promise<boolean> {
+/** `perigo` = sai em vermelho mesmo sem uma palavra de risco no texto (pagar em dobro, 27/12/2026). */
+export function confirmar(mensagem: unknown, perigo = false): Promise<boolean> {
   if (jaRespondido) return Promise.resolve(true);
   return new Promise(resolve => {
     const texto = String(mensagem ?? '');
-    pedidos = [...pedidos, { id: ++seq, tipo: 'confirmar', texto, perigo: RE_PERIGO.test(texto), resolver: resolve, ...guardarFoco() }];
+    pedidos = [...pedidos, { id: ++seq, tipo: 'confirmar', texto, perigo: perigo || RE_PERIGO.test(texto), resolver: resolve, ...guardarFoco() }];
     avisar();
   });
 }

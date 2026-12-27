@@ -178,12 +178,18 @@ O quadro traz os arquivos principais; a lista inteira de cada tela sai do `arqui
 - Menções: responder pergunta antes de descartar a resposta escrita em outra menção do mesmo registro.
 - RH, Técnicos: a folha impressa diz quando os dados foram lidos e o que faltou.
 
-**Ficaram da última conferência, ainda NÃO corrigidos (27/12/2026), para o Matheus decidir:**
+**Os quatro pontos da última conferência, corrigidos em 27/12/2026 a pedido do Matheus:**
 
-- RH, Comissões: técnico aprovado que depois sai da equipe da OP (ou a nota muda de mês) some da tela, e a mesma OP pode ser aprovada para outra pessoa ou em outro mês. Precisa avisar quando a OP já está numa comissão aprovada.
-- Relatórios, Comissões da produção: quem tem Relatórios sem acesso às comissões do RH vê "Em cálculo" para quem já foi aprovado; e quem não tem "Ver valores" vê as OPs como R$ 0,00.
-- RH, Técnicos: sem os colaboradores lidos, a folha sai com todos como "não cadastrado".
-- Menções: o ✕ e o botão que leva ao registro fecham o painel e perdem a resposta escrita, sem perguntar.
+- RH, Comissões: a OP que já está em outra comissão aprovada (a nota mudou de mês depois da aprovação, ou a pessoa entrou no lugar de quem já recebeu) aparece em vermelho na lista, na ficha, no relatório e no PDF, e o Aprovar pergunta antes. Quem divide a OP não é acusado. Quem foi aprovado e ficou sem nada no mês também aparece. Regra em `ComissaoEmDobro.ts`.
+- Relatórios, Comissões: quem não vê as aprovadas do RH lê que não dá para saber, e o PDF diz "Aprovação não conferida"; quem não tem "Ver valores" vê *** no lugar do dinheiro, com o PDF travado.
+- RH, Técnicos: sem a leitura dos colaboradores, a tela e a folha dizem "cadastro não lido"; quem foi desligado aparece como desligado, e não como "não cadastrado".
+- Menções: o ✕, o clique fora e a ida ao registro perguntam antes de perder a resposta escrita.
+- PDF das comissões: os avisos saíam com as letras espaçadas e passavam da borda da folha (sinais que a letra do PDF não tem).
+
+**Achados na revisão desses quatro, ainda NÃO corrigidos, para o Matheus decidir:**
+
+- Análises: o ✕ e o "Abrir no CRM / Abrir Licitações" fecham o painel e perdem a observação ou o parecer escrito, sem perguntar; e, depois de concluir um setor com observação, o clique fora diz que o texto "ainda não foi gravado", com ele já gravado.
+- Avisos de Compras: o ✕ e os dois atalhos do alto perdem a posição da entrega ou o motivo escrito, sem perguntar.
 
 ## 7. Decisões tomadas sozinho (para o usuário rever)
 

@@ -242,6 +242,8 @@ const temAlgumaAba = (usuarioAtual: UsuarioParcial, ids: string[]): boolean => {
   const abas = usuarioAtual?.abas_permitidas;
   return !Array.isArray(abas) || abas.length === 0 || ids.some(id => abas.includes(id));
 };
+/** Ver as comissões aprovadas no RH (27/12/2026): a mesma conta do banco (`pode_ver_comissoes`). Quem não vê recebe a lista VAZIA, sem erro: a tela não pode dizer que ninguém foi aprovado. */
+export const podeVerComissoesAprovadas = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['rh']) || (Array.isArray(usuarioAtual?.permissoes_rh) && usuarioAtual.permissoes_rh.includes('comissoes_tecnicos'));
 /** Abrir um pedido de frete pela janela da OP (24/12/2026): só quem tem a aba Logística; para os outros a faixa mostra a situação sem virar atalho. */
 export const podeAbrirFrete = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['logistica']);
 /** Roteiro de montagem (R1, 27/12/2026, decisão do Matheus): quem escreve é a aba Engenharia e o Admin (o banco confere em roteiro_ator). */

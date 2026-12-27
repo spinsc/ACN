@@ -282,6 +282,14 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
     const n = comResposta(lista);
     return !n || await confirmar(n === 1 ? 'Há uma resposta escrita e não enviada. Marcar como resolvida e descartar a resposta?' : `Há ${n} respostas escritas e não enviadas. Marcar como resolvidas e descartar as respostas?`);
   };
+  // 27/12/2026: o ✕, o clique fora e a ida ao registro desmontam o painel; a resposta escrita sumia sem aviso
+  const podeSair = async () => {
+    const n = comResposta(Object.values(rascunhos.current).filter(m => !enviando[m.id]));
+    // a que já está indo vai ser gravada mesmo com o painel fechado: não se fala em descartar
+    if (!n && Object.values(enviando).some(Boolean)) return confirmar('A resposta ainda está sendo enviada. Sair assim mesmo? Ela continua indo, mas se o envio falhar o texto se perde.');
+    return !n || await confirmar(`Há ${n === 1 ? 'uma resposta escrita e não enviada' : n + ' respostas escritas e não enviadas'}. Sair das menções e descartar ${n === 1 ? 'a resposta' : 'as respostas'}?`);
+  };
+  const fechar = async () => { if (await podeSair()) onClose?.(); };
   const semResposta = (lista: Mencao[]) => setTextosResposta(prev => ({ ...prev, ...Object.fromEntries(lista.map(m => [m.id, ''])) }));
 
   const marcarResolvida = async (m: Mencao) => {
@@ -352,7 +360,11 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
   // a aba genérica). Guarda num global além de disparar o evento porque, se a aba
   // ainda não estiver montada, o listener do componente de destino só existe DEPOIS
   // que ele montar — o global é lido no mount pra cobrir esse caso.
-  const abrirRegistro = (m: Mencao) => {
+  const abrirRegistro = async (m: Mencao) => {
+    // 04/11/2026: a viagem de quem não tem a aba Viagens abre por cima (ViagemDoEndereco); trocar de aba levaria a uma tela que a pessoa não tem
+    const trocaDeTela = !!m.aba_destino && !!onNavigate && !(m.contexto === 'viagem' && !permissoesDaViagem(currentUser).base);
+    const abrePorCima = !!m.contexto_id && (m.contexto === 'op' || (m.contexto === 'demanda_avulsa' && ehCodigoInterno(m.contexto_id)));
+    if ((trocaDeTela || abrePorCima) && !await podeSair()) return;
     if (!m.lida) marcarLida(m);
     // 25/11/2026 (plano de endereços e rotas, Fase 2): a menção de OP abre a janela da OP pelo endereço (`#/op/<número>`), por cima da tela em que a pessoa está, em qualquer
     // setor (antes só a tela da Produção a abria; nas outras o clique só trocava de aba). O painel fecha, como ao trocar de tela nas outras menções.
@@ -372,13 +384,11 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
       }
     }
     // 03/11/2026: a demanda avulsa gravava o setor ('comercial') como aba, mas a tela do Comercial é a aba 'crm': 'comercial' levava a uma tela vazia
-    // 04/11/2026: a viagem de quem não tem a aba Viagens abre por cima (ViagemDoEndereco); trocar de aba levaria a uma tela que a pessoa não tem
-    const viagemSemAba = m.contexto === 'viagem' && !permissoesDaViagem(currentUser).base;
-    if (m.aba_destino && onNavigate && !viagemSemAba) onNavigate(m.aba_destino === 'comercial' ? 'crm' : m.aba_destino);
+    if (trocaDeTela) onNavigate!(m.aba_destino === 'comercial' ? 'crm' : m.aba_destino!);
   };
 
   return (
-    <GavetaVn titulo="Minhas menções" icone={mdiAt} className="acn-gav-mencao" onFechar={onClose}
+    <GavetaVn titulo="Minhas menções" icone={mdiAt} className="acn-gav-mencao" onFechar={fechar}
       sub={pendentesGlobal > 0 ? `${pendentesGlobal} pendente(s) — ainda não resolvida(s)` : 'Nenhuma menção pendente'}
       acoes={(naoLidasCount > 0 || pendentesCount > 0) && (
         <>
