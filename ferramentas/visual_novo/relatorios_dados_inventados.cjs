@@ -77,3 +77,4 @@ function criar() {
   return { T, falha, pedidos, ler };
 }
 module.exports = { criar, HOJE, MES, id };
+module.exports.simular = criar().ler;   // para a auditoria de layout (DADOS=…)
