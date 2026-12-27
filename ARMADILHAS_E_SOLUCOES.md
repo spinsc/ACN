@@ -2,6 +2,12 @@
 
 Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
 
+### [27/12/2026] Prazo gravado só com o dia numa coluna que tem hora
+
+- **Sintoma:** ao fazer a demanda vencer pelo dia do calendário, a demanda de fabricação que nasce da liberação do PCP apareceria com a data da véspera e "Vencida" no próprio dia do prazo.
+- **Causa Raiz:** `demandas_avulsas.prazo` é data com hora. As telas gravam ao meio-dia, mas a liberação do kiting (`gerarDemandasFabricacao`) mandava só `AAAA-MM-DD`, que o banco guarda à meia-noite de Londres, 21h do dia anterior em Brasília. Quem achou foi a revisão independente, não os testes.
+- **Regra de Prevenção:** prazo de demanda se grava por `prazoAoMeioDia` (`PrazoDaDemanda.ts`), nunca só o dia. Antes de mudar como uma data é lida, procure TODOS os lugares que a gravam.
+
 ### [27/12/2026] "Sem OP" que tinha OP: o número se escreve de muitos jeitos
 
 **Sintoma:** uma lista entregue ao usuário dizia que quase 30 cards não tinham OP; quase todos tinham. Depois apareceram vendas contadas em dois cards (e uma em duas OPs).

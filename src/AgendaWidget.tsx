@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { bancoCalendario as supabase } from './banco';
 import { confirmar } from './Feedback';
+import { marcarBlocoGravado } from './JanelaFecharFora';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import { mdiAccountOutline, mdiCalendarOutline, mdiCheck, mdiClockOutline, mdiEyeOffOutline, mdiEyeOutline, mdiPlus, mdiTrashCanOutline } from '@mdi/js';
 import Icone from './Icone';
@@ -91,6 +92,10 @@ function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor:
   // 07/12/2026: fotos e vídeos. `novos` sobem na hora de salvar; o que já subiu fica em `anexos` se a gravação precisar ser repetida.
   const [anexos, setAnexos] = useState<AnexoDaAgenda[]>([]);
   const [novos, setNovos] = useState<File[]>([]);
+  // 27/12/2026: a agenda fica dentro do painel do SAC e das Licitações, que continua na tela depois que este formulário fecha (salvo ou cancelado).
+  // Sem isto o painel seguia com "algo por salvar" e perguntava ao trocar de item. Tem de ser antes de o formulário sair da tela, por isso useLayoutEffect.
+  const raiz = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { const f = raiz.current; return () => marcarBlocoGravado(f); }, []);
 
   const salvar = async () => {
     if (!titulo.trim() || !dataHora || emAndamento.current) return;
@@ -125,7 +130,7 @@ function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor:
   };
 
   return (
-    <div className="acn-vag-form">
+    <div ref={raiz} className="acn-vag-form">
       <h3>Novo compromisso</h3>
       <div className="acn-vag-campos">
         <label className="acn-vag-campo"><span className="acn-label">Título *</span>

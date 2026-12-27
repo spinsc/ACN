@@ -468,6 +468,8 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
       if (!atual || (s.criado_em || '') > (atual.criado_em || '')) seen.set(outroId, s);
     }
     const finalList = [...seen.values(), ...grupos];
+    // 27/12/2026: quem lê logo depois (a contagem de não lidas ao entrar) precisa da lista já; pelo efeito ela só valia no desenho seguinte, e o selo e a prévia esperavam até 30 s
+    salasRef.current = finalList;
     setSalas(finalList);
     if (salaAtivaRef.current) {
       const atualizada = finalList.find(s => s.id === salaAtivaRef.current!.id);

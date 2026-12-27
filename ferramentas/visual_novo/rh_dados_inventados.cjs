@@ -65,7 +65,8 @@ function criar({ verTodos = true, ehRh = true, meu = false } = {}) {
     if (t === 'rh_departamentos') return certo(b.deptos); if (t === 'rh_cargos') return certo(b.cargos);
     const doFunc = eq(url, 'funcionario_id'), so = l => certo(doFunc ? l.filter(x => x.funcionario_id === doFunc) : l);
     if (t === 'rh_funcionario_departamentos') return so(b.depVinc); if (t === 'rh_funcionario_cargos') return so(b.carVinc);
-    if (t === 'rh_lancamentos') return certo(b.lancs); if (t === 'rh_autorizacoes') return certo(b.auts); if (t === 'rh_comissoes_fechamento') return certo(b.fechamentos);
+    const mil = l => { const de = +((u.match(/[?&]offset=(\d+)/) || [])[1] || 0); return certo(l.slice(de, de + 1000)); };   // o banco corta em 1.000 linhas por pedido
+    if (t === 'rh_lancamentos') return mil(b.lancs); if (t === 'rh_autorizacoes') return mil(b.auts); if (t === 'rh_comissoes_fechamento') return certo(b.fechamentos);
     if (t === 'ponto_totais') { const m = eq(url, 'mes'), q = eq(url, 'rh_id'); return certo(b.totais.filter(x => (!m || x.mes === m) && (!q || x.rh_id === q))); }
     if (t === 'ponto_dias') { const q = eq(url, 'rh_id'), d = eq(url, 'dia'), de = (u.match(/dia=gte\.([\d-]+)/) || [])[1], ate = (u.match(/dia=lte\.([\d-]+)/) || [])[1]; return certo(b.dias.filter(x => (!q || x.rh_id === q) && (!d || x.dia === d) && (!de || x.dia >= de) && (!ate || x.dia <= ate)).sort((x, y) => x.dia.localeCompare(y.dia))); }
     if (t === 'ponto_rodadas') return certo(b.rodadas); if (t === 'auth_usuarios' && /ativo=eq\.true/.test(u) && !/(email|auth_id|[?&]id)=eq/.test(u)) return certo(USUARIOS);

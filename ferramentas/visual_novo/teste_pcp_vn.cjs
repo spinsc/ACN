@@ -3,7 +3,7 @@
 //   SEM_BANCO=1 BASE=http://localhost:5230/ACN/ NODE_PATH=<…> node ferramentas/visual_novo/teste_pcp_vn.cjs      SO=lista|lote|acoes|abas|filtros|visao|saiu|falha|layout   FOTOS=<pasta fora do repositório>
 const fs = require('fs'), path = require('path');
 if (!process.env.SEM_BANCO) { console.error('rode com SEM_BANCO=1: este teste é só de dados inventados'); process.exit(2); }
-const { abrir, espera, esperarSistema, BASE } = require('../teste_enderecos/lib_enderecos.cjs');
+const { abrir, espera, esperarSistema, lerAlertas, BASE } = require('../teste_enderecos/lib_enderecos.cjs');
 const dados = require('../auditoria_layout/pcp_dados_inventados.cjs');
 const { medir } = require('./medir.cjs');
 const FOTOS = process.env.FOTOS; if (FOTOS) fs.mkdirSync(FOTOS, { recursive: true });
@@ -134,6 +134,18 @@ async function acoes() {
   } finally { await t.browser.close(); }
 }
 
+/** 27/12/2026: a conferência da pausa lia uma coluna que a solicitação não tem, e a OP pausada nunca barrava. */
+async function reposicaoPausada() {
+  const pausada = '12345678-0000-4000-8000-000000000002';
+  const t = await abrirEm('/pcp/reposicao', { simular: (u, r) => /almoxarifado_solicitacoes_reposicao\?/.test(u) ? { body: dados.simular(u, r).body.map((s, i) => (i ? { ...s, item_nome: 'ITEM DO ESTOQUE' } : { ...s, item_nome: 'ITEM DA OP PAUSADA', vinculo_tipo: 'op', vinculo_id: pausada, vinculo_descricao: 'A9999.2612' })) }
+    : /\/oples\?/.test(u) && u.includes('pausa_comercial_em.not.is.null') ? { body: u.includes(pausada) ? [{ id: pausada, opl: 'A9999.2612', status_geral: 'Aguardando Almox', pausa_comercial_em: new Date().toISOString(), pausa_comercial_por: 'Rui Exemplo', pausa_comercial_motivo: 'cliente vai trocar o carro', cancel_pedido_em: null }] : [] } : dados.simular(u, r) }), { p } = t;
+  const criou = () => t.gravacoes.some(x => /pcp_pedidos_compra|ofis/.test(x.url) && x.metodo === 'POST');
+  try {
+    await clicar(p, ITEM, 'ITEM DA OP PAUSADA'); await clicar(p, DET + 'button', 'Liberar', 1500); const a = (await lerAlertas(p)).join(); confere('reposição de OP pausada: avisa e não abre o pedido', !criou() && /pausad/i.test(a) && /A9999\.2612/.test(a), [a, t.gravacoes.map(x => x.metodo + x.url.slice(-50))]);
+    await clicar(p, ITEM, 'ITEM DO ESTOQUE'); await clicar(p, DET + 'button', 'Liberar', 1800); confere('reposição do estoque: libera como sempre', criou(), t.gravacoes.map(x => x.metodo + x.url.slice(-50)));
+    confere('reposição pausada: sem erro de página', !t.falhasDePagina.length, t.falhasDePagina);
+  } finally { await t.browser.close(); }
+}
 async function abas() {
   const t = await abrirEm('/pcp/pendencias', { simular: (u, r) => /demandas_setoriais\?.*liberacao_parcial_bom/.test(u) ? { body: [{ numero_opl: 'A9051.2612' }, { numero_opl: 'A9052.2612' }] } : dados.simular(u, r) }), { p } = t; const g = () => patches(t);
   try {
@@ -236,7 +248,7 @@ const layout = Object.fromEntries(Object.entries(TAMANHOS).map(([nome, o]) => ['
 }]));
 
 (async () => {
-  const partes = { lista, lote, acoes, abas, filtros, visao, saiu, falha, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
+  const partes = { lista, lote, acoes, abas, 'reposicao-pausada': reposicaoPausada, filtros, visao, saiu, falha, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
   const trabalhar = async () => { for (let x; (x = fila.shift());) try { await x[1](); } catch (e) { erros.push(`${x[0]} parou: ${String(e && e.stack || e).slice(0, 500)}`); } };
   await Promise.all(Array.from({ length: 5 }, trabalhar));
   for (const e of erros) console.log('FALHA ' + e);

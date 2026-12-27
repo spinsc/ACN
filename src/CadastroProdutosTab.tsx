@@ -5,6 +5,7 @@ import { bancoCadastros as supabase } from './banco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { normalizarBusca, buscarPorPalavras, combinaBusca } from './SearchUtils';
 import { confirmar } from './Feedback';
+import { marcarBlocoGravado, podeDescartarJanela } from './JanelaFecharFora';
 import * as XLSX from 'xlsx';
 import { linhasDoKitComErro, custoDoKitComErro, usosDoKitComErro } from './KitEstrutura';
 import { anexarValoresAosItens, anexarValoresAoItemEmbutido } from './CadastroItensValores';
@@ -193,7 +194,14 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
   const [q, setQ] = useState('');
   const [resultados, setResultados] = useState<ItemCadastro[]>([]);
   const [buscando, setBuscando] = useState(false);
-  const [marcados, setMarcados] = useState<Record<string, number>>({});
+  // 27/12/2026: guarda o item inteiro. Antes só a quantidade, e adicionar levava apenas os marcados que estavam na busca atual (os das buscas anteriores se perdiam)
+  const [marcados, setMarcados] = useState<Record<string, { item: ItemCadastro; quantidade: number }>>({});
+  const topo = useRef<HTMLDivElement>(null);
+  /** O que foi adicionado já está na estrutura do kit: fechar esta janela não tem mais o que perder. Menos se ficou algo marcado ou colado em OUTRO modo, que ainda não entrou. */
+  const jaEstaNoKit = () => {
+    if ((modo !== 'buscar' && Object.keys(marcados).length) || (modo !== 'colar' && texto.trim())) return;
+    marcarBlocoGravado(topo.current?.parentElement ?? null);
+  };
   const [texto, setTexto] = useState('');
   const [produtos, setProdutos] = useState<KitDaLista[]>([]);
   const [kitSel, setKitSel] = useState('');
@@ -234,7 +242,7 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
 
   const marcar = (item: ItemCadastro) => setMarcados(m => {
     const novo = { ...m };
-    if (novo[item.id] != null) delete novo[item.id]; else novo[item.id] = 1;
+    if (novo[item.id]) delete novo[item.id]; else novo[item.id] = { item, quantidade: 1 };
     return novo;
   });
 
@@ -242,11 +250,12 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
     const n = onAdicionar(itens);
     setRelatorio({ adicionados: n.novos, somados: n.somados, naoEncontrados });
     setProcessando(false);
+    jaEstaNoKit();
   };
 
   const adicionarMarcados = () => {
-    const itens = resultados.filter(r => marcados[r.id] != null)
-      .map(r => ({ item: r, quantidade: marcados[r.id] || 1 }));
+    // o item como veio na busca mais nova, se ela trouxe o custo; senão, como estava quando foi marcado
+    const itens = Object.values(marcados).map(m => { const atual = resultados.find(r => r.id === m.item.id); return { ...m, item: atual?.custo_unit != null ? atual : m.item }; });
     if (!itens.length) { alert('Marque pelo menos um item.'); return; }
     setMarcados({});
     concluir(itens);
@@ -314,6 +323,7 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
     setProcessando(true);
     const kit = produtos.find((p) => p.id === kitSel)!;
     const r = await onVincularKit(kit);
+    if (!r.falhou) jaEstaNoKit();
     if (!r.falhou) setRelatorio({ adicionados: r.novos, somados: r.somados, naoEncontrados: [], kit: kit.nome });
     setProcessando(false);
   };
@@ -336,6 +346,22 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
 
 
   const marcadosN = Object.keys(marcados).length;
+  // os marcados em outra busca ficam à vista, em cima dos resultados: é dali que se confere a quantidade ou se desmarca
+  const deOutraBusca = Object.values(marcados).map(m => m.item).filter(it => !resultados.some(r => r.id === it.id));
+  const linha = (it: ItemCadastro) => {
+    const marcado = marcados[it.id];
+    return (
+      <div key={it.id} className="acn-pdt-achado" data-marcado={!!marcado || undefined}>
+        <label>
+          <input type="checkbox" checked={!!marcado} onChange={() => marcar(it)} />
+          <span>{it.nome}<small>{[it.codigo, it.marca, it.unidade].filter(Boolean).join(' · ')}</small></span>
+        </label>
+        {marcado && <input type="number" min={0.001} step="0.001" value={marcado.quantidade} aria-label={`Quantidade de ${it.nome}`} className="acn-input acn-pdt-qtd"
+          onChange={e => { const quantidade = Number(e.target.value) || 1; setMarcados(m => ({ ...m, [it.id]: { item: it, quantidade } })); }} />}
+        <b className="acn-cot-sug-preco">{fmtR(it.custo_unit)}</b>
+      </div>
+    );
+  };
   return (
     <JanelaVn tamanho="media" className="acn-pdt-varios" titulo="Adicionar vários itens" sub="Item repetido soma na quantidade que já está no kit" onFechar={onClose}
       rodape={<>
@@ -347,7 +373,7 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
         </>}
         <Botao onClick={onClose}>Fechar</Botao>
       </>}>
-      <div data-acn-nao-suja=""><Chips rotulo="Como adicionar" ativo={modo} onChange={m => { setModo(m); setRelatorio(null); }} itens={MODOS_ADICIONAR} /></div>
+      <div ref={topo} data-acn-nao-suja=""><Chips rotulo="Como adicionar" ativo={modo} onChange={m => { setModo(m); setRelatorio(null); }} itens={MODOS_ADICIONAR} /></div>
 
       {relatorio && (
         <div className="acn-pdt-relatorio">
@@ -369,20 +395,8 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
             {buscando ? 'Buscando…' : `${resultados.length} item(ns) · ${marcadosN} marcado(s)`}{resultados.length === 200 && ' · mostrando os 200 primeiros, refine a busca'}
           </div>
           <div className="acn-pdt-achados">
-            {resultados.map(it => {
-              const marcado = marcados[it.id] != null;
-              return (
-                <div key={it.id} className="acn-pdt-achado" data-marcado={marcado || undefined}>
-                  <label>
-                    <input type="checkbox" checked={marcado} onChange={() => marcar(it)} />
-                    <span>{it.nome}<small>{[it.codigo, it.marca, it.unidade].filter(Boolean).join(' · ')}</small></span>
-                  </label>
-                  {marcado && <input type="number" min={0.001} step="0.001" value={marcados[it.id]} aria-label={`Quantidade de ${it.nome}`} className="acn-input acn-pdt-qtd"
-                    onChange={e => setMarcados(m => ({ ...m, [it.id]: Number(e.target.value) || 1 }))} />}
-                  <b className="acn-cot-sug-preco">{fmtR(it.custo_unit)}</b>
-                </div>
-              );
-            })}
+            {deOutraBusca.length > 0 && <div data-teste="marcados-de-outra-busca"><p className="acn-ajuda">{deOutraBusca.length === 1 ? 'Marcado' : 'Marcados'} em outra busca:</p>{deOutraBusca.map(linha)}</div>}
+            {resultados.map(linha)}
             {!buscando && !resultados.length && (erroBusca
               ? <Faixa tom="erro">Não foi possível buscar os itens ({erroBusca}). Isso não quer dizer que o item não exista.</Faixa>
               : <div className="acn-empty">{q.trim() ? 'Nenhum item encontrado.' : 'Digite parte do código ou do nome do item.'}</div>)}
@@ -433,6 +447,9 @@ function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: { 
   const corpo = useRef<HTMLDivElement>(null);
   /** o que entra na estrutura por outra janela, ou pela busca, também conta como mudança por salvar */
   const avisarMudanca = () => corpo.current?.dispatchEvent(new CustomEvent('acn:alterado', { bubbles: true, detail: { antes: '', agora: 'estrutura' } }));
+
+  /** 27/12/2026: o X e o Cancelar perguntam antes de jogar fora o que foi mudado, como o clique fora */
+  const fechar = async () => { if (!salvandoRef.current && await podeDescartarJanela(corpo.current)) onClose(); };
 
   const [form, setForm] = useState<Livre>({   // livre-ok: formulário mexido campo a campo por chave; número vira texto enquanto se digita
     codigo: '', nome: '', descricao: '', categoria: '', unidade: 'UN', ncm: '',
@@ -710,12 +727,12 @@ function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: { 
 
   return (
     <>
-      <JanelaVn className="acn-pdt-jan" titulo={isEdit ? 'Editar produto' : 'Novo produto'} sub={isEdit ? [produto?.codigo, produto?.nome].filter(Boolean).join(' · ') : 'Produto composto de itens do catálogo (BOM)'} onFechar={onClose}
+      <JanelaVn className="acn-pdt-jan" titulo={isEdit ? 'Editar produto' : 'Novo produto'} sub={isEdit ? [produto?.codigo, produto?.nome].filter(Boolean).join(' · ') : 'Produto composto de itens do catálogo (BOM)'} onFechar={fechar}
         rodape={<>
           <Botao variante="primario" onClick={handleSave} disabled={salvando || loadingBom || !form.nome?.trim()}>
             {salvando ? 'Salvando...' : loadingBom ? 'Carregando estrutura...' : isEdit ? 'Salvar Produto' : 'Cadastrar Produto'}
           </Botao>
-          <Botao onClick={onClose}>Cancelar</Botao>
+          <Botao onClick={fechar}>Cancelar</Botao>
         </>}>
         <div ref={corpo} className="acn-pdt-duas">
           <div className="acn-pdt-dados">
@@ -786,7 +803,8 @@ function ProdutoModal({ produto, onSave, onClose, currentUser, copiarBomDe }: { 
                 </div>
               )}
               {/* Arquivos de projeto da estrutura (desenho, esquema, DXF...) */}
-              {isEdit && produto?.id ? <ProdutoArquivos produtoId={produto.id} currentUser={currentUser} />
+              {/* gravam na hora: não são "algo por salvar" para quem fecha a janela */}
+              {isEdit && produto?.id ? <div data-acn-nao-suja=""><ProdutoArquivos produtoId={produto.id} currentUser={currentUser} /></div>
                 : <div className="acn-ajuda acn-pdt-rot">Arquivos de projeto: cadastre o produto para poder anexar.</div>}
             </ParteVn>
           </div>

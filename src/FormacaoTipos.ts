@@ -17,6 +17,8 @@ export type ParamsDaFormacao = {
   lote_por_grupo: Record<string, number>;
   /** Quantidade de cada subgrupo de um item ("lote::item::subgrupo"). */
   qtd_subgrupo: Record<string, number>;
+  /** O que se escreve em "Observações da Cotação" (27/12/2026: antes não era guardado em lugar nenhum). Vazio = a chave nem vai. */
+  observacoes_cotacao?: string;
 };
 
 /** Uma linha (componente) da formação, como a tela e o banco a guardam (`cotacoes_precos.itens`, jsonb). Os campos numéricos vêm às vezes como texto digitado. */

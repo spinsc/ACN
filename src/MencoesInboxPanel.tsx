@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { bancoMencoes as supabase } from './banco';
 import { resolverMencoesRespondidas } from './MencaoTextarea';
 import { Botao, Chips, Faixa } from './Interface';
@@ -9,6 +9,9 @@ import { permissoesDaViagem } from './ViagemFluxo';
 import { abrirOpPeloEndereco } from './OpNoEndereco';
 import { abrirDemandaPeloEndereco } from './DemandaNoEndereco';
 import { ehCodigoInterno } from './Rotas';
+import { avisarAlteracao } from './JanelaFecharFora';
+import { confirmar } from './Feedback';
+import { explicarErroDoBanco } from './ErroDoBanco';
 import { mdiAt, mdiArrowRight, mdiRefresh, mdiCheck, mdiCheckAll, mdiReply, mdiSend, mdiUndoVariant } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Database } from './banco/tipos.mencoes';
@@ -199,6 +202,10 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
   const [respondendoId, setRespondendoId] = useState<string | null>(null);
   const [textosResposta, setTextosResposta] = useState<Record<string, string>>({});
   const [enviando, setEnviando] = useState<Record<string, boolean>>({});
+  // 27/12/2026: o que está por enviar é o que ainda há escrito em `textosResposta`, e não a caixa (que sai da tela ao enviar e fazia o clique fora perguntar "fechar sem salvar" com tudo já enviado)
+  const marcaDoPorEnviar = useRef<HTMLSpanElement>(null);
+  const porEnviar = Object.values(textosResposta).filter(t => t.trim()).join('\n');
+  useEffect(() => { avisarAlteracao(marcaDoPorEnviar.current, '', porEnviar); }, [porEnviar]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -268,13 +275,22 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
   // "Resolvida" é o estado que de fato tira a menção do caminho do usuário —
   // marcar resolvida também marca como lida (resolver implica ter visto).
   // Nunca apaga nada — só muda o status, sempre reversível via "Reabrir".
+  // 27/12/2026: o cartão resolvido sai da lista com a resposta que estava escrita, e o painel seguia dizendo que havia algo por salvar sem nada à vista. Agora pergunta ali e descarta.
+  const descartarRespostas = async (lista: Mencao[]) => {
+    const n = lista.filter(m => (textosResposta[m.id] || '').trim()).length;
+    return !n || await confirmar(n === 1 ? 'Há uma resposta escrita e não enviada. Marcar como resolvida e descartar a resposta?' : `Há ${n} respostas escritas e não enviadas. Marcar como resolvidas e descartar as respostas?`);
+  };
+  const semResposta = (lista: Mencao[]) => setTextosResposta(prev => ({ ...prev, ...Object.fromEntries(lista.map(m => [m.id, ''])) }));
+
   const marcarResolvida = async (m: Mencao) => {
+    if (!await descartarRespostas([m])) return;
     setMarcando(prev => ({ ...prev, [m.id]: true }));
-    await supabase.from('mencoes').update({
+    const { error } = await supabase.from('mencoes').update({
       resolvida: true, resolvida_em: new Date().toISOString(),
       resolvida_por: currentUser?.nome || currentUser?.email || null,
       lida: true,
     }).eq('id', m.id);
+    if (error) alert('Não foi possível marcar como resolvida: ' + explicarErroDoBanco(error)); else semResposta([m]);
     await load();
     await refreshBadgeCount();
     setMarcando(prev => ({ ...prev, [m.id]: false }));
@@ -291,6 +307,8 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
   };
 
   const marcarTodasResolvidas = async () => {
+    const pendentes = mencoes.filter(m => !m.resolvida);
+    if (!await descartarRespostas(pendentes)) return;
     // Idem — só resolve o que está filtrado/visível na tela agora.
     let q = supabase.from('mencoes').update({
       resolvida: true, resolvida_em: new Date().toISOString(),
@@ -298,7 +316,8 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
       lida: true,
     }).eq('mencionado_id', currentUser?.id).eq('resolvida', false).neq('contexto', 'op_adaptacao').neq('contexto', 'calendario');
     if (setorFiltro !== 'todos') q = q.eq('aba_destino', setorFiltro);
-    await q;
+    const { error } = await q;
+    if (error) alert('Não foi possível marcar como resolvidas: ' + explicarErroDoBanco(error)); else semResposta(pendentes);
     await load();
     await refreshBadgeCount();
   };
@@ -380,6 +399,7 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
           <Botao pequeno icone={mdiRefresh} onClick={load}>Atualizar</Botao>
         </>
       )}>
+          <span ref={marcaDoPorEnviar} hidden />
           {loading && <div className="acn-empty">Carregando...</div>}
           {!loading && erro && <Faixa tom="erro" acao={<Botao pequeno onClick={load}>Tentar de novo</Botao>}>Não foi possível ler as menções ({erro}). Isso não quer dizer que não haja nenhuma.</Faixa>}
           {!loading && !erro && mencoes.length === 0 && (
@@ -462,7 +482,7 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
                 {/* Compositor de resposta — grava na tela de origem (CRM,
                     Licitação, Compras, SAC...) e resolve a menção sozinho. */}
                 {respondendoId === m.id && (
-                  <div className="acn-men-resposta">
+                  <div className="acn-men-resposta" data-acn-nao-suja="">
                     <textarea className="acn-input"
                       autoFocus
                       value={textosResposta[m.id] || ''}

@@ -34,7 +34,7 @@ vi.mock('../../banco', () => {
   return { bancoAlmoxarifado: { from: de } };
 });
 
-import { buscarItensParaReposicao, solicitarReposicao, type ItemDaReposicao } from '../../ReposicaoDeEstoqueDados';
+import { buscarItensParaReposicao, opDaReposicao, solicitarReposicao, type ItemDaReposicao } from '../../ReposicaoDeEstoqueDados';
 import { explicarErroDoBanco } from '../../ErroDoBanco';
 import type { UsuarioLogado } from '../../UsuarioLogado';
 import type { VinculoValue } from '../../VinculoPicker';
@@ -65,6 +65,15 @@ describe('a busca do item para a reposição', () => {
   it('busca que falha volta com o erro e sem itens: nunca pode parecer "Nada encontrado."', async () => {
     resposta = falhou;
     expect(await buscarItensParaReposicao('ZZ')).toEqual({ erro: 'falha inventada', itens: [] });
+  });
+});
+
+describe('a OP da solicitação (é por ela que o PCP confere a pausa do Comercial)', () => {
+  it('é o vínculo escolhido pelo Almoxarifado, só quando ele é de OP', () => {
+    expect(opDaReposicao({ vinculo_tipo: 'op', vinculo_id: 'op-1' })).toBe('op-1');
+    expect(opDaReposicao({ vinculo_tipo: 'os', vinculo_id: 'os-1' })).toBeNull();
+    expect(opDaReposicao({ vinculo_tipo: null, vinculo_id: null })).toBeNull();
+    expect(opDaReposicao({ vinculo_tipo: 'op', vinculo_id: null })).toBeNull();
   });
 });
 

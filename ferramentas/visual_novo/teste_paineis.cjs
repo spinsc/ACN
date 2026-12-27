@@ -12,6 +12,7 @@ let vez = Promise.resolve();   // uma entrada da conta de teste por vez
 const entrar = o => { const minha = vez.then(() => abrir(o)); vez = minha.catch(() => {}); return minha; };
 async function sistema(o = {}, tela = 'marketing') {
   const t = await entrar({ largura: 1440, altura: 900, escritaSimulada: (url, metodo) => (metodo === 'PATCH' || metodo === 'DELETE' ? { body: [{ id: 'ok' }] } : null), ...o, simular: o.simular || banco(o.dados) });
+  if (o.lidoAte) await t.page.evaluateOnNewDocument((eu, salas) => { for (const [sala, quando] of Object.entries(salas)) if (!localStorage.getItem('acn_lr_' + eu + '_' + sala)) localStorage.setItem('acn_lr_' + eu + '_' + sala, quando); }, EU, o.lidoAte);
   await t.page.goto(BASE + '#/' + tela, { waitUntil: 'domcontentloaded' }); await esperarSistema(t.page); await espera(2500);
   return t;
 }
@@ -30,8 +31,10 @@ const gravou = (t, parte, corpo) => t.gravacoes.some(g => g.url.includes(parte) 
 const cartao = (p, texto) => p.evaluate(t => { document.querySelectorAll('[data-prova]').forEach(e => e.removeAttribute('data-prova')); const c = [...document.querySelectorAll('.acn-men-card, .acn-avo-item, .acn-ain-sol, .acn-flx-alerta')].find(e => e.innerText.includes(t)); if (c) c.setAttribute('data-prova', ''); return !!c; }, texto);
 const abrirPainel = (p, nome) => clicar(p, '.acn-notif', nome).then(() => espera(700));
 
+/** o banco de mentira aceita a resposta gravada no histórico do card */
+const ACEITA_RESPOSTA = { escritaSimulada: (url, metodo) => (metodo === 'POST' && /crm_historico/.test(url) ? { status: 201, body: [] } : ['PATCH', 'DELETE'].includes(metodo) ? { body: [{ id: 'ok' }] } : null) };
 async function mencoes() {
-  const t = await sistema(), p = t.page, L = '.acn-gav-lista ';
+  const t = await sistema(ACEITA_RESPOSTA), p = t.page, L = '.acn-gav-lista ';
   try {
     confere('Menções: o número no cabeçalho', (await textos(p, '.acn-notif'))[0] === 'Menções 4', await textos(p, '.acn-notif'));
     await abrirPainel(p, 'Menções'); await foto(p, 'mencoes');
@@ -156,6 +159,44 @@ async function compras() {
     await q.type('.acn-vn-janela textarea', 'Aguardando preço'); await fora(q); confere('Compras: nem com texto, e o texto fica', await q.evaluate(() => document.querySelector('.acn-vn-janela textarea')?.value) === 'Aguardando preço' && !await ver(q, '.acn-dialogo-saida'));
     await clicar(q, '.acn-vn-janela button', 'Registrar motivo'); await espera(400); confere('Compras: o motivo vai ao histórico', gravou(u, '/pcp_pedidos_compra_historico', /Aguardando preço/));
   } finally { await u.browser.close(); }
+}
+
+/** 27/12/2026: depois de enviar a resposta não há mais o que perder; com outra resposta ainda escrita, a pergunta continua. */
+async function mencoesEnviada() {
+  const t = await sistema(ACEITA_RESPOSTA), p = t.page, aberto = () => ver(p, '.acn-gav-lista');
+  try {
+    await abrirPainel(p, 'Menções'); await cartao(p, 'Vale Azul'); await clicar(p, '[data-prova] button', 'Responder'); await p.type('.acn-men-resposta textarea', 'Confirmo');
+    await cartao(p, 'Suporte'); await clicar(p, '[data-prova] button', 'Responder'); await p.type('.acn-men-resposta textarea', 'Outra ainda por enviar');
+    await cartao(p, 'Vale Azul'); await clicar(p, '[data-prova] button', 'Responder'); await clicar(p, '.acn-men-resposta button', 'Enviar resposta'); await espera(700);
+    await fora(p); confere('Menções: outra resposta por enviar ainda pergunta', await ver(p, '.acn-dialogo-saida')); await clicar(p, '.acn-dialogo-saida button', 'Continuar na janela');
+    await cartao(p, 'Suporte'); if (!await ver(p, '.acn-men-resposta')) await clicar(p, '[data-prova] button', 'Responder'); confere('Menções: a enviada foi gravada e a outra continua escrita', gravou(t, '/crm_historico', /Confirmo/) && await p.$eval('.acn-men-resposta textarea', e => e.value) === 'Outra ainda por enviar');
+    await p.click('.acn-men-resposta textarea'); await p.keyboard.down('Control'); await p.keyboard.press('a'); await p.keyboard.up('Control'); await p.keyboard.press('Backspace'); await espera(300); await fora(p); confere('Menções: com uma enviada e a outra apagada, clicar fora fecha sem perguntar', !await ver(p, '.acn-dialogo-saida') && !await aberto());
+    confere('Menções enviada: sem erro na página', !t.falhasDePagina.length, t.falhasDePagina);
+  } finally { await t.browser.close(); }
+}
+
+/** Achado da revisão: resolver uma menção com resposta por enviar levava o cartão embora e o painel seguia perguntando sem nada à vista. */
+async function mencoesResolvida() {
+  const t = await sistema(), p = t.page, resolveu = () => t.gravacoes.filter(g => g.url.includes(uuid(2)) && /"resolvida":true/.test(g.corpo || '')).length;
+  try {
+    await abrirPainel(p, 'Menções'); await cartao(p, 'Suporte'); await clicar(p, '[data-prova] button', 'Responder'); await p.type('.acn-men-resposta textarea', 'Ia responder'); await clicar(p, '[data-prova] button', 'Marcar como resolvida');
+    confere('Menções: resolver com resposta escrita pergunta antes', /resposta escrita e não enviada/.test((await textos(p, '.acn-dialogo')).join()) && !resolveu(), await textos(p, '.acn-dialogo'));
+    await clicar(p, '.acn-dialogo button', 'Cancelar'); confere('Menções: desistir mantém o texto', !resolveu() && await p.$eval('.acn-men-resposta textarea', e => e.value) === 'Ia responder');
+    await clicar(p, '[data-prova] button', 'Marcar como resolvida'); await p.evaluate(() => [...document.querySelectorAll('.acn-dialogo button')].pop().click()); await espera(900); confere('Menções: confirmar resolve', resolveu() > 0);
+    await fora(p); confere('Menções: resolvida, clicar fora fecha sem perguntar', !await ver(p, '.acn-dialogo-saida') && !await ver(p, '.acn-gav-lista'));
+  } finally { await t.browser.close(); }
+}
+
+/** 27/12/2026: o selo de não lidas e a prévia saem na primeira leitura, e não só na de 30 segundos depois. */
+const ONTEM = new Date(Date.now() - 864e5).toISOString();
+async function chatAoEntrar() {
+  const t = await sistema({ lidoAte: { [SALAS[0].id]: ONTEM, [SALAS[1].id]: ONTEM } }), p = t.page;
+  try {
+    confere('Chat: o selo de não lidas logo ao entrar', /\(\d+ não lidas\)/.test(await p.$eval('.acn-chat-fab', e => e.getAttribute('aria-label'))), await p.$eval('.acn-chat-fab', e => e.getAttribute('aria-label')));
+    confere('Chat: sem aviso de "mensagem nova" para o que já estava lá', !/o carro chegou|Segue o arquivo/.test((await textos(p, '.acn-aviso, .acn-toast')).join()), await textos(p, '.acn-aviso, .acn-toast'));
+    await clicar(p, '.acn-chat-fab'); const l = await textos(p, '.acn-chat-linha'); confere('Chat: a prévia já está escrita', l.length === 2 && /Você: Anexo: foto\.pdf/.test(l.join()) && /o carro chegou\. 1$/.test(l.find(x => /Equipe/.test(x))), l);
+    confere('Chat ao entrar: sem erro na página', !t.falhasDePagina.length, t.falhasDePagina);
+  } finally { await t.browser.close(); }
 }
 
 async function chat() {
@@ -318,7 +359,7 @@ async function janelas(nome, largura, altura, toque, usuario) {
 }
 
 (async () => {
-  const partes = { mencoes, avisos, analises, compras, chat, recados, contatos, falhas };
+  const partes = { mencoes, 'mencoes-enviada': mencoesEnviada, 'mencoes-resolvida': mencoesResolvida, avisos, analises, compras, chat, 'chat-ao-entrar': chatAoEntrar, recados, contatos, falhas };
   for (const n of Object.keys(PERFIS)) for (const x of ['gavetas', 'chat', 'janelas']) partes[`layout-${n}-${x}`] = () => layout(n, x);
   const so = (process.env.SO || '').split(',').filter(Boolean);
   const quais = Object.keys(partes).filter(k => !so.length || so.includes(k) || so.includes(k.split('-')[0]));

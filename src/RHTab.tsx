@@ -5,6 +5,7 @@ import { intervaloVisivel } from './IntervaloVisivel';
 import { bancoRh as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { combinaBusca } from './SearchUtils';
+import { lerTudo } from './LerPaginado';
 import { confirmar } from './Feedback';
 import { hojeISO, Botao, Selo, Faixa } from './Interface';
 import { lerDepartamentos, anexarDepartamentos, type DepartamentoRH } from './RhDepartamentos';
@@ -438,8 +439,9 @@ export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
     const vez = ++pedidas.current;
     const [fRes, lRes, aRes, dRes, depRes, carRes] = await Promise.all([
       supabase.from('rh_funcionarios').select('*').eq('ativo', true).order('nome'),
-      supabase.from('rh_lancamentos').select('*').order('data', { ascending: false }),
-      supabase.from('rh_autorizacoes').select('*').order('data', { ascending: false }),
+      // 27/12/2026: em blocos até o fim. O banco devolve no máximo 1.000 linhas por consulta: passando disso, as mais antigas sumiam dos relatórios sem aviso
+      lerTudo<Lancamento>(() => supabase.from('rh_lancamentos').select('*').order('data', { ascending: false }).order('id')),
+      lerTudo<Autorizacao>(() => supabase.from('rh_autorizacoes').select('*').order('data', { ascending: false }).order('id')),
       supabase.from('rh_funcionarios').select('*').eq('status_presenca', 'Desligado')
         .order('data_desligamento', { ascending: false, nullsFirst: false }).order('nome'),
       lerDepartamentos(),

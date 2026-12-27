@@ -36,6 +36,7 @@ import { aplicarNoLote, lerOutrasUnidadesDoLote, camposDoLote, textoDoResultadoL
 import { conferirCepAntesDeSalvar, cepParaGravar, soDigitosCep } from './Cep';
 import { somenteDigitos, diasParaGravar } from './ChegadaDoVeiculo';
 import { CampoMoeda } from './CampoMoeda';
+import { soDigitos } from './FiscalRegras';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { ResultadoCep } from './Cep';
@@ -545,6 +546,12 @@ export const CAMPOS_OPL_COMERCIAL: CampoCom[] = [
 ];
 const GRUPOS_COM = [...new Set(CAMPOS_OPL_COMERCIAL.map(c => c.grupo))];
 
+/** O campo está diferente do que está gravado? Data compara o dia; o CPF/CNPJ aparece com pontos e é gravado só com os números, então compara os números (27/12/2026: contava como alterado sem ninguém mexer). */
+export function campoDaEdicaoMudou(c: Pick<CampoCom, 'campo' | 'tipo'>, antes: unknown, agora: unknown): boolean {
+  const norm = (v: unknown) => v == null ? '' : c.tipo === 'data' ? String(v).slice(0, 10) : c.campo === 'cliente_documento' ? soDigitos(v) : String(v);
+  return norm(antes) !== norm(agora);
+}
+
 /** Campo do formulário. Controlado: quem guarda o estado é a tela do CRM. */
 function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo = null, onCep = null, currentUser = null, somenteLeitura = false }: { c: CampoCom; valor?: unknown; onChange: (v: ValorDoCampo) => void; centrosCusto?: { codigo: string; nome: string }[]; tiposProjeto?: string[]; onVeiculo?: ((p: { veiculo_id: string; modelo?: string }) => void) | null; onCep?: ((r: ResultadoCep) => void) | null; currentUser?: UsuarioLogado | null; somenteLeitura?: boolean }) {
   const txt = valor == null ? '' : String(valor);
@@ -654,12 +661,7 @@ export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCust
     if (c.soFrete && !saiEmbalado) return false;
     return true;
   };
-  const mudou = (c: CampoCom) => {
-    const antes = opl?.[c.campo];
-    const agora = form?.[c.campo];
-    const norm = (v: unknown) => v == null ? '' : (c.tipo === 'data' ? String(v).slice(0, 10) : String(v));
-    return norm(antes) !== norm(agora);
-  };
+  const mudou = (c: CampoCom) => campoDaEdicaoMudou(c, opl?.[c.campo], form?.[c.campo]);
   const qtdAlterados = CAMPOS_OPL_COMERCIAL.filter(c => visivel(c) && mudou(c)).length;
   // 6.1 (25/12/2026): a OP devolvida ao Comercial mostra por que voltou e o que falta, e salva já reenviando
   const devolvida = opl?.status_geral === 'Devolvida Comercial' && !!onSalvarEReenviar;

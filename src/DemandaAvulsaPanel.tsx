@@ -17,6 +17,7 @@ import { PinturaCampos, PinturaSelo, PinturaPedirAgora, abrirPedidoPintura, ehSe
 import { CamposSolicitacaoCompra, solicitacaoCompraVazia, validarSolicitacaoCompra, enviarSolicitacaoCompra } from './SolicitacaoCompra';
 import { useCentroObrigatorio } from './CentroCustoUso';
 import { ParticipantesPicker, notificarParticipantes } from './Participantes';
+import { alertaDoPrazo, textoDoPrazoPerto, type AlertaDoPrazo } from './PrazoDaDemanda';
 import VeiculoDaDemanda from './VeiculoDaDemanda';
 import VeiculoNaNovaDemanda, { veiculoVazio, erroDoVeiculoDaDemanda } from './VeiculoNaNovaDemanda';
 import { gravarReserva } from './ViagemReservas';
@@ -92,19 +93,13 @@ const ENCERRADA = (st: string) => st === 'Concluída' || st === 'Cancelada';
 // CONSTANTES
 // ─────────────────────────────────────────────────────────────────────────────
 // ── peças de desenho do painel e das janelas ─────────────────────────────────
-type Alerta = 'vencida' | 'urgente' | null;
+type Alerta = AlertaDoPrazo;
 const ENTREGA: Record<string, { tom: TomVn; icone: string }> = {
   'Pendente': { tom: 'neutro', icone: mdiClockOutline }, 'Em Andamento': { tom: 'info', icone: mdiProgressClock },
   'Concluída': { tom: 'bom', icone: mdiCheck }, 'Cancelada': { tom: 'neutro', icone: mdiCancel },
 };
 /** O atraso manda na cor; sem atraso vale a da situação. */
 const tomDaDemanda = (status: string, al: Alerta): TomVn => (al === 'vencida' ? 'ruim' : al === 'urgente' ? 'atencao' : ENTREGA[status]?.tom || 'neutro');
-/** O prazo perto em palavras, pelo dia do calendário (quem decide a cor é `alertClass`). */
-const textoDosDias = (prazo: string | null) => {
-  const dia = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const n = prazo ? Math.round((dia(new Date(prazo)) - dia(new Date())) / 86400000) : 0;
-  return n < 0 ? 'Venceu ontem' : n === 0 ? 'Vence hoje' : n === 1 ? 'Vence amanhã' : `Vence em ${n} dias`;
-};
 
 function SeloDaSituacao({ status }: { status: string }) {
   return <SeloVn tom={ENTREGA[status]?.tom} icone={ENTREGA[status]?.icone}>{status}</SeloVn>;
@@ -151,18 +146,6 @@ const isoToDate = (v: string) => {
   const d = new Date(v);
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 };
-const diasParaVencer = (prazo: string | null): number | null => {
-  if (!prazo) return null;
-  return Math.ceil((new Date(prazo).getTime() - Date.now()) / 86400000);
-};
-const alertClass = (prazo: string | null, status: string): 'vencida' | 'urgente' | null => {
-  if (!prazo || status === 'Concluída' || status === 'Cancelada') return null;
-  const d = diasParaVencer(prazo);
-  if (d === null) return null;
-  if (d < 0) return 'vencida';
-  if (d <= 2) return 'urgente';
-  return null;
-};
 
 // Pedido do usuário em 16/10/2026: a demanda avulsa da Engenharia aceita QUALQUER arquivo (desenho, compactado, modelo 3D...), não só foto e documento.
 // Dois motivos faziam o arquivo não entrar: o seletor só mostrava alguns tipos e o envio falhava SEM AVISO — o armazenamento recusa nome com acento ou símbolo
@@ -187,7 +170,7 @@ function calcStatusEtapas(etapas: EtapaDaDemanda[]): string {
 }
 
 function etapaVencida(e: EtapaDaDemanda) {
-  return alertClass(e.prazo, e.status);
+  return alertaDoPrazo(e.prazo, e.status);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -290,7 +273,7 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
         <h4>Etapa {idx + 1} de {total}</h4>
         <SeloDaSituacao status={etapa.status} />
         {(sitRelogio === 'pausada' || sitRelogio === 'pausada-auto') && <SeloPausada sozinha={sitRelogio === 'pausada-auto'} />}
-        {al && <SeloVn tom={al === 'vencida' ? 'ruim' : 'atencao'}>{al === 'vencida' ? 'Vencida' : textoDosDias(etapa.prazo)}</SeloVn>}
+        {al && <SeloVn tom={al === 'vencida' ? 'ruim' : 'atencao'}>{al === 'vencida' ? 'Vencida' : textoDoPrazoPerto(etapa.prazo)}</SeloVn>}
         <div className="acn-dem-etapa-bts">
           {etapa.status === 'Pendente' && <Botao pequeno variante="primario" icone={mdiPlay} onClick={iniciar} disabled={salvando}>Iniciar</Botao>}
           {etapa.status === 'Em Andamento' && <Botao pequeno variante="primario" icone={mdiCheck} onClick={concluir} disabled={salvando}>Concluir</Botao>}
@@ -757,7 +740,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
     await reload();
   };
 
-  const alerta = alertClass(d.prazo, d.status);
+  const alerta = alertaDoPrazo(d.prazo, d.status);
 
   // Progresso de etapas
   const etapas: EtapaDaDemanda[] = d.etapas || [];
@@ -875,7 +858,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
 
       {erroLeitura && <FaixaVn tom="ruim" titulo="Não foi possível atualizar esta demanda">O que aparece pode estar desatualizado: feche e abra de novo. ({erroLeitura})</FaixaVn>}
       {d.status === 'Cancelada' && <FaixaVn tom="info" icone={mdiCancel} titulo={`Cancelada por ${d.cancelada_por || '—'} em ${fmtDT(d.cancelada_em)}`}>{d.motivo_cancelamento}</FaixaVn>}
-      {alerta && <FaixaVn tom={alerta === 'vencida' ? 'ruim' : 'atencao'} titulo={alerta === 'vencida' ? 'Demanda vencida' : textoDosDias(d.prazo)}>Prazo: {fmtDate(d.prazo)}</FaixaVn>}
+      {alerta && <FaixaVn tom={alerta === 'vencida' ? 'ruim' : 'atencao'} titulo={alerta === 'vencida' ? 'Demanda vencida' : textoDoPrazoPerto(d.prazo)}>Prazo: {fmtDate(d.prazo)}</FaixaVn>}
       {!temEtapas && d.status === 'Em Andamento' && <FaixaDoRelogio item={d} agora={agora} />}
 
       {formularios && (
@@ -1340,7 +1323,7 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
 // CARD DA LISTA
 // ─────────────────────────────────────────────────────────────────────────────
 function DemandaCard({ d, onClick, grupo, agora }: { d: Demanda; onClick: () => void; grupo?: { total: number; concluidas: number }; agora: Date }) {
-  const alerta = alertClass(d.prazo, d.status);
+  const alerta = alertaDoPrazo(d.prazo, d.status);
   const etapas: EtapaDaDemanda[] = d.etapas || [];
   const temEtapas = etapas.length > 0;
   const etapasConcluidas = etapas.filter(e => e.status === 'Concluída').length;
@@ -1354,7 +1337,7 @@ function DemandaCard({ d, onClick, grupo, agora }: { d: Demanda; onClick: () => 
       <div className="acn-dem-card-topo">
         <b>{d.titulo}</b>
         <div className="acn-dem-selos">
-          {!temEtapas && alerta && <SeloVn tom={alerta === 'vencida' ? 'ruim' : 'atencao'}>{alerta === 'vencida' ? 'Vencida' : textoDosDias(d.prazo)}</SeloVn>}
+          {!temEtapas && alerta && <SeloVn tom={alerta === 'vencida' ? 'ruim' : 'atencao'}>{alerta === 'vencida' ? 'Vencida' : textoDoPrazoPerto(d.prazo)}</SeloVn>}
           {etapasVencidas > 0 && <SeloVn tom="ruim">{etapasVencidas} etapa(s) vencida(s)</SeloVn>}
           {etapasUrgentes > 0 && etapasVencidas === 0 && <SeloVn tom="atencao">{etapasUrgentes} etapa(s) urgente(s)</SeloVn>}
           <SeloDaSituacao status={d.status} />
@@ -1462,8 +1445,8 @@ export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino,
   const isVencida = (d: Demanda) => {
     if (ENCERRADA(d.status)) return false;
     const etapas: EtapaDaDemanda[] = d.etapas || [];
-    if (etapas.length > 0) return etapas.some(e => alertClass(e.prazo, e.status) === 'vencida');
-    return alertClass(d.prazo, d.status) === 'vencida';
+    if (etapas.length > 0) return etapas.some(e => alertaDoPrazo(e.prazo, e.status) === 'vencida');
+    return alertaDoPrazo(d.prazo, d.status) === 'vencida';
   };
 
   const lista = demandas.filter(d => {
@@ -1489,8 +1472,8 @@ export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino,
   const urgentes = demandas.filter(d => {
     if (ENCERRADA(d.status)) return false;
     const etapas: EtapaDaDemanda[] = d.etapas || [];
-    if (etapas.length > 0) return etapas.some(e => alertClass(e.prazo, e.status) === 'urgente') && !etapas.some(e => alertClass(e.prazo, e.status) === 'vencida');
-    return alertClass(d.prazo, d.status) === 'urgente';
+    if (etapas.length > 0) return etapas.some(e => alertaDoPrazo(e.prazo, e.status) === 'urgente') && !etapas.some(e => alertaDoPrazo(e.prazo, e.status) === 'vencida');
+    return alertaDoPrazo(d.prazo, d.status) === 'urgente';
   }).length;
 
   return (

@@ -2,6 +2,7 @@ import { bancoPcp as supabase } from './banco';
 import { ehEnvioDiretoDoTipo } from './EnvioDireto';
 import { baseOplDe } from './BaseDoLote';
 import { barradaPorPausa } from './PausaDaOp';
+import { opDaReposicao } from './ReposicaoDeEstoqueDados';
 import { intervaloVisivel } from './IntervaloVisivel';
 import ResumoLoteOpl, { lotePedidoIgual } from './ResumoLoteOpl';
 import React, { useState, useEffect, useRef } from 'react';
@@ -167,7 +168,7 @@ function QueVoltouNaLinha({ o, resumo }: { o: Opl; resumo?: ResumoDaDevolucao })
 }
 
 /** Uma solicitação de reposição do Almoxarifado, como está no banco. */
-type Reposicao = BancoDoPcp['public']['Tables']['almoxarifado_solicitacoes_reposicao']['Row'] & { opl_id?: string | null };   // `opl_id` não é coluna da tabela: a leitura de sempre, que hoje vem vazia (PLANO_VISUAL_NOVO.md, seção 6)
+type Reposicao = BancoDoPcp['public']['Tables']['almoxarifado_solicitacoes_reposicao']['Row'];
 /** As OPs de uma janela e, no lote, o número base. */
 type OpsDaJanela = { ops: Opl[]; base?: string };
 /** A janela de liberar o kiting: as unidades que ela atende (uma, ou as do lote que ainda estão na triagem) e o lote de onde vieram. */
@@ -378,7 +379,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // uma OFI (se o item é fabricado internamente) ou pra Compras (senão),
   // reaproveitando o vínculo opcional que veio junto do pedido.
   const liberarSolicitacaoAlmox = async (sol: Reposicao) => {
-    if (sol.opl_id && await barradaPorPausa([{ id: String(sol.opl_id) }])) return;
+    // 27/12/2026: a OP da solicitação é o vínculo que o Almoxarifado escolheu (antes lia `opl_id`, coluna que a tabela não tem, e a pausa do Comercial nunca barrava)
+    const opDaSolicitacao = opDaReposicao(sol);
+    if (opDaSolicitacao && await barradaPorPausa([{ id: opDaSolicitacao }])) return;
     setLiberandoSolic(sol.id);
     const agora = new Date().toISOString();
     const nome = currentUser?.nome || currentUser?.email || 'PCP';

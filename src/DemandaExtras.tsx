@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { bancoDemandas as supabase } from './banco';
 import { Botao } from './Interface';
+import { mostrarAviso } from './Feedback';
 import { CartaoVn, SeloVn } from './VisualNovo';
 import Icone from './Icone';
 import { mdiAccountGroupOutline, mdiPencilOutline, mdiPlus } from '@mdi/js';
@@ -43,7 +44,8 @@ export function MembrosDaDemanda({ demanda, currentUser, podeEditar, onSaved }: 
       trecho: `Você foi adicionado como envolvido na demanda "${demanda.titulo || ''}"`,
     });
     onSaved?.();
-    return falhas.length ? 'Gravado, mas não consegui avisar: ' + falhas.join('; ') : '';
+    if (falhas.length) mostrarAviso('Gravado, mas não consegui avisar: ' + falhas.join('; '), 'erro');   // a lista está gravada: a janela fecha
+    return '';
   };
   if (!ms.length && !podeEditar) return null;
   return (

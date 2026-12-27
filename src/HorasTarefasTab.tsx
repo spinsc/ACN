@@ -12,7 +12,7 @@ import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } fro
 import { useAbaNoEndereco } from './AbaNoEndereco';   // 26/11/2026 (Fase 5, parte 2): a visão tem endereço (#/<tela>/<visão>)
 import { ColaboradorSelect } from './ColaboradorSelect';
 import { DEPTOS } from './RhDepartamentos';
-import { confirmar } from './Feedback';
+import { confirmar, mostrarAviso } from './Feedback';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import { ParticipantesPicker, ModalEditarParticipantes, ListaParticipantes, participantesDe, novosParticipantes, notificarParticipantes } from './Participantes';
 import { Faixa, MenuAcoes, Botao, Chips, hojeISO as diaDeHoje, type ItemMenu } from './Interface';
@@ -480,7 +480,7 @@ function useTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHora
             const falhas = await notificarParticipantes({ novos: novosParticipantes(participantesDe(tarefa), lista), autor: currentUser, contexto: 'tarefa_engenharia', contextoId: String(tarefa.id),
               descricao: 'Tarefa da Engenharia: ' + String(tarefa.titulo || '').trim(), abaDestino: 'calendario', trecho: 'Você foi adicionado à tarefa "' + String(tarefa.titulo || '').trim() + '"' });
             onAtualizado();
-            if (falhas.length) return 'Salvo, mas não foi possível avisar: ' + falhas.join('; ');
+            if (falhas.length) mostrarAviso('Salvo, mas não foi possível avisar: ' + falhas.join('; '), 'erro');   // a lista está gravada: a janela fecha
           }} />,
         document.body,
       )}

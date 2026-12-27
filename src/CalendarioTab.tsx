@@ -13,7 +13,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { Database } from './banco/tipos.calendario';
 import { TelaVn, BarraVn } from './VisualNovo';
 import { comoBotao } from './VisualNovoPaineis';
-import { avisarAlteracao, podeSairDoDetalhe } from './JanelaFecharFora';
+import { podeSairDoDetalhe } from './JanelaFecharFora';
 import { HORAS_GRID, cabeNaGrade, ladoALado } from './CalendarioRegras';
 import './visual-novo-calendario.css';
 import { CampoDeAnexos, AnexosDoCompromisso, enviarAnexosDaAgenda } from './AgendaAnexos';
@@ -292,7 +292,7 @@ function PainelDoDia({ data, horaInicial, eventos, leituraFalhou, foraDoPeriodo,
               <div className="acn-cal-campo"><span className="acn-label">Descrição</span>
                 <MencaoTextarea value={descricao} onChange={v => setDescricao(v)} placeholder="Opcional — @Nome para mencionar alguém" rows={2} /></div>
               <CampoDeAnexos vn anexos={anexos} novos={novos} onAnexos={setAnexos} onNovos={setNovos} desativado={salvando} />
-              <ParticipantesPicker value={participantes} onChange={l => { avisarAlteracao(formulario.current?.lastElementChild ?? null, emails(participantes), emails(l)); setParticipantes(l); }} donoEmail={currentUser?.email} />
+              <ParticipantesPicker value={participantes} onChange={setParticipantes} donoEmail={currentUser?.email} />
               <div className="acn-cal-item-bts">
                 <Botao variante="primario" data-acn-salvar="" onClick={salvar} disabled={salvando || !titulo.trim() || !hora}>
                   {salvando ? (novos.length ? 'Enviando arquivos...' : 'Salvando...') : 'Salvar'}
@@ -455,7 +455,6 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
 // ─────────────────────────────────────────────────────────────────────────────
 // AS GRADES
 // ─────────────────────────────────────────────────────────────────────────────
-const emails = (l: Participante[]) => l.map(p => p.email).sort().join();
 const quantos = (n: number) => n === 0 ? 'nenhum evento' : n === 1 ? '1 evento' : n + ' eventos';
 
 /** Um evento desenhado na grade: a cor do setor; o que venceu, em vermelho e com o desenho de alerta; o concluído, riscado e com o certo. No celular, no mês, só a cor (os textos estão no dia). */

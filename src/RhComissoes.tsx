@@ -1,10 +1,12 @@
 // RH › Comissões: o cálculo da comissão dos técnicos, o histórico dos fechamentos e as OS e OPs de cada técnico. Saiu do RHTab.tsx em 26/12/2026 (etapa 22 do visual novo):
 // Lista (o técnico ao lado) ou Tabela. As contas, os filtros, o Aprovar e o que se grava são os de antes. A tela "Comissões" do menu (acesso restrito) é a mesma, sem a parte dos técnicos.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { escDados } from './EscaparHtml';
 import { bancoRh as supabase } from './banco';
 import { combinaBusca } from './SearchUtils';
+import { lerTudo } from './LerPaginado';
+import { explicarErroDoBanco } from './ErroDoBanco';
 import { montarModeloTecnicos, emitirDocumento, dataBR as dataDocBR } from './ComissaoDocumento';
 import { calcularComissaoTecnicos, rotuloComissaoTecnicos } from './ComissaoCalculo';
 import { tratarFalhaDeArquivoNovo } from './VersaoNova';
@@ -12,13 +14,13 @@ import { diaISO, Botao, Selo, Chips, Faixa, type Familia } from './Interface';
 import { departamentosTexto } from './RhDepartamentos';
 import type { Funcionario, FechamentoComissao } from './RhTipos';
 import Icone from './Icone';
-import { mdiFilePdfBox, mdiPrinterOutline, mdiChartBoxOutline, mdiCheck, mdiAccountOutline, mdiMagnify, mdiCheckCircleOutline, mdiClockOutline, mdiAccountGroupOutline, mdiAccountMultipleOutline } from '@mdi/js';
+import { mdiFilePdfBox, mdiPrinterOutline, mdiChartBoxOutline, mdiCheck, mdiAccountOutline, mdiMagnify, mdiCheckCircleOutline, mdiClockOutline, mdiAccountGroupOutline, mdiAccountMultipleOutline, mdiRefresh } from '@mdi/js';
 import { AcoesVn, BarraVn, BuscaVn, CartaoVn, DadosVn, ParteVn, TelaVn, TituloVn } from './VisualNovo';
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
 import { useListaOuTabela } from './VisualNovoUso';
 import { AbaFis, VisoesFis } from './FiscalPecasVn';
 import { InicioRh, SelectMesAno, SobreRh } from './RhPecasVn';
-import { mesNome, reais } from './RhComum';
+import { mesNome, mesQueSeAprova, reais, type CalculoDaComissao } from './RhComum';
 import type { UsuarioLogado } from './UsuarioLogado';
 
 // O relatório por técnico (OS e OPs de cada um) e o resultado do cálculo da comissão
@@ -30,99 +32,79 @@ type ResultadoComissao = Awaited<ReturnType<typeof calcularComissaoTecnicos>>;
 type Calculado = ResultadoComissao['dados'][number];
 const SEM_NINGUEM: Funcionario[] = [];
 
-/** Lê as OS e as OPs só quando a parte Técnicos é aberta; depois relê junto com a lista de pessoas, sem apagar o que está na tela. */
+/** Lê as OS e as OPs quando a parte Técnicos é aberta e no botão Atualizar. Antes relia TODAS as OPs a cada minuto, junto com a lista de pessoas (27/12/2026). */
 function useTecnicos(funcionarios: Funcionario[], ligado: boolean) {
-  const [dados, setDados] = useState<Tecnico[]>([]);
+  const [lido, setLido] = useState<{ os: LinhaOs[] | null; op: LinhaOp[] | null; em: Date | null } | null>(null);   // nulo = essa parte nunca foi lida
+  const deAntes = useRef(lido);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
+  const [pedido, setPedido] = useState(0);
+  const atualizar = useCallback(() => setPedido(n => n + 1), []);
 
   useEffect(() => {
     if (!ligado) return;
     let vivo = true;
     const load = async () => {
-      // OS de manutenção por técnico — colunas tecnico_responsavel e data_inicio_manutencao
-      // são novas (ALTER TABLE) — usar fallback se não existirem ainda
-      let osData: LinhaOs[] = [];
-      try {
-        const { data: osD, error: osErr } = await supabase
-          .from('sac_ordens_servico')
+      setLoading(true);
+      // R13 (resposta do usuário em 01/10/2026): TODAS as OPs, sem o corte de 200 (o relatório mostrava, por exemplo, 119 das 234 da Tatiana). O servidor devolve no máximo 1.000 linhas
+      // por consulta, então a leitura é em blocos até acabar; a ordem leva o id como desempate — sem ele a mesma linha pode cair em dois blocos ou em nenhum.
+      const [osRes, opRes] = await Promise.all([
+        lerTudo<LinhaOs>(() => supabase.from('sac_ordens_servico')
           .select('id,numero_os,cliente_nome,status,tecnico_responsavel,data_inicio_manutencao,data_conclusao_manutencao,tipo_avaliacao,veiculo_modelo')
           .not('tecnico_responsavel','is',null)
-          .order('data_inicio_manutencao', { ascending: false });
-        if (!osErr) osData = osD || [];
-        else {
-          // fallback sem colunas novas
-          const { data: osD2 } = await supabase
-            .from('sac_ordens_servico')
-            .select('id,numero_os,cliente_nome,status')
-            .order('id', { ascending: false })
-            .limit(100);
-          osData = osD2 || [];
-        }
-      } catch { osData = []; }
-
-      // R13 (resposta do usuário em 01/10/2026): TODAS as OPs, sem o corte de 200 (o relatório mostrava, por exemplo, 119 das 234 da Tatiana). O servidor devolve no máximo 1.000 linhas
-      // por consulta, então a leitura é em páginas (.range) até acabar; a ordem leva o id como desempate — sem ele a mesma linha pode cair em duas páginas ou em nenhuma.
-      // R14: as OPs sem responsável (nulo, vazio ou só espaços) não ficam mais de fora: entram numa linha "Sem responsável" que pede para informar o responsável (o cadastro não é mexido).
-      let opData: LinhaOp[] = [];
-      let falha = '';
-      try {
-        const PAGINA = 1000;
-        for (let de = 0; ; de += PAGINA) {
-          const { data: opD, error: opErr } = await supabase
-            .from('oples')
-            .select('id,opl,cliente_nome,status_geral,responsavel_comercial,data_entrada')
-            .order('data_entrada', { ascending: false })
-            .order('id', { ascending: false })
-            .range(de, de + PAGINA - 1);
-          if (opErr) throw opErr;
-          opData = opData.concat(opD || []);
-          if (!opD || opD.length < PAGINA) break;
-        }
-      } catch (e) {
-        const msg = (e as { message?: string } | null)?.message;
-        // sem as OPs o relatório sairia incompleto sem ninguém saber: a leitura que falhou é avisada, e as OPs não aparecem pela metade
-        opData = [];
-        falha = 'Não foi possível ler as OPs' + (msg ? ' (' + msg + ')' : '') + '. Só as OS aparecem no relatório até a leitura funcionar.';
-      }
-
-      const mapa: Record<string, Pick<Tecnico, 'nome' | 'os' | 'op'>> = {};
-      const addEntry = (nome: string | null | undefined, entry: EntradaTecnico) => {
-        if (!nome) return;
-        const key = nome.trim().toLowerCase();
-        if (!mapa[key]) mapa[key] = { nome: nome.trim(), os: [], op: [] };
-        if (entry.tipo === 'os') mapa[key].os.push(entry);
-        else mapa[key].op.push(entry);
-      };
-
-      osData.forEach(os => addEntry(os.tecnico_responsavel, {
-        tipo:'os', id:os.id, numero:os.numero_os, cliente:os.cliente_nome,
-        status:os.status, inicio:os.data_inicio_manutencao, fim:os.data_conclusao_manutencao,
-        avaliacao:os.tipo_avaliacao, veiculo:os.veiculo_modelo,
-      }));
-      const opsSemResponsavel: EntradaTecnico[] = [];
-      opData.forEach(op => {
-        const entrada = { tipo:'op' as const, id:op.id, numero:op.opl, cliente:op.cliente_nome, status:op.status_geral, inicio:op.data_entrada };
-        if (!String(op.responsavel_comercial ?? '').trim()) opsSemResponsavel.push(entrada);
-        else addEntry(op.responsavel_comercial, entrada);
-      });
-
-      const result: Tecnico[] = Object.values(mapa).map((tec) => {
-        const func = funcionarios.find((f) => f.nome.trim().toLowerCase() === tec.nome.toLowerCase());
-        return { ...tec, func, totalOS: tec.os.length, totalOP: tec.op.length };
-      });
-      result.sort((a,b) => (b.totalOS+b.totalOP) - (a.totalOS+a.totalOP));
-      // a linha "Sem responsável" vem primeiro: é a que pede ação
-      if (opsSemResponsavel.length) result.unshift({ nome: 'Sem responsável', semResp: true, os: [], op: opsSemResponsavel, func: null, totalOS: 0, totalOP: opsSemResponsavel.length });
+          .order('data_inicio_manutencao', { ascending: false }).order('id')),
+        lerTudo<LinhaOp>(() => supabase.from('oples')
+          .select('id,opl,cliente_nome,status_geral,responsavel_comercial,data_entrada')
+          .order('data_entrada', { ascending: false }).order('id', { ascending: false })),
+      ]);
       if (!vivo) return;
-      setErro(falha);
-      setDados(result);
+      // sem as OPs (ou as OS) o relatório sairia incompleto sem ninguém saber: a leitura que falhou é avisada. O que já tinha sido lido antes continua na tela.
+      const falhas = [osRes.error && 'as OS', opRes.error && 'as OPs'].filter(Boolean), antes = deAntes.current;
+      const os = osRes.data ?? antes?.os ?? null, op = opRes.data ?? antes?.op ?? null;
+      const resto = os && op ? 'As da tela são da leitura anterior.' : !os && !op ? 'Clique em Atualizar para tentar de novo.' : `Só ${os ? 'as OS' : 'as OPs'} aparecem no relatório até a leitura funcionar.`;
+      setErro(falhas.length ? `Não foi possível ler ${falhas.join(' e ')} (${(opRes.error || osRes.error)!.message}). ${resto}` : '');
+      deAntes.current = { os, op, em: !falhas.length ? new Date() : antes?.em ?? (os || op ? new Date() : null) };
+      setLido(deAntes.current);
       setLoading(false);
     };
     void load();
     return () => { vivo = false; };
-  }, [funcionarios, ligado]);
-  return { dados, loading, erro };
+  }, [ligado, pedido]);
+
+  // R14: as OPs sem responsável (nulo, vazio ou só espaços) não ficam mais de fora: entram numa linha "Sem responsável" que pede para informar o responsável (o cadastro não é mexido).
+  const dados = useMemo(() => {
+    if (!lido) return [];
+    const mapa: Record<string, Pick<Tecnico, 'nome' | 'os' | 'op'>> = {};
+    const addEntry = (nome: string | null | undefined, entry: EntradaTecnico) => {
+      if (!nome) return;
+      const key = nome.trim().toLowerCase();
+      if (!mapa[key]) mapa[key] = { nome: nome.trim(), os: [], op: [] };
+      if (entry.tipo === 'os') mapa[key].os.push(entry);
+      else mapa[key].op.push(entry);
+    };
+
+    lido.os?.forEach(os => addEntry(os.tecnico_responsavel, {
+      tipo:'os', id:os.id, numero:os.numero_os, cliente:os.cliente_nome,
+      status:os.status, inicio:os.data_inicio_manutencao, fim:os.data_conclusao_manutencao,
+      avaliacao:os.tipo_avaliacao, veiculo:os.veiculo_modelo,
+    }));
+    const opsSemResponsavel: EntradaTecnico[] = [];
+    lido.op?.forEach(op => {
+      const entrada = { tipo:'op' as const, id:op.id, numero:op.opl, cliente:op.cliente_nome, status:op.status_geral, inicio:op.data_entrada };
+      if (!String(op.responsavel_comercial ?? '').trim()) opsSemResponsavel.push(entrada);
+      else addEntry(op.responsavel_comercial, entrada);
+    });
+
+    const result: Tecnico[] = Object.values(mapa).map((tec) => {
+      const func = funcionarios.find((f) => f.nome.trim().toLowerCase() === tec.nome.toLowerCase());
+      return { ...tec, func, totalOS: tec.os.length, totalOP: tec.op.length };
+    });
+    result.sort((a,b) => (b.totalOS+b.totalOP) - (a.totalOS+a.totalOP));
+    // a linha "Sem responsável" vem primeiro: é a que pede ação
+    if (opsSemResponsavel.length) result.unshift({ nome: 'Sem responsável', semResp: true, os: [], op: opsSemResponsavel, func: null, totalOS: 0, totalOP: opsSemResponsavel.length });
+    return result;
+  }, [lido, funcionarios]);
+  return { dados, loading, erro, lidoEm: lido?.em ?? null, opsLidas: !!lido?.op, atualizar };
 }
 
 // Etapa 7.15 (01/10/2026): oples.data_entrada é do tipo DATE ("2026-09-30"). new Date("2026-09-30") é meia-noite de Londres, que no Brasil
@@ -250,6 +232,9 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
   // Documento detalhado (05/10/2026): OP/OS do período SEM técnico apontado (antes sumiam da tela, e parecia que a nota não vinha) e o que foi calculado (para o PDF dizer
   // exatamente o período, a situação e a origem DO CÁLCULO, mesmo que a pessoa mexa nos filtros depois)
   const [semTecnico, setSemTecnico] = useState<ResultadoComissao['semTecnico']>([]);
+  // 27/12/2026: o mês, o ano e a situação DO CÁLCULO. O Aprovar grava neles (antes gravava no mês que estivesse no filtro, então calcular um mês e trocar o filtro punha os valores no mês errado)
+  const [calculo, setCalculo] = useState<CalculoDaComissao | null>(null);
+  const calculoDaTela = useRef<CalculoDaComissao | null>(null);
   const [rotuloCalculo, setRotuloCalculo] = useState<({ periodo: string } & ReturnType<typeof rotuloComissaoTecnicos>) | null>(null);
   const [erroCalculo, setErroCalculo] = useState('');
   const [emitindo, setEmitindo] = useState(false);
@@ -260,9 +245,7 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
   const [ver, troca] = useListaOuTabela(tela, tela === 'rh' ? 'comissoes' : undefined);
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const [filtroNome, setFiltroNome] = useState('');
-  const abriuTecnicos = useRef(false);
-  if (abaComissao === 'tecnicos') abriuTecnicos.current = true;
-  const tecnicos = useTecnicos(ativos || SEM_NINGUEM, !!ativos && abriuTecnicos.current);
+  const tecnicos = useTecnicos(ativos || SEM_NINGUEM, !!ativos && abaComissao === 'tecnicos');
 
   const anos = [hoje.getFullYear()-1, hoje.getFullYear(), hoje.getFullYear()+1];
   const fmtMoeda = reais;
@@ -287,6 +270,9 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
     }
 
     const r = await calcularComissaoTecnicos({ funcionarios, inicio, fim, modoFatura, filtroOrigem, fechamento: modoPeriodo === 'mes' ? { mes, ano } : null });
+    const feito: CalculoDaComissao = { mes, ano, dataDe, dataAte, modoPeriodo, modoFatura, filtroOrigem };
+    calculoDaTela.current = feito;
+    setCalculo(feito);
     setFechamentos(r.fechamentos);
     setSemTecnico(r.semTecnico);
     setRotuloCalculo({
@@ -302,9 +288,11 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
 
   const aprovar = async (tec: ResultadoComissao['dados'][number]) => {
     if (!podeAutorizar) { alert('Sem permissão para aprovar comissões.'); return; }
+    const periodo = mesQueSeAprova(calculo);
+    if (!periodo) return;
     setAprovando(tec.tecnicoId);
     const payload = {
-      mes, ano,
+      mes: periodo.mes, ano: periodo.ano,
       tecnico_id: tec.tecnicoId,
       tecnico_nome: tec.tecnicoNome,
       incide_em: tec.incideEm,
@@ -320,8 +308,12 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
     };
     const { error } = await supabase.from('rh_comissoes_fechamento').upsert([payload], { onConflict: 'mes,ano,tecnico_id' });
     if (error) { alert('Erro: ' + error.message); setAprovando(null); return; }
-    const { data: newFech } = await supabase.from('rh_comissoes_fechamento').select('*').eq('mes', mes).eq('ano', ano);
-    setFechamentos(newFech || []);
+    const { data: newFech, error: erroFech } = await supabase.from('rh_comissoes_fechamento').select('*').eq('mes', periodo.mes).eq('ano', periodo.ano);
+    // calculou outro período enquanto gravava: os fechamentos lidos agora não são os da tela
+    if (calculoDaTela.current === calculo) {
+      if (erroFech) alert('A comissão foi aprovada, mas não foi possível reler os fechamentos (' + explicarErroDoBanco(erroFech) + '). Clique em Calcular para atualizar a tela.');
+      else setFechamentos(newFech || []);
+    }
     setAprovando(null);
   };
 
@@ -343,11 +335,14 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
   const periodoDaTela = modoPeriodo === 'mes' ? `${mesNome(mes)}/${ano}` : `${dataDocBR(dataDe)} a ${dataDocBR(dataAte)}`;
   const filtrosDaTela = { periodo: periodoDaTela, ...rotuloComissaoTecnicos({ modoFatura, filtroOrigem }) };
   const mudouDepois = !!rotuloCalculo && JSON.stringify(rotuloCalculo) !== JSON.stringify(filtrosDaTela);
-  const daParaAprovar = (aprov: unknown) => podeAutorizar && !aprov && modoPeriodo === 'mes' && modoFatura === 'faturada';
+  const periodoQueSeAprova = mesQueSeAprova(calculo);
+  const daParaAprovar = (aprov: unknown) => podeAutorizar && !aprov && !!periodoQueSeAprova;
+  // o que está escrito ao lado dos valores é do cálculo; antes de calcular, dos filtros
+  const mostrado: CalculoDaComissao = calculo ?? { mes, ano, dataDe, dataAte, modoPeriodo, modoFatura, filtroOrigem };
 
   const botaoAprovar = (tec: Calculado, pequeno: boolean) => daParaAprovar(jaAprovado(tec.tecnicoId)) && (
-    <Botao variante="primario" pequeno={pequeno} icone={mdiCheck} onClick={()=>aprovar(tec)} disabled={aprovando===tec.tecnicoId || loading || !!erroCalculo}>
-      {aprovando===tec.tecnicoId ? 'Aprovando…' : 'Aprovar'}
+    <Botao variante="primario" pequeno={pequeno} icone={mdiCheck} onClick={()=>aprovar(tec)} disabled={aprovando !== null || loading || !!erroCalculo}>
+      {aprovando===tec.tecnicoId ? 'Aprovando…' : mudouDepois ? `Aprovar ${mesNome(periodoQueSeAprova!.mes)}/${periodoQueSeAprova!.ano}` : 'Aprovar'}
     </Botao>
   );
   const quantidade = (tec: Calculado) => [tec.ops.length > 0 && `${tec.ops.length} OP`, tec.oss.length > 0 && `${tec.oss.length} OS`].filter(Boolean).join(' · ');
@@ -364,7 +359,7 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
               <th className="acn-dir">Mão de Obra</th>
               <th className="acn-dir">Base Cálculo</th>
               <th className="acn-dir">Comissão</th>
-              <th className="acn-centro">{modoFatura==='faturada' ? 'Fat.' : 'Concl.'}</th>
+              <th className="acn-centro">{mostrado.modoFatura==='faturada' ? 'Fat.' : 'Concl.'}</th>
             </tr></thead>
             <tbody>
               {allItems.map((item, i: number) => {
@@ -432,13 +427,13 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
   );
   const resumo = (
     <p className="acn-ajuda acn-rh-resumo">
-      Período: {modoPeriodo==='mes' ? `${mesNome(mes)}/${ano}` : `${dataDe||'—'} até ${dataAte||'—'}`} ·{' '}
-      {modoFatura==='faturada'
+      Período: {mostrado.modoPeriodo==='mes' ? `${mesNome(mostrado.mes)}/${mostrado.ano}` : `${dataDocBR(mostrado.dataDe)} até ${dataDocBR(mostrado.dataAte)}`} ·{' '}
+      {mostrado.modoFatura==='faturada'
         ? 'OPs/OSs com NF emitida no período'
         : 'OPs/OSs concluídas no período, NF ainda não emitida'}
-      {filtroOrigem==='adaptacao' && <> · só OPs (transformação veicular) + OS de manutenção veicular</>}
-      {modoPeriodo==='intervalo' && <> · aprovação de fechamento fica disponível só no modo Mês/Ano</>}
-      {modoFatura==='a_faturar' && <> · valores estimados — aprovação de fechamento fica disponível só em Faturada</>}
+      {mostrado.filtroOrigem==='adaptacao' && <> · só OPs (transformação veicular) + OS de manutenção veicular</>}
+      {mostrado.modoPeriodo==='intervalo' && <> · aprovação de fechamento fica disponível só no modo Mês/Ano</>}
+      {mostrado.modoFatura==='a_faturar' && <> · valores estimados — aprovação de fechamento fica disponível só em Faturada</>}
     </p>
   );
 
@@ -456,13 +451,16 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
     const filtrado = tecnicos.dados.filter(t => combinaBusca(t.nome, filtroNome));
     return (
       <AbaFis className="acn-rh" visoes={visoes} aberta={!!escolhido} faixas={tecnicos.erro && <Faixa tom="erro">{tecnicos.erro}</Faixa>}
-        barra={<BarraVn direita={<Botao icone={mdiPrinterOutline} disabled={tecnicos.loading} onClick={() => imprimirTecnicos(filtrado)}>Imprimir</Botao>}>
+        barra={<BarraVn direita={<>
+          <Botao icone={mdiRefresh} disabled={tecnicos.loading} onClick={tecnicos.atualizar} title={tecnicos.lidoEm ? `Lido às ${tecnicos.lidoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : undefined}>{tecnicos.loading ? 'Lendo…' : 'Atualizar'}</Botao>
+          <Botao icone={mdiPrinterOutline} disabled={tecnicos.loading || !tecnicos.lidoEm} onClick={() => imprimirTecnicos(filtrado)}>Imprimir</Botao>
+        </>}>
           <BuscaVn valor={filtroNome} onChange={setFiltroNome} dica="Filtrar por nome..." aria-label="Filtrar técnicos por nome" />
         </BarraVn>}>
         <ListaDetalhe<Tecnico> itens={filtrado} chave={t => t.nome} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de técnicos"
-          aviso={tecnicos.loading ? <div className="acn-pcp-aviso">Carregando...</div> : !filtrado.length ? <div className="acn-pcp-aviso">Nenhum técnico designado encontrado.</div> : undefined}
+          aviso={!tecnicos.lidoEm ? <div className="acn-pcp-aviso">{tecnicos.loading ? 'Carregando...' : 'A lista não foi lida.'}</div> : !filtrado.length ? <div className="acn-pcp-aviso">Nenhum técnico designado encontrado.</div> : undefined}
           linha={t => <ItemVn codigo={t.nome} selo={t.semResp || !t.func ? situacaoNoRh(t) : undefined} sub={[quantas(t), t.func?.cargo].filter(Boolean).join(' · ')} />}
-          semEscolha={<InicioRh dica="Escolha uma pessoa para ver as OS e as OPs dela."><DadosVn dados={[{ rotulo: 'Pessoas com OS ou OP', valor: tecnicos.dados.filter(t => !t.semResp).length }, { rotulo: 'OPs sem responsável', valor: tecnicos.dados.find(t => t.semResp)?.totalOP || 0, tom: tecnicos.dados.some(t => t.semResp) ? 'atencao' : undefined }]} /></InicioRh>}
+          semEscolha={tecnicos.lidoEm && <InicioRh dica="Escolha uma pessoa para ver as OS e as OPs dela."><DadosVn dados={[{ rotulo: 'Pessoas com OS ou OP', valor: tecnicos.dados.filter(t => !t.semResp).length }, { rotulo: 'OPs sem responsável', valor: tecnicos.opsLidas ? tecnicos.dados.find(t => t.semResp)?.totalOP || 0 : 'não lidas', tom: tecnicos.dados.some(t => t.semResp) ? 'atencao' : undefined }]} /></InicioRh>}
           detalhe={t => <FichaDoTecnico tec={t} />} />
       </AbaFis>
     );
@@ -484,7 +482,7 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
             title="PDF com cada OP/OS, as datas, a base e a comissão de cada técnico do período calculado">
             {emitindo ? 'Gerando…' : 'Emitir documento (PDF)'}
           </Botao>
-          <Botao variante="primario" icone={mdiMagnify} onClick={calcular} disabled={loading}>
+          <Botao variante="primario" icone={mdiMagnify} onClick={calcular} disabled={loading || aprovando !== null}>
             {loading ? 'Calculando...' : 'Calcular'}
           </Botao>
         </>}>

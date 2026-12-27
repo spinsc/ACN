@@ -3808,8 +3808,11 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
             <div className="acn-fp-bloco-tit">
               <Icone path={mdiNotebookEditOutline} size={14} /> Observações da Cotação
             </div>
-            <textarea className="acn-input acn-fp-obs" aria-label="Observações da Cotação"
+            {/* 27/12/2026: o que se escrevia aqui não era guardado. Vai junto dos parâmetros da formação, então vale para o rascunho, as versões e o aviso de não salvo */}
+            <textarea className="acn-input acn-fp-obs" aria-label="Observações da Cotação" value={params.observacoes_cotacao || ''}
+              onChange={e => { const texto = e.target.value; setParams(p => ({ ...p, observacoes_cotacao: texto || undefined })); }}
               placeholder="Condições comerciais, validade da proposta, notas sobre o lote..." />
+            <p className="acn-ajuda">Fica guardada com a formação ao salvar. Não sai na proposta: para isso, use as Observações da proposta ao gerar.</p>
           </div>
 
           {/* ── LIGAÇÕES — só com a formação já salva: formações vinculadas entre si (22/10/2026) e ordens de compra do Compras (26/10/2026) ── */}

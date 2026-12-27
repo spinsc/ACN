@@ -103,7 +103,7 @@ const textoDa = (page, sel) => page.evaluate((s) => document.querySelector(s)?.i
   confere('o prazo da OP', /"prazo_entrega":"2027-01-15"/.test(compra), compra);
   confere('e a "OP parada"', /OP parada/.test(compra), compra);
   const demanda = corpo(/demandas_avulsas/)[0] || '';
-  confere('a demanda de chicote sai com o prazo da OP e prioridade Alta', /"prioridade":"Alta"/.test(demanda) && /"prazo":"2027-01-15"/.test(demanda), demanda);
+  confere('a demanda de chicote sai com o prazo da OP e prioridade Alta', /"prioridade":"Alta"/.test(demanda) && /"prazo":"2027-01-15T15:00:00/.test(demanda), demanda);
 
   confere('sem erro de tela', falhasDePagina.length === 0, falhasDePagina);
   await browser.close();

@@ -2,9 +2,10 @@
 // Pedido do usuário em 07/10/2026 (e decidido com ele): vale para os compromissos da Agenda (todos os setores), as tarefas do Financeiro, as tarefas da Engenharia, os agendamentos de
 // manutenção e o próximo contato dos cards do Comercial; quem é adicionado recebe uma notificação (a mesma caixa das @menções). O dono do item continua sendo quem o criou e é o único
 // (ou a gerência) que edita/exclui: participante só enxerga.
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { bancoCompras as supabase } from './banco';
 import { confirmarRemocao } from './Feedback';
+import { avisarAlteracao } from './JanelaFecharFora';
 import { Botao } from './Interface';
 import Icone from './Icone';
 import { JanelaVn } from './VisualNovoJanela';
@@ -86,9 +87,13 @@ export function ParticipantesPicker({ value, onChange, donoEmail, rotulo = 'Quem
 }) {
   const { usuarios, erro } = useUsuariosParticipar();
   const escolhidos = value || [];
+  // 27/12/2026: a lista não é um campo, então a janela (ou a ficha ao lado) não sabia que mudou e deixava sair sem perguntar
+  const raiz = useRef<HTMLDivElement>(null);
+  const emails = (l: Participante[]) => l.map(p => p.email).sort().join();
+  const mudar = (lista: Participante[]) => { avisarAlteracao(raiz.current, emails(escolhidos), emails(lista)); onChange(lista); };
   const disponiveis = usuarios.filter((u) => !igual(u.email, donoEmail) && !escolhidos.some(p => igual(p.email, u.email)));
   return (
-    <div className="acn-participantes">
+    <div ref={raiz} className="acn-participantes">
       <label className="acn-label">{rotulo}</label>
       {escolhidos.length > 0 && (
         <div className="acn-participantes-chips">
@@ -96,7 +101,7 @@ export function ParticipantesPicker({ value, onChange, donoEmail, rotulo = 'Quem
             <span key={p.email} className="acn-participante-chip">
               {p.nome}
               <Botao variante="discreto" pequeno icone={mdiClose} className="acn-ptp-x" aria-label={'Tirar ' + p.nome + ' dos participantes'} title="Tirar"
-                onClick={async () => { if (!await confirmarRemocao(p.nome + ' dos participantes')) return; onChange(escolhidos.filter(x => !igual(x.email, p.email))); }} />
+                onClick={async () => { if (!await confirmarRemocao(p.nome + ' dos participantes')) return; mudar(escolhidos.filter(x => !igual(x.email, p.email))); }} />
             </span>
           ))}
         </div>
@@ -106,19 +111,19 @@ export function ParticipantesPicker({ value, onChange, donoEmail, rotulo = 'Quem
         : (
           <div className="acn-ptp-linha">
             <select className="acn-input acn-ptp-sel" value="" aria-label="Adicionar participante"
-              onChange={e => { const u = usuarios.find((x) => String(x.id) === e.target.value); if (u) onChange([...escolhidos, { email: u.email, nome: u.nome }]); }}>
+              onChange={e => { const u = usuarios.find((x) => String(x.id) === e.target.value); if (u) mudar([...escolhidos, { email: u.email, nome: u.nome }]); }}>
               <option value="">+ Adicionar pessoa…</option>
               {disponiveis.map((u) => <option key={u.id} value={String(u.id)}>{u.nome}</option>)}
             </select>
             {/* 08/10/2026 (pedido do usuário): selecionar todos de uma vez (quem já está na lista e o dono do item não entram duas vezes) */}
             {disponiveis.length > 1 && (
-              <Botao pequeno type="button" onClick={() => onChange([...escolhidos, ...disponiveis.map((u) => ({ email: u.email, nome: u.nome }))])}
+              <Botao pequeno type="button" onClick={() => mudar([...escolhidos, ...disponiveis.map((u) => ({ email: u.email, nome: u.nome }))])}
                 title={'Adiciona as ' + disponiveis.length + ' pessoas que ainda não estão na lista'}>
                 Selecionar todos ({disponiveis.length})
               </Botao>
             )}
             {escolhidos.length > 1 && (
-              <Botao pequeno variante="discreto" type="button" onClick={async () => { if (!await confirmarRemocao('todos os ' + escolhidos.length + ' participantes')) return; onChange([]); }}
+              <Botao pequeno variante="discreto" type="button" onClick={async () => { if (!await confirmarRemocao('todos os ' + escolhidos.length + ' participantes')) return; mudar([]); }}
                 title="Tira todos da lista">Limpar</Botao>
             )}
           </div>

@@ -28,6 +28,7 @@ import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import { diaDoPrazo, temCarroOuPrazo } from './PedidoDaFaltaDaOp';
+import { prazoAoMeioDia } from './PrazoDaDemanda';
 import { indiceDoCodigo, moverMarcado, pareceCodigo } from './BomTeclado';
 
 // Fabricação interna: cada setor fabricante tem a sua categoria de produto
@@ -616,7 +617,9 @@ export async function gerarDemandasFabricacao({ valor, ops, origem, currentUser,
     if (!itens.length) continue;
     const titulo = `${setor === 'Chicotes' ? 'Chicotes' : 'Serralheria'} — ${base}${ops.length > 1 ? ` (${ops.length} OPs)` : ''}`;
     const { error } = await supabase.from('demandas_avulsas').insert([{
-      setor, titulo, status: 'Pendente', prioridade: prioridadeDaDemanda, prazo: prazoDaDemanda,
+      setor, titulo, status: 'Pendente', prioridade: prioridadeDaDemanda,
+      // 27/12/2026: ao meio-dia, como toda demanda. Só o dia virava 21h do dia ANTERIOR em Brasília, e a demanda aparecia com a data de véspera e vencida no próprio dia
+      prazo: prazoAoMeioDia(prazoDaDemanda),
       descricao: `Aberta pela ${quem} ao ${origem.endsWith('kiting') ? 'liberar o kiting' : 'liberar a BOM'}.${obs ? ' ' + obs : ''}`,
       itens, informacoes: [], etapas: [], origem,
       // pintura é coisa de peça de serralheria; o Chicotes não usa

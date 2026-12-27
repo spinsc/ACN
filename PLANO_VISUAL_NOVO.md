@@ -146,20 +146,37 @@ O quadro traz os arquivos principais; a lista inteira de cada tela sai do `arqui
 - Favoritos por pessoa e "arrumar minha tela".
 - Botões de tamanho de letra e de contraste.
 - Marcar item por item o que já foi instalado na Adaptação.
-- Chat: ao entrar no sistema, a prévia das conversas e o número de não lidas só aparecem na primeira releitura, até 30 segundos depois (a primeira leitura roda antes de a lista de conversas estar pronta). Já era assim; é correção de uma linha.
-- Menções: depois de enviar uma resposta, clicar fora do painel ainda pergunta se quer fechar sem salvar. Já era assim.
-- Demandas gerais: a demanda só conta como vencida 24 horas depois do meio-dia do prazo; na manhã seguinte ela ainda aparece como urgente ("Venceu ontem") e não entra no filtro Vencidas. Já era assim; o certo seria virar o dia.
-- Editar a OP no Comercial: o CPF/CNPJ do cliente aparece como alterado sem ninguém mexer, porque a tela compara o número com pontos com o gravado sem pontos. Já era assim; nada de errado é gravado.
-- PCP, reposição de estoque: a tela confere se a OP está pausada pelo Comercial antes de liberar a reposição, mas lê uma coluna que não existe na tabela (`opl_id`), então a conferência nunca vale. Já era assim; o certo seria ler o vínculo da solicitação.
 - Quadros no Firefox: arrastar começando pelo nome do cartão pode não funcionar, porque o nome virou botão (pelo resto do cartão funciona). No Chrome e no Edge funciona. A etapa 31 não pôde rever: não há Firefox neste computador.
 - Compras: a imagem aprovada tem um botão Nova solicitação na tela; hoje o pedido só nasce em outras telas (demanda, OP, OS, CRM). Criar por ali é função nova.
-- Formação de preços: o campo Observações da Cotação não é gravado em lugar nenhum (o que se escreve ali se perde ao sair). Já era assim; para guardar, falta uma coluna ou usar as observações da proposta.
-- Produtos, Adicionar vários itens: marcar itens, buscar outra coisa e adicionar inclui só os marcados que estão na busca atual e desmarca os outros. Já era assim; o certo seria guardar os marcados de todas as buscas.
-- Produtos: o X e o Cancelar da janela fecham sem perguntar, mesmo com a estrutura montada (clicar fora pergunta). Já era assim.
-- RH, Comissões: calcular um mês, trocar o mês no filtro e clicar em Aprovar grava os valores calculados no mês NOVO. Já era assim; a tela agora avisa que os valores são os de antes, mas o certo seria o Aprovar usar o mês do cálculo.
-- RH, Técnicos: enquanto a parte está aberta, todas as OPs são lidas de novo a cada minuto, junto com a lista de pessoas. Já era assim; bastaria ler ao abrir e num botão Atualizar.
-- RH: as horas lançadas à mão e as autorizações são lidas até 1.000 linhas (limite do banco por consulta); passando disso, as mais antigas somem dos relatórios sem aviso. Já era assim.
-- Participantes (nas outras telas que usam a peça): acrescentar uma pessoa e sair não faz a pergunta de salvar. Já era assim; no Calendário foi resolvido (`avisarAlteracao`).
+
+**Defeitos antigos achados na migração e corrigidos em 27/12/2026, com o OK do Matheus** (cada um tem conferência nos testes da tela, que falha no código de antes):
+
+- RH, Comissões: o Aprovar grava no mês em que a comissão foi calculada, e não no que estiver no filtro; com o filtro mexido, o botão diz o mês ("Aprovar Nov/2026").
+- RH, Técnicos: lê as OPs e as OS ao abrir e no botão Atualizar, e não mais a cada minuto; leitura que falha avisa e mantém a lista.
+- RH: horas lançadas e autorizações sem o corte de 1.000 linhas.
+- Demandas gerais: o prazo vence quando o dia vira (`PrazoDaDemanda.ts`).
+- PCP, reposição: a OP pausada pelo Comercial barra a liberação da reposição pedida para ela (`opDaReposicao`).
+- Editar a OP no Comercial: o CPF/CNPJ não aparece mais como alterado sem ninguém mexer (`campoDaEdicaoMudou`).
+- Formação de preços: Observações da Cotação ficam guardadas com a formação (`parametros_globais.observacoes_cotacao`, sem mudança no banco) e não saem na proposta.
+- Produtos: Adicionar vários itens leva os marcados de todas as buscas; o X e o Cancelar perguntam antes de descartar.
+- Chat: o número de não lidas e a prévia aparecem logo ao entrar.
+- Menções: depois de enviar a resposta, clicar fora fecha sem perguntar (com outra resposta ainda escrita, pergunta).
+- Participantes: incluir ou tirar alguém conta como mudança em toda tela que usa a peça.
+
+**Defeitos antigos achados pela revisão desses consertos (27/12/2026), ainda NÃO corrigidos: esperam a decisão do Matheus.** Nenhum nasceu dos consertos.
+
+- RH, Comissões: se a leitura dos meses já aprovados falha ao calcular, a tela mostra todos como não aprovados e deixa aprovar por cima (`ComissaoCalculo.ts`, `fechRes.error`).
+- RH, Comissões: se a leitura das OPs do lote falha, cada carro entra com o valor do lote inteiro e a comissão sai maior, sem aviso (`OpLotes.ts`, `lerDivisorPorBaseDeLote`; a mesma leitura também para em 1.000 OPs).
+- RH, Comissões: aprovar não confere se outra pessoa já aprovou o mesmo técnico no mês; a segunda aprovação troca a primeira sem perguntar.
+- RH, Comissões: se a leitura dos valores do lote falha, a tela fica presa em "Calculando..." até recarregar.
+- Formação de preços: a cópia feita pelo Clonar guarda o carimbo da original, então o primeiro Atualizar acusa "outra pessoa salvou" sem ninguém ter salvo, e a versão nova pode ir para a formação errada (`clonarCotacao`).
+- Produtos, Adicionar vários itens: a quantidade do item marcado não aceita ser apagada nem começar com zero (0,5 não entra digitando).
+- PCP, reposição: o pedido de compra que nasce da liberação não leva a OP da solicitação; se a OP for pausada depois, o Compras não é avisado. Gravar a ligação faria a compra segurar a conclusão da OP: é decisão de regra.
+- Chat: a conversa nova que chegou enquanto a pessoa estava fora já nasce como lida e não entra no número.
+- Chat: se a primeira leitura das conversas falha, as mensagens antigas tocam o aviso de mensagem nova um minuto depois.
+- Agenda do SAC e das Licitações: trocar o período ou o "De quem" conta como algo por salvar e faz a pergunta ao trocar de item.
+- Menções: responder uma menção resolve as outras do mesmo registro; se havia texto escrito em outra delas, ele some e o painel ainda pergunta.
+- RH, Técnicos: com a leitura parcial, a folha impressa não diz que faltam as OPs.
 
 ## 7. Decisões tomadas sozinho (para o usuário rever)
 

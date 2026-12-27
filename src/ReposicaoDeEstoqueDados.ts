@@ -9,6 +9,9 @@ import type { VinculoValue } from './VinculoPicker';
 /** O que a busca traz de cada item do cadastro: o suficiente para escolher e para dizer se é fabricação interna. */
 export type ItemDaReposicao = Pick<Database['public']['Tables']['cadastro_itens']['Row'], 'id' | 'codigo' | 'nome' | 'origem_producao' | 'setor_fabricante'>;
 
+/** O código da OP a que a solicitação foi ligada, ou nulo (sem vínculo, ou ligada a OS, compra…). É por ele que o PCP confere se a OP está pausada pelo Comercial antes de liberar. */
+export const opDaReposicao = (s: { vinculo_tipo?: string | null; vinculo_id?: string | null }): string | null => (s.vinculo_tipo === 'op' && s.vinculo_id ? s.vinculo_id : null);
+
 /** Procura item ativo por código ou nome (até 8). Busca que falha volta como `erro`: nunca deve parecer "Nada encontrado." (7.50). */
 export async function buscarItensParaReposicao(texto: string): Promise<{ itens: ItemDaReposicao[]; erro: string }> {
   const { data, error } = await supabase.from('cadastro_itens')

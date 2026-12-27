@@ -44,4 +44,9 @@ export const fmtMin = (m: number) => {
 export const fmtDate = (d: string) => d ? new Date(d + 'T00:00:00').toLocaleDateString('pt-BR') : '—';
 export const mesNome = (m: number) => ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][m-1];
 export const MESES = Array.from({ length: 12 }, (_, i) => i + 1);
+
+/** Com que filtros a comissão que está na tela foi calculada. Mexer nos filtros depois não muda os valores, então quem manda no Aprovar é isto (27/12/2026). */
+export type CalculoDaComissao = { mes: number; ano: number; dataDe: string; dataAte: string; modoPeriodo: 'mes' | 'intervalo'; modoFatura: 'faturada' | 'a_faturar'; filtroOrigem: 'todos' | 'adaptacao' };
+/** O mês em que o Aprovar grava: o do CÁLCULO, nunca o do filtro. Nulo = esse cálculo não se aprova (nada calculado, intervalo de datas ou valores estimados de "A Faturar"). */
+export const mesQueSeAprova = (c: CalculoDaComissao | null): { mes: number; ano: number } | null => (c && c.modoPeriodo === 'mes' && c.modoFatura === 'faturada' ? { mes: c.mes, ano: c.ano } : null);
 export const reais = (v: number | null | undefined) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';

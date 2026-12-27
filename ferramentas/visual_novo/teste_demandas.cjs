@@ -4,15 +4,15 @@
 const fs = require('fs'), path = require('path');
 if (!process.env.SEM_BANCO) { console.error('rode com SEM_BANCO=1: este teste é só de dados inventados'); process.exit(2); }
 const { abrir, espera, esperarSistema, lerAlertas, limparAlertas, BASE, USUARIO_ADMIN } = require('../teste_enderecos/lib_enderecos.cjs');
-const { banco, uuid, pararRelogio } = require('./demandas_dados_inventados.cjs');
+const { banco, uuid, emDias, pararRelogio } = require('./demandas_dados_inventados.cjs');
 const { medir } = require('./medir.cjs');
 const FOTOS = process.env.FOTOS; if (FOTOS) fs.mkdirSync(FOTOS, { recursive: true });
 let certos = 0; const erros = [];
 const confere = (nome, ok, extra) => { if (ok) certos++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra).slice(0, 500) : '')); };
 let vez = Promise.resolve();   // uma entrada da conta de teste por vez
 const entrar = o => { const minha = vez.then(() => abrir(o)); vez = minha.catch(() => {}); return minha; };
-async function sistema(tela = 'serralheria', { falha, falhaGravar, ...o } = {}) {
-  const b = banco({ falha, falhaGravar, usuario: o.usuario || USUARIO_ADMIN });
+async function sistema(tela = 'serralheria', { falha, falhaGravar, mexer, ...o } = {}) {
+  const b = banco({ falha, falhaGravar, usuario: o.usuario || USUARIO_ADMIN }); if (mexer) mexer(b);
   const t = await entrar({ largura: 1440, altura: 900, simular: b.simular, escritaSimulada: b.escrita, ...o });
   await pararRelogio(t.page); await t.page.goto(BASE + '#/' + tela, { waitUntil: 'domcontentloaded' }); await esperarSistema(t.page);
   await t.page.waitForFunction(() => document.querySelector('.acn-dem-card, .acn-dem-jan') || /Não foi possível/.test((document.querySelector('.acn-dem-lista') || {}).innerText || ''), { timeout: 45000 }).catch(() => {}); await espera(1200);
@@ -226,6 +226,28 @@ async function financeiro() {
   } finally { await t.browser.close(); }
 }
 
+/** 27/12/2026: o prazo é um DIA. Venceu ontem já é vencida desde a manhã de hoje (antes só depois do meio-dia seguinte), e o de hoje ainda não venceu, a qualquer hora. */
+async function prazos() {
+  const quando = { 'Suporte da sirene': 0, 'Base do rádio': -1, 'Reforço': 2, 'Suportes para o lote': 3 };
+  const t = await sistema('serralheria', { mexer: b => { for (const [nome, dias] of Object.entries(quando)) b.linhas.find(l => l.titulo.startsWith(nome)).prazo = emDias(dias); } }), { p } = t;
+  try {
+    await foto(p, 'prazos'); const c = async nome => (await textos(p, '.acn-dem-card')).find(x => x.startsWith(nome)) || '';
+    confere('prazo de hoje: vence hoje, sem estar vencida', /Vence hoje/.test(await c('Suporte da sirene')) && !/Vencida/.test(await c('Suporte da sirene')), await c('Suporte da sirene'));
+    confere('prazo de ontem: vencida', /Vencida/.test(await c('Base do rádio')), await c('Base do rádio'));
+    confere('prazo em 2 dias: avisa; em 3, não', /Vence em 2 dias/.test(await c('Reforço')) && !/Vence|Vencida/.test(await c('Suportes para o lote')), [await c('Reforço'), await c('Suportes para o lote')]);
+    confere('prazos: sem erro na página', !t.falhasDePagina.length, t.falhasDePagina);
+  } finally { await t.browser.close(); }
+}
+/** 27/12/2026: pôr uma pessoa na lista de envolvidos conta como mudança para quem sai da janela. */
+async function envolvidos() {
+  const t = await sistema('pcp/demandas'), { p } = t, SAIDA = '.acn-dialogo-saida', fora = async () => { await p.mouse.click(4, 450); await espera(600); };
+  try {
+    await clicar(p, '.acn-dem-cab button', 'Nova Demanda', 700); await fora(); confere('envolvidos: janela intacta fecha direto', !await ver(p, '.acn-dem-nova') && !await ver(p, SAIDA));
+    await clicar(p, '.acn-dem-cab button', 'Nova Demanda', 700); await clicar(p, '.acn-dem-nova .acn-participantes button', 'Selecionar todos', 500); await espera(400); await fora(); confere('envolvidos: com alguém na lista, pergunta', await ver(p, SAIDA) && await ver(p, '.acn-dem-nova'), await textos(p, '.acn-dem-nova .acn-participantes'));
+    confere('envolvidos: sem erro na página', !t.falhasDePagina.length, t.falhasDePagina);
+  } finally { await t.browser.close(); }
+}
+
 const NOVA = '.acn-dem-nova ', CRIAR = '.acn-dem-nova > .acn-modal-rodape button';
 async function nova() {
   const t = await sistema('pcp/demandas'), { p, b } = t;
@@ -271,6 +293,15 @@ async function participantes() {
   } finally { await t.browser.close(); }
 }
 
+/** Achado da revisão: a lista gravou e só o aviso falhou; a janela fecha (não há o que salvar) e a falha é dita. */
+async function avisoQueFalha() {
+  const t = await sistema('serralheria', { falhaGravar: /\/mencoes/ }), { p, b } = t, d = b.linhas.find(x => x.id === uuid(1));
+  try {
+    await abrirDemanda(p, 'Suporte da sirene'); await clicar(p, LADO + 'button', 'Editar os envolvidos', 700); await por(p, '.acn-ptp-jan .acn-ptp-sel', uuid(601)); await clicar(p, '.acn-ptp-jan .acn-modal-rodape button', 'Salvar', 1500);
+    const a = (await lerAlertas(p)).join() + await texto(p, '.acn-aviso, .acn-toast'); confere('envolvidos: gravou e o aviso falhou: fecha e diz', d.membros.length === 3 && !await ver(p, '.acn-ptp-jan') && /Gravado, mas não consegui avisar/.test(a), [d.membros.length, a]);
+  } finally { await t.browser.close(); }
+}
+
 async function permissoes() {
   const olhar = async (usuario, titulo) => { const t = await sistema('serralheria', { usuario: { ...USUARIO_ADMIN, abas_permitidas: ['serralheria'], ...usuario } }); await abrirDemanda(t.p, titulo); return t; };
   let t = await olhar({ perfil: 'Serralheria', nome: 'Lia Exemplo', email: 'lia@exemplo.invalid' }, 'Suporte da sirene');
@@ -309,7 +340,7 @@ async function layout(nome) {
 }
 
 (async () => {
-  const partes = { painel, simples, formularios, etapas, encerradas, compras, financeiro, nova, participantes, permissoes, falhas };
+  const partes = { painel, prazos, envolvidos, simples, formularios, etapas, encerradas, compras, financeiro, nova, participantes, avisoQueFalha, permissoes, falhas };
   for (const n of Object.keys(PERFIS)) partes['layout-' + n] = () => layout(n);
   const so = (process.env.SO || '').split(',').filter(Boolean);
   const fila = Object.keys(partes).filter(k => !so.length || so.includes(k) || so.includes(k.split('-')[0]));
