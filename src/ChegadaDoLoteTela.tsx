@@ -1,8 +1,8 @@
 // "Chegaram outros carros do lote" (Comercial, Onda 4.2): marcar de uma vez as unidades cujo carro entrou no pátio. Cada uma grava como o botão de chegada; o aviso sai uma vez só.
 import React, { useEffect, useRef, useState } from 'react';
 import { mdiCarMultiple } from '@mdi/js';
-import Icone from './Icone';
 import { Botao, Faixa } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
 import { mostrarAviso } from './Feedback';
 import { podeAcionarChegada, registrarChegadaDoVeiculo, avisarChegadaDeVarias } from './ChegadaDoVeiculo';
 import { permiteDias, unidadesEsperandoCarro } from './DataPrometida';
@@ -45,28 +45,23 @@ function ModalChegadaDoLote({ opl, usuario, onClose, aoRegistrar }: { opl: Opl; 
   };
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando && !marcadas.size) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro" role="dialog" aria-label="Carros que chegaram" data-teste="modal-chegada-lote">
-        <div className="acn-modal-cab"><span className="modal-title"><Icone path={mdiCarMultiple} size={16} /> Quais carros chegaram?</span></div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn tamanho="pequena" className="acn-vn-jan-form" nome="Carros que chegaram" teste="modal-chegada-lote" titulo="Quais carros chegaram?" onFechar={salvando ? undefined : onClose}
+      rodape={<>
+        <Botao variante="primario" onClick={registrar} disabled={salvando || !marcadas.size}>{salvando ? 'Registrando...' : marcadas.size > 1 ? `Registrar a chegada de ${marcadas.size}` : 'Registrar a chegada'}</Botao>
+        <Botao onClick={onClose} disabled={salvando}>Fechar</Botao>
+      </>}>
           {!lida.pronto && <div className="acn-ajuda">Lendo as unidades do lote...</div>}
           {lida.erro && <Faixa tom="erro">Não foi possível ler as unidades ({lida.erro}). Feche e tente de novo.</Faixa>}
           {lida.pronto && !lida.erro && !lida.lista.length && <div className="acn-ajuda">Nenhuma unidade deste lote está esperando o carro.</div>}
           {lida.lista.map(u => (
-            <label key={u.id} style={{ display: 'block' }}>
-              <input type="checkbox" checked={marcadas.has(String(u.id))} onChange={() => alternar(String(u.id))} />{' '}
-              <strong>{u.opl}</strong> {[u.modelo, u.placa || u.chassi].filter(Boolean).join(' · ')}
+            <label key={u.id} className="acn-check">
+              <input type="checkbox" checked={marcadas.has(String(u.id))} onChange={() => alternar(String(u.id))} />
+              <span><strong>{u.opl}</strong> {[u.modelo, u.placa || u.chassi].filter(Boolean).join(' · ')}</span>
             </label>
           ))}
           {lida.lista.length > 1 && <div><Botao pequeno variante="discreto" onClick={() => setMarcadas(new Set(lida.lista.map(u => String(u.id))))}>Marcar todas</Botao></div>}
           {falhas.length > 0 && <Faixa tom="erro">{falhas.join(' · ')}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose} disabled={salvando}>Fechar</Botao>
-          <Botao variante="primario" onClick={registrar} disabled={salvando || !marcadas.size}>{salvando ? 'Registrando...' : marcadas.size > 1 ? `Registrar a chegada de ${marcadas.size}` : 'Registrar a chegada'}</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
 

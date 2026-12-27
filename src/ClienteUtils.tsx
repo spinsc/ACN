@@ -1,6 +1,7 @@
 import { bancoCadastros as supabase } from './banco';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Botao, Chips, Selo, Faixa } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
 import { CampoTelefone } from './CampoTelefone';
 import { erroDeTelefone, telefoneParaGravar } from './Telefone';
 import Icone from './Icone';
@@ -104,13 +105,11 @@ export function ClienteCriarRapidoModal({ nomeInicial = '', tipoInicial = 'PF', 
 
   // 12e45 (09/10/2026): só a aparência (classes acn-clu-* em design.css); os campos, a validação e a gravação são os de antes
   return (
-    <div className="modal-overlay acn-clu-ov"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-clu-jan" role="dialog" aria-label="Cadastrar novo cliente">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiPlus} size={18} />Cadastrar Novo Cliente</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn tamanho="pequena" className="acn-vn-jan-form acn-clu-jan" classeFundo="acn-clu-ov" nome="Cadastrar novo cliente" titulo="Cadastrar novo cliente" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" icone={salvando ? undefined : mdiCheck} onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : 'Criar e Selecionar'}</Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
 
           {/* Tipo */}
           <Chips ativo={tipo} onChange={id => setTipo(id as 'PF' | 'PJ')} rotulo="Tipo de cliente"
@@ -178,15 +177,7 @@ export function ClienteCriarRapidoModal({ nomeInicial = '', tipoInicial = 'PF', 
           <div className="acn-ajuda">
             Dados extras (endereço, mais telefones etc.) podem ser completados no Cadastro de Clientes depois.
           </div>
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" icone={salvando ? undefined : mdiCheck} onClick={salvar} disabled={salvando}>
-            {salvando ? 'Salvando...' : 'Criar e Selecionar'}
-          </Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -372,12 +363,7 @@ export function ClienteBuscaModal({
   useEffect(() => { const t = setTimeout(() => load(busca), 300); return () => clearTimeout(t); }, [busca]);
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-clu-busca-jan" role="dialog" aria-label="Buscar cliente">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiMagnify} size={18} />Buscar {tipoFilter === 'PJ' ? 'Empresa (PJ)' : tipoFilter === 'PF' ? 'Pessoa Física (PF)' : 'Cliente'}</span>
-        </div>
-        <div className="acn-modal-corpo acn-clu-busca-corpo">
+    <JanelaVn className="acn-vn-jan-form acn-clu-busca-jan" nome="Buscar cliente" titulo={<>Buscar {tipoFilter === 'PJ' ? 'empresa (PJ)' : tipoFilter === 'PF' ? 'pessoa física (PF)' : 'cliente'}</>} onFechar={onClose} rodape={<Botao onClick={onClose}>Fechar</Botao>}>
           <div className="acn-clu-busca-barra">
             <input className="acn-input acn-clu-campo"
               placeholder="Buscar por nome, CNPJ/CPF, empresa, cidade..."
@@ -425,12 +411,7 @@ export function ClienteBuscaModal({
               </table>
             )}
           </div>
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose}>Fechar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
 

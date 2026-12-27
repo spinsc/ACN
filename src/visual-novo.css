@@ -256,6 +256,16 @@ html body .acn-vn .acn-fechar:not(#acn) { width: var(--acn-vn-alvo); height: var
 .acn-vn-janela-lado { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .acn-vn-janela .acn-vn-faixa:first-child { margin-top: 0; }
 .acn-vn-janela > .acn-modal-rodape { flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-start; gap: 10px; padding: 10px 22px; background: var(--acn-vn-folha); border-top: 1px solid var(--acn-vn-linha); }
+/* a janela de formulário simples: um assunto embaixo do outro (etapa 31) */
+.acn-vn-jan-form .acn-vn-janela-meio { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
+.acn-vn-jan-form .form-group { margin: 0; }
+.acn-vn-jan-form .acn-opl-botoes { margin-top: 8px; }
+.acn-vn-jan-form :is(.acn-vn-cartao, .acn-faixa) { margin: 0; }
+html body .acn-vn .acn-vn-jan-form .acn-label:not(#acn) { display: block; margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--acn-vn-texto); }
+html body .acn-vn .acn-vn-jan-form .form-group > .acn-input:not(#acn) { width: 100%; min-width: 0; box-sizing: border-box; }
+.acn-vn-jan-form .acn-ajuda { font-size: 13px; }
+html body .acn-vn .acn-vn-jan-form .acn-check:not(#acn) { min-height: var(--acn-vn-alvo); font-size: 14px; }
+.acn-vn-jan-form .acn-vn-opcoes { display: flex; flex-wrap: wrap; gap: 0 20px; }
 @media (max-width: 899.98px) { .acn-vn-janela > .acn-vn-janela-corpo[data-lado] { grid-template-columns: minmax(0, 1fr); } }
 
 /* ── Toque: alvo de 40 px ou mais (R14) ──────────────────────────────────────────────────────────────────────── */

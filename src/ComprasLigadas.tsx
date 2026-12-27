@@ -11,10 +11,11 @@ import { bancoCompras as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { ehPedidoDeFaltaDeOp, PRIORIDADE_OP_PARADA, prioridadeDoPedido } from './PedidoDaFaltaDaOp';
 import { Botao, Selo, Faixa } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
 import { ModalSolicitarCompra } from './SolicitacaoCompra';
 import { ehAdminOuGerente } from './utils/permissoes';
 import Icone from './Icone';
-import { mdiCartOutline, mdiClose } from '@mdi/js';
+import { mdiCartOutline } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 
 const COLUNAS = 'id,numero_pedido,descricao_material,status_compra,fornecedor,prazo_entrega,data_prevista_recebimento,comprador_nome,valor_compra,data_criacao,criado_por_nome,vinculo_tipo,vinculo_id,opl,observacoes_compra';
@@ -117,19 +118,11 @@ export function QuadroComprasLigadas({ vinculoTipo, vinculoId, descricao, titulo
 export function ModalComprasDaOS({ os, currentUser, onClose }: Livre) {
   const encerrada = ['Entregue', 'Cancelada'].includes(os?.status);
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cl-jan" role="dialog" aria-label={'Compras da OS ' + os?.numero_os}>
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiCartOutline} size={18} /> Compras da OS {os?.numero_os}</span>
-          <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" title="Fechar" onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo">
+    <JanelaVn tamanho="media" nome={'Compras da OS ' + os?.numero_os} titulo={<>Compras da OS {os?.numero_os}</>} onFechar={onClose}>
           <QuadroComprasLigadas vinculoTipo="os" vinculoId={os?.id} descricao={`${os?.numero_os || ''} — ${os?.cliente_nome || os?.equipamento_nome || ''}`.replace(/ — $/, '')}
             titulo="Compras desta OS" origemSetor="SAC" currentUser={currentUser} podePedir={!encerrada}
             ajuda={encerrada ? 'A OS está encerrada: dá para acompanhar as compras, mas não pedir novas.' : ''} />
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
 

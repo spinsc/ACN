@@ -1,8 +1,8 @@
 // Peças de tela da data prometida ao cliente (Comercial, Onda 4): o selo da lista, o bloco da janela da OP e a janela para informar ou mudar.
 import React, { useEffect, useRef, useState } from 'react';
-import { mdiCalendarCheckOutline } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Faixa, Selo, hojeISO } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
 import { mostrarAviso } from './Feedback';
 import { dataBr } from './ChegadaDoVeiculo';
 import { situacaoDaPrometida, resumoDaPrometida, textoDaPrometida, explicacaoDoRisco, podeMudarPrometida, permiteDias, temPrometida,
@@ -43,15 +43,16 @@ function ModalPrometida({ opl, onClose, onGravado }: { opl: Opl; onClose: () => 
   };
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando && !f.motivo) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro" role="dialog" aria-label="Data prometida ao cliente" data-teste="modal-prometida">
-        <div className="acn-modal-cab"><span className="modal-title"><Icone path={mdiCalendarCheckOutline} size={16} /> Data prometida da OP {opl.opl}</span></div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn tamanho="pequena" className="acn-vn-jan-form" nome="Data prometida ao cliente" teste="modal-prometida" titulo={<>Data prometida da OP {opl.opl}</>} onFechar={salvando ? undefined : onClose}
+      rodape={<>
+        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Gravando...' : 'Gravar'}</Botao>
+        <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
           <div className="acn-ajuda">Hoje: {textoDaPrometida(opl)}. A previsão da fábrica é outra data e não muda aqui.</div>
           {permiteDias(opl) && (
-            <div className="form-group" role="radiogroup" aria-label="Como foi prometido">
-              <label><input type="radio" name="prometida-modo" checked={f.modo === 'data'} onChange={() => setF({ ...f, modo: 'data' })} /> Uma data</label>{' '}
-              <label><input type="radio" name="prometida-modo" checked={f.modo === 'dias'} onChange={() => setF({ ...f, modo: 'dias' })} /> Dias depois da chegada do carro</label>
+            <div className="acn-vn-opcoes" role="radiogroup" aria-label="Como foi prometido">
+              <label className="acn-check"><input type="radio" name="prometida-modo" checked={f.modo === 'data'} onChange={() => setF({ ...f, modo: 'data' })} /> Uma data</label>
+              <label className="acn-check"><input type="radio" name="prometida-modo" checked={f.modo === 'dias'} onChange={() => setF({ ...f, modo: 'dias' })} /> Dias depois da chegada do carro</label>
             </div>
           )}
           {f.modo === 'data' ? (
@@ -71,13 +72,7 @@ function ModalPrometida({ opl, onClose, onGravado }: { opl: Opl; onClose: () => 
             <textarea id="prometida-motivo" className="acn-input" rows={3} value={f.motivo} onChange={e => setF({ ...f, motivo: e.target.value })} placeholder="Ex.: o cliente pediu; a peça atrasou e combinamos a nova data" />
           </div>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
-          <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Gravando...' : 'Gravar'}</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
 

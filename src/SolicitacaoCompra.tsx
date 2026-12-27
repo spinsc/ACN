@@ -25,6 +25,7 @@ import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import { ColaboradorSelect } from './ColaboradorSelect';
 import { DEPTOS } from './RhDepartamentos';
 import { Botao, Faixa } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
 import { mdiAutoFix } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 
@@ -253,13 +254,11 @@ export function ModalSolicitarCompra({ currentUser, titulo = 'Solicitar compra',
 
   // 12e57 (09/10/2026): só aparência — a camada da janela (acima das telas de Compras e do CRM) e a fila de prioridades saíram do style inline; o centro de custo passou a ser o campo do guia, como os demais da janela
   return (
-    <div className="modal-overlay acn-sco-fundo">
-      <div className="modal-box acn-modal-cadastro acn-sac-jan acn-compra-jan">
-        <div className="acn-modal-cab">
-          <span className="modal-title">{titulo}</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          {subtitulo && <div className="acn-ajuda">{subtitulo}</div>}
+    <JanelaVn className="acn-vn-jan-form acn-form-cheio acn-compra-jan" classeFundo="acn-sco-fundo" titulo={titulo} sub={subtitulo} onFechar={salvando ? undefined : onClose}
+      rodape={<>
+        <Botao variante="primario" onClick={enviar} disabled={salvando}>{salvando ? 'Enviando…' : 'Enviar para Compras'}</Botao>
+        <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
           {temLote && (
             <div className="form-group acn-sco-lote">
               <label className="acn-check">
@@ -282,12 +281,6 @@ export function ModalSolicitarCompra({ currentUser, titulo = 'Solicitar compra',
           )}
           <CamposSolicitacaoCompra valor={valor} onChange={setValor} acaoItens={botaoSugerir} />
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" onClick={enviar} disabled={salvando}>{salvando ? 'Enviando…' : 'Enviar para Compras'}</Botao>
-          <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

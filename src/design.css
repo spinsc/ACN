@@ -14,25 +14,26 @@
 
 :root {
   /* cores */
-  --acn-canvas: #f3f5f7;
+  /* 27/12/2026 (etapa 31): as mesmas cores do visual novo (visual-novo.css), para o que abre fora da tela: menu ⋯, listas de escolha, calendário */
+  --acn-canvas: #f3f4f6;
   --acn-surface: #ffffff;
-  --acn-surface-2: #f8fafb;
-  --acn-ink: #17212b;
-  --acn-text: #3b4856;
+  --acn-surface-2: #f7f9fa;
+  --acn-ink: #14222b;
+  --acn-text: #2f3f49;
   /* 14/12/2026 (pedido do Matheus): o cinza do texto apagado era #6b7886, que sobre o fundo das telas dava 4,1 a 4,4:1, abaixo do mínimo de leitura (4,5).
      Passa a ser o mesmo que a tela de Licitações já usava. O modo escuro tem o seu (mais abaixo) e não muda. */
-  --acn-muted: #5d6a78;
-  --acn-line: #dee4ea;
-  --acn-line-soft: #edf1f4;
-  --acn-brand: #0e7068;
-  --acn-brand-hover: #0a5c55;
-  --acn-brand-soft: #e3f2ef;
-  --acn-brand-ink: #0a544e;
-  --acn-ok: #1b7f43;      --acn-ok-soft: #e6f4ea;
-  --acn-warn: #9a5708;    --acn-warn-soft: #fcf1df;
-  --acn-bad: #b9302a;     --acn-bad-soft: #fbe9e7;
+  --acn-muted: #52606b;
+  --acn-line: #d8e0e5;
+  --acn-line-soft: #e8edf0;
+  --acn-brand: #0f5f78;
+  --acn-brand-hover: #0b4c61;
+  --acn-brand-soft: #e7f2f5;
+  --acn-brand-ink: #0b3f50;
+  --acn-ok: #135c32;      --acn-ok-soft: #dcf0e4;
+  --acn-warn: #6b4700;    --acn-warn-soft: #fff4d6;
+  --acn-bad: #9c1b18;     --acn-bad-soft: #fbe3e2;
   --acn-info: #245fb8;    --acn-info-soft: #e7effa;
-  --acn-neutral: #56636f; --acn-neutral-soft: #eef1f4;
+  --acn-neutral: #3b4b56; --acn-neutral-soft: #e8edf0;
   /* 13b (15/12/2026): o roxo do setor nas pendências e a letra que fica em cima da cor cheia da família (evento do Calendário) ganham token, com o valor do escuro ao lado */
   --acn-violet: #7c3aed;
   --acn-on-f: #ffffff;
@@ -44,7 +45,7 @@
   --acn-shadow-1: 0 1px 2px rgba(23, 33, 43, .06);
   --acn-shadow-2: 0 4px 14px rgba(23, 33, 43, .08), 0 1px 3px rgba(23, 33, 43, .06);
   --acn-shadow-3: 0 18px 48px rgba(23, 33, 43, .18), 0 4px 12px rgba(23, 33, 43, .08);
-  --acn-focus: 0 0 0 3px rgba(14, 112, 104, .28);
+  --acn-focus: 0 0 0 3px rgba(15, 95, 120, .38);
   /* Folga no fim de toda tela (plano de ajustes de layout, L1, 18/11/2026): o 📌 dos avisos e o 💬 do chat flutuam no canto de baixo à direita e, juntos, passam até 126 px da borda (chat: 18 + 52 px; pino: 10 px acima dele + 46 px; no celular o pino fica 84 px acima da borda). Sem folga, a última linha de uma tabela não saía de baixo deles e a coluna "Ações" ficava impossível de clicar (auditoria de 16/11/2026: 49 grupos de achado em 25 telas). 140 px deixa 10 a 14 px de ar. É o fim do conteúdo, não da janela: a tela só rola um pouco mais. */
   --acn-folga-flutuantes: 140px;
 }
@@ -147,57 +148,57 @@ html body .opl-mov-hdr { font-size: 13px; padding: 8px 12px; border-radius: var(
 html body .acn-main:not(.acn-main-tv) h2 { font-size: 16px !important; font-weight: 600; letter-spacing: -.01em; }
 html body .acn-main:not(.acn-main-tv) h3 { font-size: 14px !important; font-weight: 600; }
 
-/* ── Avisos (no lugar do alert) e confirmações (no lugar do confirm/prompt) ── */
+/* ── Avisos (no lugar do alert) e confirmações (no lugar do confirm/prompt): Feedback.tsx ──
+   Visual novo desde 27/12/2026 (etapa 31): cada aviso e cada pergunta leva `acn-vn`, de onde vêm as cores do claro e do escuro. */
 .acn-avisos { position: fixed; right: 16px; bottom: 84px; z-index: 1000001; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
-.acn-aviso { pointer-events: auto; display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; width: min(380px, calc(100vw - 32px)); padding: 12px 14px; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r3); box-shadow: var(--acn-shadow-2); font: 13px/1.45 var(--acn-font); color: var(--acn-text); animation: acn-aviso-entra .18s ease-out; }
-.acn-aviso-icone { margin-top: 1px; color: var(--acn-info); }
-.acn-aviso.tom-ok .acn-aviso-icone { color: var(--acn-ok); }
-.acn-aviso.tom-atencao .acn-aviso-icone { color: var(--acn-warn); }
-.acn-aviso.tom-erro { border-color: color-mix(in srgb, var(--acn-bad) 30%, var(--acn-line)); }
-.acn-aviso.tom-erro .acn-aviso-icone { color: var(--acn-bad); }
-.acn-aviso-texto { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; max-height: 40vh; overflow-y: auto; }
-.acn-aviso-texto strong { display: block; color: var(--acn-ink); font-weight: 600; }
-.acn-aviso-texto p { margin: 2px 0 0; color: var(--acn-muted); }
-.acn-aviso-fechar { border: 0; background: none; padding: 2px; margin: -2px -4px 0 0; color: var(--acn-muted); cursor: pointer; border-radius: var(--acn-r1); }
-.acn-aviso-fechar:hover { background: var(--acn-neutral-soft); color: var(--acn-ink); }
+.acn-aviso { --tom: var(--acn-vn-link); pointer-events: auto; display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; box-sizing: border-box; width: min(420px, calc(100vw - 32px)); padding: 12px 8px 12px 14px; background: var(--acn-vn-folha); border: 1px solid var(--acn-vn-borda); border-left: 6px solid var(--tom); border-radius: 10px; box-shadow: var(--acn-shadow-2); animation: acn-aviso-entra .18s ease-out; }
+.acn-aviso.tom-ok { --tom: var(--acn-vn-bom-borda); }
+.acn-aviso.tom-atencao { --tom: var(--acn-vn-atencao-borda); }
+.acn-aviso.tom-erro { --tom: var(--acn-vn-ruim-borda); border-color: var(--acn-vn-ruim-borda); background: var(--acn-vn-ruim-fundo); }
+.acn-aviso-icone { margin-top: 2px; color: var(--acn-vn-link); }
+.acn-aviso.tom-ok .acn-aviso-icone { color: var(--acn-vn-bom); }
+.acn-aviso.tom-atencao .acn-aviso-icone { color: var(--acn-vn-atencao); }
+.acn-aviso.tom-erro .acn-aviso-icone { color: var(--acn-vn-ruim); }
+.acn-aviso-texto { min-width: 0; padding-top: 1px; overflow-wrap: anywhere; white-space: pre-line; max-height: 40vh; overflow-y: auto; }
+.acn-aviso-texto strong { display: block; color: var(--acn-vn-tinta); font-weight: 600; }
+.acn-aviso-texto p { margin: 2px 0 0; color: var(--acn-vn-texto); }
+html body .acn-aviso .acn-aviso-fechar:not(#acn) { display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; margin: -9px 0 -9px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--acn-vn-texto); cursor: pointer; }
+html body .acn-aviso .acn-aviso-fechar:hover:not(#acn) { background: var(--acn-vn-neutro-fundo); color: var(--acn-vn-tinta); }
+html body .acn-avisos .acn-avisos-limpar:not(#acn) { pointer-events: auto; min-height: 40px; padding: 0 14px; border: 1px solid var(--acn-vn-borda-forte); border-radius: 8px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); font: 600 14px var(--acn-font); cursor: pointer; box-shadow: var(--acn-shadow-2); }
+html body .acn-avisos .acn-avisos-limpar:hover:not(#acn) { background: var(--acn-vn-escolhido); }
 @keyframes acn-aviso-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
-.acn-dialogo-fundo { position: fixed; inset: 0; z-index: 1000000; background: rgba(15, 23, 42, .45); display: grid; place-items: center; padding: 16px; animation: acn-fundo-entra .12s ease-out; }
-.acn-dialogo { width: 100%; max-width: 440px; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r4); box-shadow: var(--acn-shadow-3); overflow: hidden; font-family: var(--acn-font); }
-.acn-dialogo-corpo { padding: 20px 20px 16px; display: grid; grid-template-columns: auto 1fr; gap: 14px; max-height: 70vh; overflow-y: auto; }
-.acn-dialogo-icone { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--acn-info-soft); color: var(--acn-info); }
-.acn-dialogo-icone.perigo { background: var(--acn-bad-soft); color: var(--acn-bad); }
-.acn-dialogo h4 { margin: 6px 0 6px; font-size: 15px; line-height: 1.35; color: var(--acn-ink); font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
-.acn-dialogo p { margin: 0; font-size: 13px; color: var(--acn-text); white-space: pre-line; overflow-wrap: anywhere; }
-.acn-dialogo-campo { margin-top: 12px; width: 100%; box-sizing: border-box; height: 34px; padding: 0 10px; font: 13px var(--acn-font); color: var(--acn-ink); background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r2); }
-.acn-dialogo-campo:focus { outline: none; border-color: var(--acn-brand); box-shadow: var(--acn-focus); }
-.acn-dialogo-rodape { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; background: var(--acn-surface-2); border-top: 1px solid var(--acn-line); }
-.acn-dialogo-btn { font: 600 13px var(--acn-font); min-height: 32px; padding: 0 14px; border-radius: var(--acn-r2); border: 1px solid transparent; cursor: pointer; }
-.acn-dialogo-btn.secundario { background: var(--acn-surface); border-color: var(--acn-line); color: var(--acn-ink); }
-.acn-dialogo-btn.secundario:hover { background: var(--acn-neutral-soft); }
-.acn-dialogo-btn.primario { background: var(--acn-brand); color: #fff; }
-.acn-dialogo-btn.primario:hover { background: var(--acn-brand-hover); }
-.acn-dialogo-btn.perigo { background: var(--acn-bad); color: #fff; }
-.acn-dialogo-btn.perigo:hover { background: #9c2621; }
-/* A pergunta do clique fora (JanelaFecharFora.ts, 14/12/2026): três botões, que quebram a linha em telas estreitas */
-.acn-dialogo-saida { max-width: 500px; }
-.acn-dialogo-saida .acn-dialogo-rodape { flex-wrap: wrap; }
-.acn-dialogo-btn:disabled { opacity: .5; cursor: not-allowed; }
-.acn-dialogo .acn-dialogo-falta { margin-top: 8px; color: var(--acn-bad); font-weight: 600; }
+.acn-dialogo-fundo { position: fixed; inset: 0; z-index: 1000000; background: rgba(12, 22, 28, .5); display: grid; place-items: center; padding: 16px; animation: acn-fundo-entra .12s ease-out; }
+.acn-dialogo { width: 100%; max-width: 500px; background: var(--acn-vn-folha); border: 1px solid var(--acn-vn-linha); border-radius: 14px; box-shadow: var(--acn-shadow-3); overflow: hidden; }
+.acn-dialogo-corpo { padding: 22px 22px 18px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; max-height: 70vh; overflow-y: auto; }
+.acn-dialogo-icone { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--acn-vn-escolhido); color: var(--acn-vn-link); }
+.acn-dialogo-icone.perigo { background: var(--acn-vn-ruim-fundo); color: var(--acn-vn-ruim); }
+.acn-dialogo h4 { margin: 7px 0 6px; font-size: 18px; line-height: 1.35; color: var(--acn-vn-tinta); font-weight: 700; white-space: pre-line; overflow-wrap: anywhere; }
+.acn-dialogo p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--acn-vn-texto); white-space: pre-line; overflow-wrap: anywhere; }
+.acn-dialogo .acn-dialogo-campo { margin-top: 12px; width: 100%; box-sizing: border-box; height: 42px; padding: 0 12px; font: 15px var(--acn-font); color: var(--acn-vn-tinta); background: var(--acn-vn-folha); border: 1px solid var(--acn-vn-borda-forte); border-radius: 8px; }
+.acn-dialogo .acn-dialogo-campo:focus { outline: none; border-color: var(--acn-vn-link); box-shadow: var(--acn-focus); }
+.acn-dialogo-rodape { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; padding: 12px 22px; background: var(--acn-vn-folha-2); border-top: 1px solid var(--acn-vn-linha); }
+html body .acn-dialogo .acn-dialogo-btn:not(#acn) { min-height: 42px; padding: 6px 18px; border: 1px solid transparent; border-radius: 8px; font: 700 15px/1.25 var(--acn-font); white-space: normal; cursor: pointer; }
+html body .acn-dialogo .acn-dialogo-btn.secundario:not(#acn) { background: var(--acn-vn-folha); border-color: var(--acn-vn-borda-forte); color: var(--acn-vn-tinta); }
+html body .acn-dialogo .acn-dialogo-btn.secundario:hover:not(#acn) { background: var(--acn-vn-escolhido); }
+html body .acn-dialogo .acn-dialogo-btn.primario:not(#acn) { background: var(--acn-vn-acao); color: #fff; }
+html body .acn-dialogo .acn-dialogo-btn.primario:hover:not(:disabled):not(#acn) { background: var(--acn-vn-acao-forte); }
+html body .acn-dialogo .acn-dialogo-btn.perigo:not(#acn) { background: #9c1b18; color: #fff; }
+html body .acn-dialogo .acn-dialogo-btn.perigo:hover:not(#acn) { background: #7f1512; }
+html body .acn-dialogo .acn-dialogo-btn:focus-visible:not(#acn) { outline: 3px solid var(--acn-vn-link); outline-offset: 2px; box-shadow: none; }
+html body .acn-dialogo .acn-dialogo-btn:disabled:not(#acn) { opacity: .5; cursor: not-allowed; }
+/* a pergunta do clique fora (JanelaFecharFora.ts): três botões */
+.acn-dialogo-saida { max-width: 560px; }
+.acn-dialogo .acn-dialogo-falta { margin-top: 8px; color: var(--acn-vn-ruim); font-weight: 600; }
 @keyframes acn-fundo-entra { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .acn-aviso, .acn-dialogo-fundo { animation: none; } }
 @media (max-width: 639.98px) {
   .acn-avisos { left: 12px; right: 12px; bottom: 76px; align-items: stretch; }
   .acn-aviso { width: auto; }
   .acn-dialogo-fundo { place-items: end center; padding: 0; }
-  .acn-dialogo { max-width: none; border-radius: var(--acn-r4) var(--acn-r4) 0 0; }
-  .acn-dialogo-btn { min-height: 44px; flex: 1; }
+  .acn-dialogo { max-width: none; border-radius: 14px 14px 0 0; }
+  html body .acn-dialogo .acn-dialogo-btn:not(#acn) { min-height: 48px; flex: 1 1 auto; }
 }
-body.dark .acn-aviso, body.dark .acn-dialogo { background: #1e293b; border-color: #334155; color: #cbd5e1; }
-body.dark .acn-aviso-texto strong, body.dark .acn-dialogo h4 { color: #f1f5f9; }
-body.dark .acn-aviso-texto p, body.dark .acn-dialogo p { color: #94a3b8; }
-body.dark .acn-dialogo-rodape { background: #0f172a; border-color: #334155; }
-body.dark .acn-dialogo-btn.secundario, body.dark .acn-dialogo-campo { background: #0f172a; border-color: #334155; color: #e2e8f0; }
 
 /* ── Famílias de cor do guia (data-acn-familia): o selo, o ponto e o aviso pegam a cor daqui ─────────
    ─────────────────────────────────────────────────────────────────────────────── */
@@ -285,13 +286,15 @@ html body .acn-aba.alerta em:not(#acn), html body .acn-aba.ativa.alerta em:not(#
 .acn-b:disabled { opacity: .45; cursor: not-allowed; }
 
 .acn-menu { position: fixed; z-index: 99990; min-width: 190px; max-width: 280px; padding: 4px; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r3); box-shadow: var(--acn-shadow-2); font-family: var(--acn-font); }
-.acn-menu-item { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border: 0; border-radius: 5px; background: none; font: 400 13px var(--acn-font); color: var(--acn-ink); text-align: left; cursor: pointer; }
+.acn-menu-item { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 40px; padding: 7px 12px; border: 0; border-radius: 7px; background: none; font: 500 14px var(--acn-font); color: var(--acn-ink); text-align: left; cursor: pointer; }
+/* no toque a regra geral do responsivo.css põe 36 px em todo botão; aqui são 40 */
+html body :is(.acn-menu-item, .acn-selmulti-op):not(#acn) { min-height: 40px; }
 .acn-menu-item svg { color: var(--acn-muted); }
 .acn-menu-item:hover:not(:disabled), .acn-menu-item:focus-visible { background: var(--acn-neutral-soft); }
 .acn-menu-item.perigo, .acn-menu-item.perigo svg { color: var(--acn-bad); }
 .acn-menu-item.perigo:hover { background: var(--acn-bad-soft); }
 .acn-menu-item:disabled { opacity: .45; cursor: not-allowed; }
-.acn-menu-grupo { padding: 6px 10px 3px; font: 600 11px var(--acn-font); letter-spacing: .05em; text-transform: uppercase; color: var(--acn-muted); }
+.acn-menu-grupo { padding: 6px 12px 3px; font: 700 12px var(--acn-font); letter-spacing: .05em; text-transform: uppercase; color: var(--acn-muted); }
 .acn-menu-grupo.sep { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--acn-line); }
 /* linha de tabela que abre o resumo ao clicar (painel do SAC, A2, 03/11/2026) */
 .acn-linha-clicavel { cursor: pointer; }
@@ -511,7 +514,7 @@ body.dark {
   --acn-canvas: #0f172a; --acn-surface: #1e293b; --acn-surface-2: #172033;
   --acn-ink: #f1f5f9; --acn-text: #cbd5e1; --acn-muted: #94a3b8;
   --acn-line: #334155; --acn-line-soft: #263244;
-  --acn-brand-soft: rgba(20, 134, 124, .22); --acn-brand-ink: #7fd8cc;
+  --acn-brand-soft: #17364a; --acn-brand-ink: #a9deee;
   --acn-ok: #4cc276;      --acn-ok-soft: rgba(27, 127, 67, .24);
   --acn-warn: #e0a13a;    --acn-warn-soft: rgba(154, 87, 8, .26);
   --acn-bad: #f47a70;     --acn-bad-soft: rgba(185, 48, 42, .24);
@@ -897,8 +900,6 @@ html body .acn-sac-jan .acn-input.acn-sac-colab { padding: 6px 9px !important; f
 /* ── Avisos de erro que ficam até fechar (Etapa 7.31, R5, 02/10/2026) ─────────────────────────────────────── */
 /* erro parado não pode cobrir a tela: o texto comprido rola dentro do próprio aviso (3 erros no máximo) */
 .acn-aviso.tom-erro .acn-aviso-texto { max-height: 14vh; }
-.acn-avisos-limpar { pointer-events: auto; border: 1px solid var(--acn-line); background: var(--acn-surface); color: var(--acn-muted); font: inherit; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; cursor: pointer; box-shadow: var(--acn-sombra, 0 1px 3px rgba(0, 0, 0, .12)); }
-.acn-avisos-limpar:hover { color: var(--acn-ink); background: var(--acn-neutral-soft); }
 /* Relatório de Técnicos — linha "Sem responsável" (Etapa 7.32, R14, 02/10/2026): o círculo da pessoa fica âmbar, a cor de "atenção" */
 .acn-tec-cab.sem-responsavel .acn-tec-avatar { background: var(--acn-warn); }
 /* ── Demandas gerais (Etapa 12e1, 02/10/2026): só aparência ───────────────────────────────────────────────── */
@@ -1106,7 +1107,6 @@ html body.dark .acn-main:not(.acn-main-tv) table td.acn-txt-atencao, html body.d
 html body.dark .acn-main:not(.acn-main-tv) table td.acn-forte, html body.dark .acn-main:not(.acn-main-tv) table td :is(span, strong, p, div).acn-forte { color: var(--acn-ink) !important; }
 html body.dark .acn-main:not(.acn-main-tv) table td.acn-fraco, html body.dark .acn-main:not(.acn-main-tv) table td :is(span, strong, p, div).acn-fraco { color: var(--acn-muted) !important; }
 /* ── Solicitação de compra única (05/10/2026): a janela é a mesma em todo o sistema; um pouco mais larga que a de cadastro (500 px) por causa da lista de itens ── */
-html body .modal-box.acn-modal-cadastro.acn-compra-jan { width: min(640px, 95vw); max-width: 640px; }
 /* ── Minhas solicitações (05/10/2026): só aparência da tela e do detalhe ── */
 .acn-ms-filtros { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 12px; }
 .acn-ms-busca { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 220px; max-width: 420px; color: var(--acn-muted); }
@@ -3385,14 +3385,11 @@ body.dark .acn-clu-sug-nome { color: #f1f5f9; }
 .acn-clu-criar-tit { font-size: 12px; font-weight: 700; }
 .acn-clu-criar-sub { font-size: 11px; }
 html body .modal-overlay.acn-clu-ov { z-index: 3000; }
-html body .modal-box.acn-modal-cadastro.acn-clu-jan { width: min(480px, 96vw); max-width: 480px; }
 .acn-clu-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
 .acn-clu-grade .acn-input { width: 100%; box-sizing: border-box; }
 .acn-clu-cheio { grid-column: 1 / -1; }
 .acn-clu-opcional { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--acn-muted); }
 .acn-clu-vinculado { display: flex; align-items: center; gap: 3px; margin-top: 2px; font-size: 11px; }
-html body .modal-box.acn-modal-cadastro.acn-clu-busca-jan { width: min(980px, 96vw); max-width: 980px; max-height: 85vh; }
-.acn-clu-busca-corpo { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .acn-clu-busca-barra { display: flex; gap: 8px; }
 .acn-clu-busca-lista { flex: 1; min-height: 0; overflow-y: auto; }
 .acn-clu-busca-emp { font-size: 12px; }
@@ -3994,8 +3991,6 @@ html body .acn-b.acn-fv-x { position: absolute; top: 2px; right: 2px; width: 18p
 .acn-fv-erro { margin-top: 3px; font-size: 11px; color: var(--acn-bad); }
 .acn-fv-ver { display: flex; flex-wrap: wrap; gap: 5px; }
 .acn-fv-ver-img { display: block; object-fit: cover; border: 1px solid var(--acn-line); border-radius: 4px; }
-html body .modal-box.acn-modal-cadastro.acn-vcd-jan { width: min(560px, 96vw); max-width: 560px; }
-.acn-vcd-corpo { gap: 8px; }
 .acn-vcd-faixa-sub { margin-top: 2px; font-size: 12px; }
 .acn-vcd-tipos { display: flex; }
 .acn-vcd-tipos button { flex: 1; justify-content: center; }
@@ -4014,7 +4009,6 @@ html body .acn-b.acn-vcd-link { height: auto; min-height: 0; margin-top: 4px; pa
 .acn-vcd-troca { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; }
 .acn-vcd-troca input { margin-top: 2px; }
 .acn-vcd-troca-sub { display: block; margin-top: 2px; color: var(--acn-muted); }
-.acn-vcd-rodape { align-items: center; justify-content: flex-start; }
 html body .acn-b.acn-vcd-modo { height: auto; min-height: 0; margin-left: auto; font-size: 11px; color: var(--acn-info); }
 .acn-vcd-sel { display: flex; align-items: center; gap: 6px; }
 .acn-vcd-sel-campo { flex: 1; min-width: 0; }
@@ -4062,7 +4056,6 @@ html body .acn-participante-chip .acn-b.acn-ptp-x:hover:not(:disabled) { opacity
 .acn-com-barra .acn-input.acn-fta-nf { width: 150px; }
 /* Compras ligadas a uma OS/OP (ComprasLigadas.tsx, 26/10/2026): título com o botão ao lado e a janela "Compras da OS" */
 .acn-cl-titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-html body .modal-box.acn-modal-cadastro.acn-cl-jan { width: min(860px, 96vw); max-width: min(860px, 96vw); }
 .acn-srs-lista { margin: 4px 0 0 18px; padding: 0; }
 .acn-srs-lista.nu { margin-top: 0; }
 .acn-opl-bloco > .acn-srs-selos { display: flex; gap: 4px; flex-wrap: wrap; }   /* 01/12/2026: o resumo da OS do SAC usa o desenho da janela da OP (`acn-opl-*`) */
@@ -6261,7 +6254,6 @@ html body .modal-box.acn-modal-cadastro.acn-cmp-j560 { width: min(1000px, 95vw);
 html body .modal-box.acn-modal-cadastro.acn-cmp-j640 { width: min(1280px, 96vw); max-width: 1280px; }
 html body .modal-box.acn-modal-cadastro.acn-cmp-j680 { width: min(1120px, 96vw); max-width: 1120px; }
 html body .modal-box.acn-modal-cadastro.acn-cmp-recebidos { width: min(1280px, 96vw); max-width: 1280px; }
-html body .modal-box.acn-modal-cadastro.acn-compra-jan { width: min(960px, 96vw); max-width: 960px; }
 /* confirmar compra, editar solicitação, voltar etapa, descartar…: a largura pedida em cada janela (520 ou 620) ganha 300 px */
 html body .modal-box.acn-modal-cadastro.acn-flx-jan { width: min(calc(var(--acn-flx-larg, 520px) + 300px), 95vw); max-width: calc(var(--acn-flx-larg, 520px) + 300px); }
 /* "+ Nova solicitação de compra" (Compras — Demandas) */
@@ -6473,7 +6465,7 @@ html body .acn-selmulti-btn { display: flex; align-items: center; gap: 6px; widt
 .acn-selmulti-tag { flex: none; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.5; color: var(--acn-brand-ink); background: var(--acn-brand-soft); }
 .acn-selmulti-vazio { color: var(--acn-muted); overflow: hidden; text-overflow: ellipsis; }
 .acn-selmulti-lista { position: fixed; z-index: 4000; max-height: 260px; overflow-y: auto; padding: 4px; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r2); box-shadow: 0 6px 20px rgba(15, 23, 42, .18); }
-html body .acn-selmulti-op { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--acn-r2); background: transparent; color: var(--acn-ink); font: 500 13px var(--acn-font); text-align: left; cursor: pointer; }
+html body .acn-selmulti-op { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 8px; border: 0; border-radius: var(--acn-r2); background: transparent; color: var(--acn-ink); font: 500 14px var(--acn-font); text-align: left; cursor: pointer; }
 html body .acn-selmulti-op:hover, html body .acn-selmulti-op:focus-visible { background: var(--acn-surface-2); outline: none; }
 html body .acn-selmulti-op.on { font-weight: 700; }
 .acn-selmulti-marca { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1px solid var(--acn-line); border-radius: 4px; color: var(--acn-brand-ink); background: var(--acn-surface); }
@@ -8112,10 +8104,10 @@ html body .acn-selbusca-campo { width: 100%; box-sizing: border-box; }
 .acn-selbusca-btn.fora .acn-selbusca-txt { color: var(--acn-warn); font-weight: 600; }
 .acn-selbusca-lista { position: fixed; z-index: 4000; max-height: 260px; overflow-y: auto; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r2); box-shadow: 0 6px 20px rgba(15, 23, 42, .18); }
 .acn-selbusca-nenhum { padding: 8px 10px; font-size: 12px; color: var(--acn-muted); cursor: pointer; border-bottom: 1px solid var(--acn-line-soft); }
-.acn-selbusca-op { box-sizing: border-box; min-height: 32px; padding: 6px 10px; cursor: pointer; font-size: 13px; color: var(--acn-ink); border-bottom: 1px solid var(--acn-line-soft); }
+.acn-selbusca-op { box-sizing: border-box; min-height: 40px; padding: 9px 12px; cursor: pointer; font-size: 14px; color: var(--acn-ink); border-bottom: 1px solid var(--acn-line-soft); }
 .acn-selbusca-op[aria-selected="true"] { background: var(--acn-brand-soft); }
 .acn-selbusca-op.atual .acn-selbusca-rot { font-weight: 700; }
-.acn-selbusca-det { font-size: 11px; color: var(--acn-muted); }
+.acn-selbusca-det { font-size: 12px; color: var(--acn-muted); }
 .acn-selbusca-nada, .acn-selbusca-rodape { padding: 8px 10px; font-size: 12px; color: var(--acn-muted); }
 .acn-selbusca-rodape { background: var(--acn-surface-2); }
 /* Resíduos de `style` fixo · 12e106 (01/12/2026): o que era inline em Relatórios, RH, Licitações, Setor, Centro de custo e no quadro Kanban */

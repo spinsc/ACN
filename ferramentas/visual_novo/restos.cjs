@@ -11,7 +11,7 @@ const soltas = ['inicio', 'dashboard', 'calendario', 'clientes', 'cadastro_itens
 const traco = s => s.replace(/_/g, '-');
 let lista = [...soltas.filter(s => !abas.some(a => a[0] === s)), ...abas.flatMap(([t, l]) => l.map(a => `${t}/${a}`))].map(traco);
 const so = process.argv.slice(2); if (so.length) lista = lista.filter(x => so.includes(x.split('/')[0]));
-const PARTES = Math.min(3, lista.length);
+const PARTES = Math.min(5, lista.length);
 let vez = Promise.resolve();
 const entrar = o => { const m = vez.then(() => abrir(o)); vez = m.catch(() => {}); return m; };
 
