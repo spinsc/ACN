@@ -6,6 +6,8 @@ import { baseOplDe, lerDivisorPorBaseDeLote } from './OpLotes';
 import { anexarValoresDasOps, valorSemFrete } from './OpValores';
 import { diaISO, Botao, Chips, Selo, Faixa } from './Interface';
 import { aprovadoComOutroValor } from './RhComum';
+import { aprovadosSemItem, fraseDosSemItem, frasesDasRepetidas } from './ComissaoEmDobro';
+import { podeVerComissoesAprovadas, podeVerValores } from './utils/permissoes';
 import { montarModeloVendedores, montarModeloTecnicos, emitirDocumento, dataBR } from './ComissaoDocumento';
 import { calcularComissaoTecnicos, rotuloComissaoTecnicos, percentualDoVendedor, regraDoVendedor } from './ComissaoCalculo';
 import { tratarFalhaDeArquivoNovo } from './VersaoNova';
@@ -14,9 +16,16 @@ import { BlocoVn } from './VisualNovoBloco';
 import { CabecaDoRelatorio, Numeros, NumeroDaOp, useMesDoRelatorio } from './RelatoriosPecas';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './RelatoriosTipos';
+import type { TecnicoDaComissao } from './ComissaoCalculo';
+import type { FechamentoComissao } from './RhTipos';
+
+// 27/12/2026: quem não tem "Ver valores" recebe as OPs sem valor, sem erro nenhum: tudo saía como R$ 0,00. A lista fica, o dinheiro vira ***
+const emReais = (v: unknown, verValores: boolean) => !verValores ? '***' : v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
+const SEM_VALORES = 'Seu acesso não tem "Ver valores": o documento sairia com R$ 0,00';
 
 // ── RELATÓRIO DE COMISSÕES ──
-export function RelComissoes() {
+export function RelComissoes({ currentUser }: { currentUser: UsuarioLogado }) {
+  const verValores = podeVerValores(currentUser);
   const [mes, setMes] = useMesDoRelatorio('comissoes');
   const [funcionarios, setFuncionarios] = useState<Livre[]>([]);
   const [ops, setOps] = useState<Livre[]>([]);
@@ -29,7 +38,7 @@ export function RelComissoes() {
   // do mesmo mês: Vendedores (como sempre) e Produção (a mesma conta do RH › Comissões de Técnicos, vinda de ComissaoCalculo.ts).
   const [visao, setVisao] = useState<'vendedores'|'producao'>('vendedores');
 
-  const fmtR = (v: unknown) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
+  const fmtR = (v: unknown) => emReais(v, verValores);
 
   useEffect(() => {
     let vivo = true;   // 27/12/2026: trocou de mês antes de a leitura acabar: a que chega atrasada não escreve na tela (mostrava as OPs de um mês com o nome de outro, também no PDF)
@@ -143,7 +152,7 @@ export function RelComissoes() {
     <>
       <CabecaDoRelatorio titulo="Comissões" sub={visao === 'vendedores' && !loading && !erro && `${ops.length} OP(s) faturada(s) em ${labelMes} · ${comissoesVisiveis.length} vendedor(es) com comissão cadastrada`}
         acoes={visao === 'vendedores' && (
-          <Botao variante="primario" icone={mdiFilePdfBox} onClick={emitirDocumentoPdf} disabled={emitindo || loading || !!erro}>
+          <Botao variante="primario" icone={mdiFilePdfBox} onClick={emitirDocumentoPdf} disabled={emitindo || loading || !!erro || !verValores} title={verValores ? undefined : SEM_VALORES}>
             {emitindo ? 'Gerando…' : 'Emitir documento detalhado (PDF)'}
           </Botao>
         )}>
@@ -156,9 +165,10 @@ export function RelComissoes() {
           { id:'producao',   rotulo:'Produção, Serralheria e Adaptação' },
         ]} />
       </CabecaDoRelatorio>
+      {!verValores && <Faixa tom="atencao">Seu acesso não tem "Ver valores": as OPs aparecem, e os valores e as comissões ficam como ***.</Faixa>}
 
       {visao === 'producao' ? (
-        <RelComissoesProducao mes={mes} labelMes={labelMes} periodo={`${(mesesLongos[Number(mesNumLabel)-1] || '').replace(/^./, s => s.toUpperCase())}/${anoLabel}`} />
+        <RelComissoesProducao verValores={verValores} veAprovadas={podeVerComissoesAprovadas(currentUser)} mes={mes} labelMes={labelMes} periodo={`${(mesesLongos[Number(mesNumLabel)-1] || '').replace(/^./, s => s.toUpperCase())}/${anoLabel}`} />
       ) : loading ? (
         <div className="acn-empty">Carregando...</div>
       ) : erro ? (
@@ -282,7 +292,7 @@ export function RelComissoes() {
 // ── COMISSÃO DA PRODUÇÃO, SERRALHERIA E ADAPTAÇÃO ──
 // 06/10/2026 (pedido do usuário): o relatório só trazia os vendedores. Esta visão usa a MESMA conta do RH › Comissões de Técnicos (ComissaoCalculo.ts) — o número daqui é o de lá;
 // o crédito vem de quem foi apontado em "Equipe" da OP/OS (responsaveis_producao). Aprovar o fechamento continua sendo no RH.
-function RelComissoesProducao({ mes, labelMes, periodo }: { mes: string; labelMes: string; periodo: string }) {
+function RelComissoesProducao({ mes, labelMes, periodo, verValores, veAprovadas }: { mes: string; labelMes: string; periodo: string; verValores: boolean; veAprovadas: boolean }) {
   const [situacao, setSituacao] = useState<'faturada'|'a_faturar'>('faturada');
   const [origem, setOrigem] = useState<'todos'|'adaptacao'>('todos');
   const [res, setRes] = useState<Livre | null>(null);
@@ -290,7 +300,7 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes: string; labelMe
   const [erro, setErro] = useState('');
   const [emitindo, setEmitindo] = useState(false);
 
-  const fmtR = (v: unknown) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
+  const fmtR = (v: unknown) => emReais(v, verValores);
 
   useEffect(() => {
     let vivo = true;
@@ -321,6 +331,11 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes: string; labelMe
   const dados: Livre[] = res?.dados || [];
   const grupos: Livre[] = res?.grupos || [];
   const semTecnico: Livre[] = res?.semTecnico || [];
+  const jaPagas = res?.jaPagas || {};
+  // 27/12/2026: sem acesso às aprovadas o banco devolve a lista vazia, e a tela e o documento diziam "Em cálculo" para quem já foi aprovado
+  const semAprovacoes = situacao === 'faturada' && !veAprovadas;
+  // com "Só Adaptação" quem só tem OS avulsa sai da lista de propósito
+  const semItem = { lista: situacao === 'faturada' && origem === 'todos' && !loading && !erro ? aprovadosSemItem(dados as TecnicoDaComissao[], (res?.fechamentos || []) as FechamentoComissao[]) : [], mes: Number(mes.slice(5)), ano: Number(mes.slice(0, 4)) };
   const aprovados: Record<string, Livre> = {};
   (res?.fechamentos || []).filter((f: Livre) => f.status === 'aprovado').forEach((f: Livre) => { aprovados[f.tecnico_id] = f; });
 
@@ -341,7 +356,7 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes: string; labelMe
     setEmitindo(true);
     try {
       let usuario: UsuarioLogado = {} as UsuarioLogado; try { usuario = JSON.parse(localStorage.getItem('user') || '{}'); } catch {}
-      const modelo = montarModeloTecnicos({ periodo, ...rotuloComissaoTecnicos({ modoFatura: situacao, filtroOrigem: origem }), tecnicos: dados, grupos, semTecnico, aprovados, emitidoPor: usuario?.nome });
+      const modelo = montarModeloTecnicos({ periodo, ...rotuloComissaoTecnicos({ modoFatura: situacao, filtroOrigem: origem }), tecnicos: dados, grupos, semTecnico, aprovados, semAprovacoes: semAprovacoes ? 'acesso' : '', jaPagas, semItem, emitidoPor: usuario?.nome });
       await emitirDocumento(modelo);
     } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
       if (!tratarFalhaDeArquivoNovo(e)) alert('Não foi possível gerar o documento: ' + (e?.message || e)); }
@@ -360,8 +375,8 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes: string; labelMe
             <option value="todos">Todas as origens</option>
             <option value="adaptacao">Só Adaptação (veículos)</option>
           </select>
-          <Botao variante="primario" icone={mdiFilePdfBox} onClick={emitirDocumentoPdf} disabled={emitindo || loading || !!erro || (dados.length === 0 && semTecnico.length === 0)}
-            title="PDF com cada OP/OS, as datas, a base e a comissão de cada técnico do mês">
+          <Botao variante="primario" icone={mdiFilePdfBox} onClick={emitirDocumentoPdf} disabled={emitindo || loading || !!erro || !verValores || (dados.length === 0 && semTecnico.length === 0)}
+            title={verValores ? 'PDF com cada OP/OS, as datas, a base e a comissão de cada técnico do mês' : SEM_VALORES}>
             {emitindo ? 'Gerando…' : 'Emitir documento detalhado (PDF)'}
           </Botao>
         </div>
@@ -378,6 +393,8 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes: string; labelMe
         <Faixa tom="erro">Não consegui calcular a comissão da produção de {labelMes}: {erro}</Faixa>
       ) : (
         <>
+          {semItem.lista.length > 0 && <Faixa tom="erro"><strong>Confira:</strong> {fraseDosSemItem(semItem.lista, semItem, fmtR)}.</Faixa>}
+          {semAprovacoes && <Faixa tom="info">Seu acesso não mostra as comissões aprovadas no RH: aqui não dá para saber quem já foi aprovado.</Faixa>}
           <Numeros itens={[
             { l:'Base de cálculo', v:fmtR(totalBase) },
             { l:'Total Comissões', v:fmtR(totalComissao) },
@@ -429,7 +446,7 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes: string; labelMe
                   <BlocoVn key={d} titulo={`${d} (${doDepto.length} técnico(s))`} extra={
                     <span className="acn-relv-soma"><span className="acn-fraco">Base: <strong>{fmtR(doDepto.reduce((s, t) => s + t.totalBase, 0))}</strong></span> <strong className="acn-forte">Comissão: {fmtR(doDepto.reduce((s, t) => s + t.totalComissao, 0))}</strong></span>}>
                       {doDepto.map(tec => {
-                        const aprov = aprovados[tec.tecnicoId], outro = aprovadoComOutroValor(aprov, tec.totalComissao);
+                        const aprov = aprovados[tec.tecnicoId], outro = verValores ? aprovadoComOutroValor(aprov, tec.totalComissao) : null;
                         const itens = [...tec.ops, ...tec.oss];
                         return (
                           <div key={tec.tecnicoId} className={'acn-com-tec' + (aprov ? ' aprovado' : '')}>
@@ -449,6 +466,7 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes: string; labelMe
                                 {outro !== null && <div className="acn-txt-erro">Aprovada no valor de {fmtR(outro)}: a conta de hoje dá outro</div>}
                               </div>
                             </div>
+                            {!!jaPagas[tec.tecnicoId]?.length && <Faixa tom="erro"><strong>Comissão em dobro:</strong> {frasesDasRepetidas(jaPagas[tec.tecnicoId]).join('; ')}.</Faixa>}
                             <div className="acn-rolagem">
                               <table className="acn-tabela acn-compacta">
                                 <thead><tr>
@@ -475,8 +493,8 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes: string; labelMe
                                         <td className="acn-centro acn-num">{dataBR(i.data_conclusao)}</td>
                                         <td className="acn-centro acn-num">{dataBR(i.data_faturamento)}</td>
                                         <td className="acn-centro acn-num">{dataBR(i.data_entrega)}</td>
-                                        <td className="acn-dir acn-num">{i.valor_total != null ? fmtR(i.valor_total) : '—'}</td>
-                                        <td className="acn-dir acn-num">{mdo != null ? fmtR(mdo) : '—'}</td>
+                                        <td className="acn-dir acn-num">{fmtR(i.valor_total)}</td>
+                                        <td className="acn-dir acn-num">{fmtR(mdo)}</td>
                                         <td className="acn-dir acn-num acn-forte">{fmtR(i.base)}</td>
                                         <td className="acn-dir acn-num acn-txt-info">{fmtR(comissaoDoItem(i, tec))}</td>
                                       </tr>

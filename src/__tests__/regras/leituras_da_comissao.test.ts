@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Linha = Record<string, unknown>;
-const banco = vi.hoisted(() => ({ tabelas: {} as Record<string, Record<string, unknown>[]>, falha: null as null | ((tabela: string, colunas: string) => boolean), inseridas: [] as Record<string, unknown>[] }));
+const banco = vi.hoisted(() => ({ tabelas: {} as Record<string, Record<string, unknown>[]>, falha: null as null | ((tabela: string, colunas: string) => boolean), inseridas: [] as Record<string, unknown>[], pedidos: [] as number[] }));
 
 vi.mock('../../banco', () => {
   const pedido = (tabela: string) => {
@@ -13,6 +13,8 @@ vi.mock('../../banco', () => {
       insert: (l: Linha[]) => { banco.inseridas.push(...l); return passo; },
       eq: (k: string, v: unknown) => { linhas = linhas.filter(x => x[k] === v); return passo; },
       in: (k: string, v: unknown[]) => { linhas = linhas.filter(x => v.includes(x[k])); return passo; },
+      // a consulta "tem esta OP dentro da lista gravada": detalhes.cs."[{\"id\":\"…\"}]"
+      or: (f: string) => { const ids = [...f.matchAll(/detalhes\.cs\."\[\{\\"id\\":\\"([^"\\]+)\\"\}\]"/g)].map(m => m[1]); banco.pedidos.push(ids.length); linhas = linhas.filter(x => ((x.detalhes as { id: string }[]) || []).some(i => ids.includes(i.id))); return passo; },
       not: (k: string) => { linhas = linhas.filter(x => x[k] != null); return passo; },
       is: (k: string) => { linhas = linhas.filter(x => x[k] == null); return passo; },
       gte: () => passo, lte: () => passo, lt: () => passo, order: () => passo,
@@ -24,7 +26,7 @@ vi.mock('../../banco', () => {
   return new Proxy({}, { get: (_a, nome) => (nome === 'then' ? undefined : { from: pedido }), has: () => true, ownKeys: () => ['bancoProducao', 'bancoOp', 'bancoGeral', 'bancoLogistica', 'bancoPcp'], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) });
 });
 
-import { calcularComissaoTecnicos } from '../../ComissaoCalculo';
+import { calcularComissaoTecnicos, lerAprovadasCom } from '../../ComissaoCalculo';
 import { lerDivisorPorBaseDeLote } from '../../OpLotes';
 import { avisarCompras } from '../../PausaDaOp';
 import type { UsuarioLogado } from '../../UsuarioLogado';
@@ -71,6 +73,36 @@ describe('comissão dos técnicos: leitura que falha não vira valor errado', ()
   it('passando de 1.000 OPs o lote continua inteiro', async () => {
     banco.tabelas.oples = [carro(1), carro(2), ...Array.from({ length: 1100 }, (_, i) => carro(1, { id: 'z' + i, opl: `A${i}.2611`, data_emissao_nf: null })), carro(3), carro(4)];
     expect((await lerDivisorPorBaseDeLote())['A9001.2612']).toBe(4);
+  });
+});
+
+describe('a comissão em dobro aparece no cálculo', () => {
+  const fechada = (x: Linha): Linha => ({ id: 'f9', mes: 11, ano: 2026, tecnico_id: 't1', tecnico_nome: 'Ana Inventada', status: 'aprovado', detalhes: [{ id: 'op1' }], ...x });
+  it('a OP aprovada em outro mês vem marcada; a de um fechamento que não foi aprovado, não', async () => {
+    banco.tabelas.rh_comissoes_fechamento.push(fechada({}));
+    expect((await calcular()).jaPagas).toMatchObject({ t1: [{ itemId: 'op1', mes: 11, quem: 'a própria' }] });
+    banco.tabelas.rh_comissoes_fechamento = [fechada({}), fechada({ id: 'f1', mes: 12, detalhes: [{ id: 'outra' }] })];   // dezembro já aprovado sem ela
+    expect((await calcular()).jaPagas).toEqual({});
+    banco.tabelas.rh_comissoes_fechamento = [fechada({ status: 'pendente' })];
+    expect((await calcular()).jaPagas).toEqual({});
+  });
+  it('num intervalo de datas ou em "A Faturar" não se confere: ali a OP já paga é normal', async () => {
+    banco.tabelas.rh_comissoes_fechamento = [fechada({})];
+    const periodo = { funcionarios: [TECNICO], inicio: '2026-11-01', fim: '2026-12-31' };
+    expect(await calcularComissaoTecnicos(periodo)).toMatchObject({ jaPagas: {}, erro: null });
+    banco.tabelas.oples.forEach(o => { o.data_emissao_nf = null; });
+    const aFaturar = await calcularComissaoTecnicos({ ...periodo, modoFatura: 'a_faturar', fechamento: { mes: 12, ano: 2026 } });
+    expect(aFaturar.dados).toHaveLength(1); expect(aFaturar).toMatchObject({ jaPagas: {}, erro: null });
+  });
+  it('sem conseguir conferir, avisa', async () => {
+    banco.falha = (tabela, colunas) => tabela === 'rh_comissoes_fechamento' && colunas !== '*';
+    expect((await calcular()).erro).toMatch(/não foi possível conferir se alguma OP já está em outra comissão aprovada \(recusada de propósito\)/);
+  });
+  it('muitas OPs: pede de 40 em 40 e não repete a comissão achada em dois pedidos', async () => {
+    banco.pedidos = []; banco.tabelas.rh_comissoes_fechamento = [fechada({ detalhes: [{ id: 'op1' }, { id: 'op85' }] })];
+    const achadas = await lerAprovadasCom(Array.from({ length: 90 }, (_, i) => 'op' + i));
+    expect(banco.pedidos).toEqual([40, 40, 10]); expect(achadas.map(a => a.id)).toEqual(['f9']);
+    expect(await lerAprovadasCom([])).toEqual([]);
   });
 });
 

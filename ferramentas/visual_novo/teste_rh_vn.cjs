@@ -149,6 +149,51 @@ const comissaoJaAprovada = () => cena('comissão já aprovada', 'rh/comissoes', 
   confere('aprovada com outro valor: a ficha diz os dois', /Aprovada no valor de R\$ 77,50, e a conta de hoje dá R\$ 20,00/.test(nb(await texto(p, DET))) && /Aprovado com outro valor/.test((await linhas(p))[0]), [nb(await texto(p, DET)), await linhas(p)]);
   b.fechamentos[0].total_comissao = 20; await clicar(p, TOPO + 'button', 'Calcular', 1300); await item(p, 'Ana Inventada'); confere('aprovada com o mesmo valor: sem alerta', !/conta de hoje/.test(await texto(p, DET)) && /Aprovado/.test((await linhas(p))[0]) && !/outro valor/.test((await linhas(p))[0]), await linhas(p));
 });
+// 27/12/2026: a mesma OP em duas comissões aprovadas (a equipe ou o mês da nota mudou depois): avisa em vermelho e pergunta; quem divide a OP passa sem aviso
+const comissaoEmDobro = async () => {
+  const [ano, mes] = D.HOJE.split('-').map(Number), [a0, m0] = D.MES_PASSADO.split('-').map(Number), OP = D.id(301), MES3 = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  const fechada = (id, pessoa, nome, o = {}) => ({ id, mes, ano, tecnico_id: pessoa, tecnico_nome: nome, status: 'aprovado', total_comissao: 20, aprovado_por: 'Gerente Inventada', aprovado_em: '2026-12-20T15:00:00Z', detalhes: [{ id: OP }], ...o });
+  await cena('comissão em dobro: outro mês', 'rh/comissoes', { antes: b => { b.fechamentos.push(fechada('fA', D.id(1), 'Ana Inventada', { mes: m0, ano: a0 })); } }, async (p, b) => {
+    await clicar(p, TOPO + 'button', 'Calcular', 1300); const l = await linhas(p); confere('em dobro: a lista marca só quem repete', /OP em outra comissão/.test(l[0]) && !/outra comissão/.test(l[1]), l);
+    await item(p, 'Ana Inventada'); confere('em dobro: a ficha diz a OP, de quem e de que mês', new RegExp('Comissão em dobro: A9011\\.2612 já entrou na comissão de Ana Inventada aprovada em ' + MES3[m0 - 1] + '/' + a0).test(await texto(p, DET)) && !/saiu da equipe/.test(await texto(p, DET)), await texto(p, DET)); await foto(p, 'comissao-em-dobro');
+    await clicar(p, ACOES, 'Aprovar', 900); const d = await texto(p, '.acn-dialogo'); confere('em dobro: pergunta com o valor antes de gravar', /paga de novo 1 OP\/OS/.test(d) && /A9011\.2612 já entrou/.test(d) && /R\$ 20,00 para Ana Inventada/.test(nb(d)) && !!await p.$('.acn-dialogo .perigo'), d); await foto(p, 'comissao-em-dobro-pergunta');
+    await clicar(p, '.acn-dialogo button.secundario', '', 700); confere('em dobro: desistir não grava', !b.gravacoes.length && (await textos(p, ACOES)).join() === 'Aprovar', b.gravacoes);
+    await clicar(p, ACOES, 'Aprovar', 900); await responder(p, undefined, 1300); confere('em dobro: confirmar grava uma vez, com a equipe do dia, e a ficha e a lista seguem avisando', de(b, 'rh_comissoes_fechamento').length === 1 && de(b, 'rh_comissoes_fechamento')[0].p[0].detalhes[0].equipe?.length === 2 && /Aprovado · OP em outra comissão/.test((await linhas(p))[0]) && /Aprovado por/.test(await texto(p, DET)) && /em dobro/.test(await texto(p, DET)), [b.gravacoes.length, await texto(p, DET)]);
+    await clicar(p, VISAO, 'Tabela', 500); confere('em dobro: a Tabela também diz', /Comissão em dobro/.test((await textos(p, '.acn-rh-com'))[0]) && !/em dobro/.test((await textos(p, '.acn-rh-com'))[1]));
+  });
+  await cena('comissão em dobro: saiu da equipe', 'rh/comissoes', { antes: b => { b.fechamentos.push(fechada('fE', D.id(5), 'Elisa Inventada', { detalhes: [{ id: OP, papel: 'responsavel', equipe: [{ id: D.id(5), papel: 'responsavel' }, { id: D.id(2), papel: 'apoio' }] }] })); } }, async (p, b) => {
+    await clicar(p, TOPO + 'button', 'Calcular', 1300); confere('em dobro: quem foi aprovado e sumiu do mês aparece no alto', /Confira: aprovado em .*sem nenhuma OP ou OS no mês: Elisa Inventada \(R\$ 20,00\)/.test(nb(await texto(p, FAIXAS))), await texto(p, FAIXAS));
+    await item(p, 'Ana Inventada'); confere('em dobro: a OP que era de quem saiu', /já entrou na comissão de Elisa Inventada aprovada em .*que saiu da equipe/.test(await texto(p, DET)) && !/outra comissão/.test((await linhas(p))[1]), [await texto(p, DET), await linhas(p)]);
+    await p.select(TOPO + 'select[aria-label="Origem"]', 'adaptacao'); await clicar(p, TOPO + 'button', 'Calcular', 1300); confere('em dobro: com "Só Adaptação" ninguém é dado como sumido', !/sem nenhuma OP/.test(await texto(p, FAIXAS)), await texto(p, FAIXAS));
+  });
+  await cena('comissão da dupla', 'rh/comissoes', { antes: b => { b.fechamentos.push(fechada('fB', D.id(2), 'Bento Inventado')); } }, async (p, b) => {
+    await clicar(p, TOPO + 'button', 'Calcular', 1300); await item(p, 'Ana Inventada'); confere('dupla: quem divide a OP não é repetição', !/em dobro|outra comissão/.test(await texto(p, DET) + (await linhas(p)).join())); await clicar(p, ACOES, 'Aprovar', 1300); confere('dupla: aprova sem pergunta', !await p.$('.acn-dialogo') && de(b, 'rh_comissoes_fechamento').length === 1);
+  });
+  await cena('comissão em dobro: outra pessoa aprovou antes', 'rh/comissoes', { antes: b => { b.fechamentos.push(fechada('fA', D.id(1), 'Ana Inventada', { mes: m0, ano: a0 })); } }, async (p, b) => {
+    await clicar(p, TOPO + 'button', 'Calcular', 1300); await item(p, 'Ana Inventada'); b.fechamentos.push(fechada('fO', D.id(1), 'Ana Inventada', { total_comissao: 5, detalhes: [{ id: 'outra', papel: 'responsavel' }] }));
+    await clicar(p, ACOES, 'Aprovar', 900); await responder(p, undefined, 1500); const d = await texto(p, DET); confere('em dobro: vale o que a outra pessoa aprovou, sem acusar a OP que não está lá', /já tinha sido aprovada/.test(await avisos(p)) && /Aprovada no valor de/.test(d) && !/em dobro/.test(d) && !/outra comissão/.test((await linhas(p))[0]), [d, await linhas(p)]);
+  });
+  await cena('comissão em dobro: chegou depois', 'rh/comissoes', { antes: b => { const ler = b.ler; b.sem = ''; b.ler = u => (b.sem && decodeURIComponent(u).includes(b.sem) ? { status: 500, body: { message: 'falhou de propósito' } } : ler(u)); } }, async (p, b) => {
+    await clicar(p, TOPO + 'button', 'Calcular', 1300); await item(p, 'Ana Inventada'); b.sem = 'detalhes.cs'; await clicar(p, ACOES, 'Aprovar', 1300); confere('em dobro: sem conseguir conferir, não grava e diz', !b.gravacoes.length && /Não foi possível aprovar.*já está em outra comissão aprovada.*Nada foi gravado/.test(await avisos(p)) && (await textos(p, ACOES)).join() === 'Aprovar', await avisos(p));
+    b.sem = ''; b.fechamentos.push(fechada('fE', D.id(5), 'Elisa Inventada')); await clicar(p, ACOES, 'Aprovar', 900); confere('em dobro: o que foi aprovado com a tela aberta também conta', /Elisa Inventada/.test(await texto(p, '.acn-dialogo')) && !b.gravacoes.length, await texto(p, '.acn-dialogo'));
+  });
+};
+// 27/12/2026: o PDF por datas não lê as aprovadas: dizia "Em cálculo" para quem já foi aprovado
+const comissaoPorDatas = () => cena('comissão por datas', 'rh/comissoes', { antes: b => { const [ano, mes] = D.HOJE.split('-').map(Number); b.fechamentos.push({ id: 'f1', mes, ano, tecnico_id: D.id(1), tecnico_nome: 'Ana Inventada', status: 'aprovado', total_comissao: 20, aprovado_por: 'Gerente Inventada', aprovado_em: '2026-12-20T15:00:00Z', detalhes: [{ id: D.id(301), papel: 'responsavel' }] }); } }, async p => {
+  const pdf = async () => { await planilhas(p); await clicar(p, TOPO + 'button', 'Emitir documento', 2500); return (await p.evaluate(() => window.__csv)).join(''); };
+  await clicar(p, TOPO + 'button', 'Calcular', 1300); const mes = await pdf(); confere('PDF do mês: diz quem aprovou', /Aprovado por Gerente/.test(mes) && !/conferida/.test(mes), mes.length);
+  await clicar(p, TOPO + 'button', 'Período', 300); await por(p, TOPO + 'input[aria-label="Data inicial"]', D.MES_PASSADO.slice(0, 7) + '-01'); await por(p, TOPO + 'input[aria-label="Data final"]', D.HOJE); await clicar(p, TOPO + 'button', 'Calcular', 1300);
+  const datas = await pdf(); confere('PDF por datas: não afirma que ninguém foi aprovado', /conferida/.test(datas) && /lculo por datas/.test(datas) && !/Em c.{1,2}lculo/.test(datas), [datas.length, await avisos(p), await texto(p, FAIXAS)]);
+});
+// 27/12/2026: sem os colaboradores, a lista e a folha dos técnicos diziam que ninguém tinha cadastro
+const tecnicosSemPessoas = () => cena('técnicos sem as pessoas', 'rh/comissoes', { antes: b => { b.falha.rh_funcionarios = true; } }, async p => {
+  await clicar(p, PARTE('Parte das comissões'), 'Técnicos', 1500); const l = await linhas(p); confere('sem os colaboradores: "cadastro não lido", nunca "não cadastrado"', l.some(x => /Cadastro não lido/.test(x)) && !l.some(x => /Não cadastrado/.test(x)) && /Informar o responsável/.test(l[0]), l);
+  await papel(p); await clicar(p, TOPO + 'button', 'Imprimir', 300); const f = (await papeis(p))[0]; confere('sem os colaboradores: a folha diz', /FOLHA INCOMPLETA: o cadastro dos colaboradores não pôde ser lido/.test(f) && /\(cadastro não lido\)/.test(f) && !/nao cadastrado/.test(f), f.slice(-900));
+});
+const tecnicosDesligado = () => cena('técnico desligado', 'rh/comissoes', { antes: b => { b.pessoas.filter(x => x.id === D.id(2)).forEach(x => { x.ativo = false; x.status_presenca = 'Desligado'; }); } }, async p => {
+  await clicar(p, PARTE('Parte das comissões'), 'Técnicos', 1500); const l = await linhas(p); confere('desligado: diz que foi desligado, não que falta cadastro', l.some(x => /Bento Inventado Desligado/.test(x)) && l.some(x => /Pessoa de Fora Não cadastrado/.test(x)), l);
+  await papel(p); await clicar(p, TOPO + 'button', 'Imprimir', 300); const f = (await papeis(p))[0]; confere('desligado: e na folha também', /Bento Inventado — [^<]*\(desligado\)/.test(f) && !/INCOMPLETA/.test(f), f.slice(-900));
+});
 // 27/12/2026: leitura que falha no Calcular: nem valor errado, nem "ninguém aprovado", nem tela presa
 const comissaoFalha = () => cena('comissão sem leitura', 'rh/comissoes', { antes: b => { const ler = b.ler; b.sem = ''; b.ler = u => (b.sem && decodeURIComponent(u).includes(b.sem) ? { status: 500, body: { code: 'XX000', message: 'falhou de propósito' } } : ler(u)); } }, async (p, b) => {
   const travado = t => p.evaluate((s, x) => { const e = [...document.querySelectorAll(s)].find(y => y.innerText.trim().startsWith(x)); return e ? e.disabled : 'não há'; }, '.acn-vn-tela button', t);
@@ -237,7 +282,7 @@ const layout = Object.fromEntries(Object.entries(TAMANHOS).flatMap(([n, [largura
 }));
 
 (async () => {
-  const cenas = { geral, pessoas, tabela, ficha, listas, ponto: pontoLista, vinculos, pontoTabela, horas, comissoes, comissaoMes, comissaoJaAprovada, comissaoFalha, comissaoSemPessoas, comissaoZerada, tecnicosLeitura, tecnicosFalha, maisDeMil, restrita, relatorios, autorizacoes, semAutorizar, falhas, depois, equipe, meu: meuPonto, ...layout };
+  const cenas = { geral, pessoas, tabela, ficha, listas, ponto: pontoLista, vinculos, pontoTabela, horas, comissoes, comissaoMes, comissaoJaAprovada, comissaoFalha, comissaoSemPessoas, comissaoZerada, comissaoEmDobro, tecnicosSemPessoas, tecnicosDesligado, comissaoPorDatas, tecnicosLeitura, tecnicosFalha, maisDeMil, restrita, relatorios, autorizacoes, semAutorizar, falhas, depois, equipe, meu: meuPonto, ...layout };
   const fila = Object.entries(cenas).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || (s === 'layout' && n.startsWith('layout')) || (s === 'funcao' && !n.startsWith('layout'))));
   const um = async () => { for (let x; (x = fila.shift());) { try { await x[1](); } catch (e) { erros.push(`${x[0]}: parou: ${String(e.message || e).slice(0, 400)}`); } } };
   await Promise.all(Array.from({ length: 5 }, um));

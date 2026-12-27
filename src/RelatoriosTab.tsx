@@ -86,7 +86,7 @@ export default function RelatoriosTab({ currentUser }: { currentUser: UsuarioLog
       {aba==='area'        && <RelAreaDemandas />}
       {aba==='producao'    && <RelProducao />}
       {aba==='centrocusto' && <RelCentroCusto />}
-      {aba==='comissoes'   && <RelComissoes />}
+      {aba==='comissoes'   && <RelComissoes currentUser={currentUser} />}
       {aba==='markup'      && ehAdminOuGerente(currentUser) && <RelMarkupVendedor />}
       {aba==='dossie'      && <><CabecaDoRelatorio titulo="Dossiê da OP" /><RelDossieOp /></>}
       {aba==='devolucoes'  && <DevolucoesPorVeiculoTela />}

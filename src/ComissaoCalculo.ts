@@ -10,6 +10,8 @@ import { bancoProducao as supabase } from './banco';
 import { baseOplDe, lerDivisorPorBaseDeLote } from './OpLotes';
 import { diaISO } from './Interface';
 import { anexarValoresDasOps, valorSemFrete } from './OpValores';
+import { itensJaPagos, type Aprovada, type Repetida } from './ComissaoEmDobro';
+import { lerTudo } from './LerPaginado';
 import type { FechamentoComissao } from './RhTipos';
 import type { Livre } from './LivreTipos';
 
@@ -17,6 +19,8 @@ import type { Livre } from './LivreTipos';
 export type ItemDaComissao = {
   tipo: 'OP' | 'OS'; id: string; numero: string | null; cliente: string | null; papel?: string; base: number;
   valor_total?: number | null; valor_mao_de_obra?: number | null; valor_mao_de_obra_serralheria?: number | null; qtdVeiculosLote?: number; data_faturamento?: string | null;
+  /** todos os que estavam na OP neste cálculo: vai gravado no fechamento aprovado, e é por ele que se sabe, depois, quem entrou no lugar de quem (ComissaoEmDobro.ts) */
+  equipe?: { id: string; papel: string }[];
   [outros: string]: any;   // any-ok: o item leva também colunas da OP e da OS (nota, datas, equipe) que o documento em PDF lê por nome
 };
 export type TecnicoDaComissao = {
@@ -30,7 +34,7 @@ export type GrupoDaComissao = { chave: string; label: string; tipo: 'equipe' | '
  * `modoFatura`: 'faturada' (NF emitida no período) ou 'a_faturar' (concluída na produção, NF ainda não emitida — valores estimados).
  * `filtroOrigem`: 'todos' ou 'adaptacao' (só OPs + OS de manutenção veicular).
  * `fechamento`: { mes, ano } para trazer também os fechamentos já aprovados daquele mês (só faz sentido em 'faturada').
- * Devolve { dados (um por técnico), grupos (OP/OS por técnico/dupla/equipe), semTecnico (OP/OS sem ninguém apontado), fechamentos }.
+ * Devolve { dados (um por técnico), grupos (OP/OS por técnico/dupla/equipe), semTecnico (OP/OS sem ninguém apontado), fechamentos, jaPagas (por técnico, a OP/OS que já está em outra comissão aprovada) }.
  */
 export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modoFatura = 'faturada', filtroOrigem = 'todos', fechamento = null }: Livre) {
     // Faturada: comportamento de sempre (data_emissao_nf/data_faturamento
@@ -71,7 +75,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
 
     // o valor e a mão de obra da OP moram em `oples_valores` (V2b do "ver valores no banco", 24/11/2026); leitura recusada para a conta: comissão com valor zero seria pagar a menos sem avisar
     const comValores = await anexarValoresDasOps(opRes.data || []);
-    if (comValores.erro) return { dados: [], grupos: [], semTecnico: [], fechamentos: [], erro: 'Não foi possível ler os valores das OPs: ' + comValores.erro };
+    if (comValores.erro) return { dados: [], grupos: [], semTecnico: [], fechamentos: [], jaPagas: {}, erro: 'Não foi possível ler os valores das OPs: ' + comValores.erro };
     const ops: Livre[] = comValores.ops;
     // Origem "Adaptação": OPs (toda fabricação/transformação de veículo) +
     // só as OS de manutenção veicular — exclui SAC de equipamento/rádio avulso.
@@ -84,7 +88,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     // 27/12/2026: sem o divisor a comissão sairia pelo valor do lote inteiro em cada carro; a falha volta como erro, e não como exceção que prendia a tela em "Calculando..."
     let divisorPorBase: Record<string, number>;
     try { divisorPorBase = await lerDivisorPorBaseDeLote(); }
-    catch (e) { return { dados: [], grupos: [], semTecnico: [], fechamentos: [], erro: (e as Error).message }; }
+    catch (e) { return { dados: [], grupos: [], semTecnico: [], fechamentos: [], jaPagas: {}, erro: (e as Error).message }; }
 
     // Mapa auxiliar id -> dados do item (OP ou OS), pra resolver cada linha de
     // responsaveis_producao de volta pro item de onde ela veio.
@@ -149,10 +153,12 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
       else mapa[tecId].oss.push(item);
     };
 
+    const equipes: Record<string, { id: string; papel: string }[]> = {};
+    responsaveis.forEach((r) => { if (r.tecnico_id) (equipes[r.referencia_id] ||= []).push({ id: r.tecnico_id, papel: r.papel }); });
     responsaveis.forEach((r) => {
       const item = itemById[r.referencia_id];
       if (!item || !r.tecnico_id) return;
-      addItem(r.tecnico_id, { ...item, papel: r.papel });
+      addItem(r.tecnico_id, { ...item, papel: r.papel, equipe: equipes[r.referencia_id] });
     });
 
     // Recalcular totais com incideEm correto. Responsáveis usam a fórmula normal
@@ -251,8 +257,27 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
 
     // 06/10/2026: o erro do banco vai junto — o Relatório de Comissões avisa em vez de mostrar uma tela vazia (mesma regra da Etapa 7.19). O RH ignora, como antes.
     // 27/12/2026: os fechamentos também. Sem eles quem já foi aprovado apareceria como pendente, com o Aprovar ligado
-    const erro = opRes.error?.message || osRes.error?.message || respErro?.message || (fechRes.error ? 'as comissões já aprovadas não puderam ser lidas (' + fechRes.error.message + ')' : null);
-    return { dados, grupos, semTecnico, fechamentos, erro };
+    let erro = opRes.error?.message || osRes.error?.message || respErro?.message || (fechRes.error ? 'as comissões já aprovadas não puderam ser lidas (' + fechRes.error.message + ')' : null);
+    // 27/12/2026: a OP que já está numa comissão aprovada (da mesma pessoa em outro mês, ou de quem saiu da equipe). Só no cálculo que se aprova: num intervalo de datas é normal a OP já ter sido paga
+    let jaPagas: Record<string, Repetida[]> = {};
+    if (fechamento && modoFatura === 'faturada' && !erro) {
+      try { jaPagas = itensJaPagos(dados, await lerAprovadasCom([...cobertos]), fechamento, fechamentos); }
+      catch (e) { erro = (e as Error).message; }
+    }
+    return { dados, grupos, semTecnico, fechamentos, jaPagas, erro };
+}
+
+/** Cada id ocupa ~100 letras do endereço: com 40 o pedido fica em ~4 mil. */
+const POR_PEDIDO = 40;
+/** As comissões aprovadas, de qualquer mês, que têm alguma destas OPs ou OS. Leitura recusada vira exceção: "não deu para conferir" nunca vale como "não há repetição". */
+export async function lerAprovadasCom(ids: string[]): Promise<Aprovada[]> {
+  const unicos = [...new Set(ids)], blocos: string[][] = [];
+  for (let i = 0; i < unicos.length; i += POR_PEDIDO) blocos.push(unicos.slice(i, i + POR_PEDIDO));
+  const lidos = await Promise.all(blocos.map(bloco => lerTudo<Aprovada>(() => supabase.from('rh_comissoes_fechamento').select('id,mes,ano,tecnico_id,tecnico_nome,detalhes')
+    .eq('status', 'aprovado').or(bloco.map(id => `detalhes.cs."[{\\"id\\":\\"${id}\\"}]"`).join(',')).order('id'))));
+  const falha = lidos.find(r => r.error)?.error;
+  if (falha) throw new Error('não foi possível conferir se alguma OP já está em outra comissão aprovada (' + falha.message + ')');
+  return [...new Map(lidos.flatMap(r => r.data || []).map(a => [a.id, a])).values()];
 }
 
 /** Os dois textos que o documento (PDF) imprime sobre o que foi calculado — iguais no RH e no Relatório. */

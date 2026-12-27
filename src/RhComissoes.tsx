@@ -8,7 +8,8 @@ import { combinaBusca } from './SearchUtils';
 import { lerTudo } from './LerPaginado';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { montarModeloTecnicos, emitirDocumento, dataBR as dataDocBR } from './ComissaoDocumento';
-import { calcularComissaoTecnicos, rotuloComissaoTecnicos } from './ComissaoCalculo';
+import { calcularComissaoTecnicos, lerAprovadasCom, rotuloComissaoTecnicos } from './ComissaoCalculo';
+import { aprovadosSemItem, fraseDosSemItem, frasesDasRepetidas, itensJaPagos, type Repetida } from './ComissaoEmDobro';
 import { tratarFalhaDeArquivoNovo } from './VersaoNova';
 import { diaISO, Botao, Selo, Chips, Faixa, type Familia } from './Interface';
 import { departamentosTexto } from './RhDepartamentos';
@@ -21,7 +22,7 @@ import { useListaOuTabela } from './VisualNovoUso';
 import { AbaFis, VisoesFis } from './FiscalPecasVn';
 import { InicioRh, SelectMesAno, SobreRh } from './RhPecasVn';
 import { aprovadoComOutroValor, porQueOValorMudou, mesNome, mesQueSeAprova, reais, type CalculoDaComissao } from './RhComum';
-import { mostrarAviso } from './Feedback';
+import { confirmar, mostrarAviso } from './Feedback';
 import { podeVerValores } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
 
@@ -117,11 +118,13 @@ const fmtDt = (d: string | null | undefined) => !d ? '—' : /^\d{4}-\d{2}-\d{2}
 const FAMILIA_STATUS_OS: Record<string, Familia> = { 'Em Execucao':'info', 'Manutencao Concluida':'ok', 'Aguardando Inicio':'atencao' };
 const familiaStatusOS = (s: string | null | undefined) => { for (const k of Object.keys(FAMILIA_STATUS_OS)) if (s && s.includes(k.split(' ')[0])) return FAMILIA_STATUS_OS[k]; return 'neutro'; };
 
-/** `faltou` = o que não pôde ser lido ("as OS", "as OPs"): a folha diz, porque no papel ninguém vê a faixa da tela. */
-const imprimirTecnicos = (filtrado: Tecnico[], faltou: string, lidoEm: Date | null) => {
+const desligado = (t: Tecnico) => t.func?.status_presenca === 'Desligado';
+/** `faltou` = o que não pôde ser lido ("as OS", "as OPs") e `semPessoas` = o cadastro dos colaboradores não veio: a folha diz, porque no papel ninguém vê a faixa da tela. */
+const imprimirTecnicos = (filtrado: Tecnico[], faltou: string, lidoEm: Date | null, semPessoas: boolean) => {
+  const semCadastro = semPessoas && filtrado.some(t => !t.func && !t.semResp);
   const rows = escDados(filtrado).map(tec =>
     `<tr style="background:#e7f2f5"><td colspan="5" style="padding:8px 10px;font-weight:700;font-size:12px;border-top:2px solid #0f5f78">` +
-    `${tec.semResp ? 'SEM RESPONSÁVEL — informar o responsável nestas OPs' : tec.nome + ' ' + (tec.func ? '— ' + (tec.func.cargo||'') : '(nao cadastrado)')}` +
+    `${tec.semResp ? 'SEM RESPONSÁVEL — informar o responsável nestas OPs' : tec.nome + ' ' + (tec.func ? '— ' + (tec.func.cargo||'') + (desligado(tec) ? ' (desligado)' : '') : semPessoas ? '(cadastro não lido)' : '(nao cadastrado)')}` +
     ` <span style="font-size:10px;color:#52606b">${tec.totalOS} OS · ${tec.totalOP} OP</span></td></tr>` +
     tec.os.map((o) =>
       `<tr><td style="padding:4px 10px 4px 24px">${o.numero}</td><td>OS</td>` +
@@ -138,20 +141,21 @@ const imprimirTecnicos = (filtrado: Tecnico[], faltou: string, lidoEm: Date | nu
     `<h2>ACN SINAL VERDE — RELATORIO DE TECNICOS</h2>` +
     `<div class="sub">Emitido em ${new Date().toLocaleString('pt-BR')}${lidoEm ? ` · dados lidos em ${lidoEm.toLocaleString('pt-BR')}` : ''}</div>` +
     (faltou ? `<p style="color:#b3261e;font-weight:700">FOLHA INCOMPLETA: ${faltou} não puderam ser lidas e não estão aqui.</p>` : '') +
+    (semCadastro ? `<p style="color:#b3261e;font-weight:700">FOLHA INCOMPLETA: o cadastro dos colaboradores não pôde ser lido. Quem está como "cadastro não lido" pode estar cadastrado no RH.</p>` : '') +
     `<table><thead><tr><th>Nr</th><th>Tipo</th><th>Cliente</th><th>Status</th><th>Periodo</th></tr></thead>` +
     `<tbody>${rows}</tbody></table>` +
     `<scr` + `ipt>window.onload=function(){window.print()}<\/scr` + `ipt></body></html>`;
   const w = window.open('','_blank')!; w.document.write(html); w.document.close();
 };
 
-const situacaoNoRh = (t: Tecnico) => t.func ? <Selo familia={t.func.tipo_colaborador==='Terceiro' ? 'atencao' : 'info'} ponto={false}>{t.func.tipo_colaborador||'Funcionário'}</Selo>
-  : <Selo familia="atencao" ponto={false}>{t.semResp ? 'Informar o responsável' : 'Não cadastrado no RH'}</Selo>;
+const situacaoNoRh = (t: Tecnico, semPessoas: boolean) => desligado(t) ? <Selo familia="neutro" ponto={false}>Desligado</Selo> : t.func ? <Selo familia={t.func.tipo_colaborador==='Terceiro' ? 'atencao' : 'info'} ponto={false}>{t.func.tipo_colaborador||'Funcionário'}</Selo>
+  : <Selo familia={semPessoas && !t.semResp ? 'neutro' : 'atencao'} ponto={false}>{t.semResp ? 'Informar o responsável' : semPessoas ? 'Cadastro não lido' : 'Não cadastrado no RH'}</Selo>;
 const quantas = (t: Tecnico) => [t.totalOS > 0 && `${t.totalOS} OS`, t.totalOP > 0 && `${t.totalOP} OP`].filter(Boolean).join(' · ');
 
-function FichaDoTecnico({ tec }: { tec: Tecnico }) {
+function FichaDoTecnico({ tec, semPessoas }: { tec: Tecnico; semPessoas: boolean }) {
   return (
     <div className="acn-rh-ficha" data-tecnico={tec.nome}>
-      <TituloVn selos={situacaoNoRh(tec)} sub={tec.func ? [tec.func.cargo, departamentosTexto(tec.func)].filter(Boolean).join(' · ') || '—' : undefined}>{tec.nome}</TituloVn>
+      <TituloVn selos={situacaoNoRh(tec, semPessoas)} sub={tec.func ? [tec.func.cargo, departamentosTexto(tec.func)].filter(Boolean).join(' · ') || '—' : undefined}>{tec.nome}</TituloVn>
         {tec.semResp && (
           <Faixa tom="atencao">Estas OPs estão sem responsável comercial. Abra cada OP e informe quem é o responsável; o cadastro de pessoas não foi alterado.</Faixa>
         )}
@@ -245,13 +249,16 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh', se
   const [erroCalculo, setErroCalculo] = useState('');
   const [emitindo, setEmitindo] = useState(false);
   const [fechamentos, setFechamentos] = useState<FechamentoComissao[]>([]);
+  const [jaPagas, setJaPagas] = useState<Record<string, Repetida[]>>({});   // por técnico, a OP que já está em outra comissão aprovada (ComissaoEmDobro.ts)
   const [loading, setLoading] = useState(false);
   const [aprovando, setAprovando] = useState<string|null>(null);
   const [abaComissao, setAbaComissao] = useState<'calculo'|'relatorio'|'tecnicos'>('calculo');
   const [ver, troca] = useListaOuTabela(tela, tela === 'rh' ? 'comissoes' : undefined);
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const [filtroNome, setFiltroNome] = useState('');
-  const tecnicos = useTecnicos(ativos || SEM_NINGUEM, !!ativos && abaComissao === 'tecnicos');
+  // 27/12/2026: com os desligados: sem eles, quem saiu da empresa aparecia como "não cadastrado" (os ativos vêm antes, para o caso de nome repetido)
+  const doCadastro = useMemo(() => (ativos ? [...ativos, ...funcionarios] : SEM_NINGUEM), [ativos, funcionarios]);
+  const tecnicos = useTecnicos(doCadastro, !!ativos && abaComissao === 'tecnicos');
 
   const anos = [hoje.getFullYear()-1, hoje.getFullYear(), hoje.getFullYear()+1];
   const fmtMoeda = reais;
@@ -282,6 +289,7 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh', se
     calculoDaTela.current = feito;
     setCalculo(feito);
     setFechamentos(r.fechamentos);
+    setJaPagas(r.jaPagas);
     setSemTecnico(r.semTecnico);
     setRotuloCalculo({
       periodo: modoPeriodo === 'mes' ? `${mesNome(mes)}/${ano}` : `${dataDocBR(dataDe)} a ${dataDocBR(dataAte)}`,
@@ -299,6 +307,12 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh', se
     const periodo = mesQueSeAprova(calculo);
     if (!periodo) return;
     setAprovando(tec.tecnicoId);
+    // 27/12/2026: a mesma OP pode já estar aprovada para outra pessoa ou em outro mês. Confere na hora (alguém pode ter aprovado com esta tela aberta) e pergunta; sem conferir, não grava
+    let repetidas: Repetida[], aprovadas: Awaited<ReturnType<typeof lerAprovadasCom>>;
+    try { aprovadas = await lerAprovadasCom([...tec.ops, ...tec.oss].map(i => i.id)); repetidas = itensJaPagos(dados, aprovadas, periodo)[tec.tecnicoId] || []; }
+    catch (e) { alert('Não foi possível aprovar a comissão: ' + (e as Error).message + '. Nada foi gravado.'); setAprovando(null); return; }
+    setJaPagas(antes => ({ ...antes, [tec.tecnicoId]: repetidas }));
+    if (repetidas.length && !await confirmar(`Esta comissão paga de novo ${new Set(repetidas.map(r => r.itemId)).size} OP/OS que já está em outra comissão aprovada\n\n${frasesDasRepetidas(repetidas).join('.\n')}.\n\nConfira a equipe da OP e a data da nota. Aprovar mesmo assim ${fmtMoeda(tec.totalComissao)} para ${tec.tecnicoNome} em ${mesNome(periodo.mes)}/${periodo.ano}? O valor entra inteiro, com a repetição.`, true)) { setAprovando(null); return; }
     const payload = {
       mes: periodo.mes, ano: periodo.ano,
       tecnico_id: tec.tecnicoId,
@@ -329,6 +343,8 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh', se
       if (erroFech) setErroCalculo('as comissões já aprovadas não puderam ser lidas (' + explicarErroDoBanco(erroFech) + ')');
       if (erroFech && !jaTinha) alert('A comissão foi aprovada, mas não foi possível reler os fechamentos (' + explicarErroDoBanco(erroFech) + '). Clique em Calcular para atualizar a tela.');
       if (!erroFech) setFechamentos(newFech || []);
+      // o que vale é o que a outra pessoa aprovou: a OP que não está naquele fechamento não foi paga de novo
+      if (!erroFech && jaTinha) setJaPagas(antes => ({ ...antes, [tec.tecnicoId]: itensJaPagos(dados, aprovadas, periodo, newFech || [])[tec.tecnicoId] || [] }));
     }
     setAprovando(null);
   };
@@ -341,7 +357,7 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh', se
     try {
       const aprovados: Record<string, FechamentoComissao> = {};
       fechamentos.filter((f) => f.status === 'aprovado').forEach((f) => { aprovados[f.tecnico_id!] = f; });
-      const modelo = montarModeloTecnicos({ ...rotuloCalculo, tecnicos: dados, grupos, semTecnico, aprovados, emitidoPor: currentUser?.nome });
+      const modelo = montarModeloTecnicos({ ...rotuloCalculo, tecnicos: dados, grupos, semTecnico, aprovados, semAprovacoes: calculo?.modoPeriodo === 'intervalo' && calculo.modoFatura === 'faturada' ? 'periodo' : '', jaPagas, semItem: periodoQueSeAprova && { lista: sumiram, ...periodoQueSeAprova }, emitidoPor: currentUser?.nome });
       await emitirDocumento(modelo);
     } catch (e) { if (!tratarFalhaDeArquivoNovo(e)) alert('Não foi possível gerar o documento: ' + ((e as Error | undefined)?.message || e)); }
     setEmitindo(false);
@@ -365,6 +381,10 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh', se
   const outroValor = (tec: Calculado) => aprovadoComOutroValor(jaAprovado(tec.tecnicoId), tec.totalComissao);
   const faixaDoAprovado = (tec: Calculado) => { const aprovado = outroValor(tec); return aprovado !== null && (
     <Faixa tom="erro">Aprovada no valor de <strong>{fmtMoeda(aprovado)}</strong>, e a conta de hoje dá {fmtMoeda(tec.totalComissao)}: {porQueOValorMudou(jaAprovado(tec.tecnicoId)!, tec)}. O valor aprovado não muda sozinho.</Faixa>); };
+  const faixaDaRepetida = (tec: Calculado) => !!jaPagas[tec.tecnicoId]?.length && (
+    <Faixa tom="erro"><strong>Comissão em dobro:</strong> {frasesDasRepetidas(jaPagas[tec.tecnicoId]).join('; ')}. Confira a equipe da OP e a data da nota antes de {jaAprovado(tec.tecnicoId) ? 'pagar' : 'aprovar'}.</Faixa>);
+  // com o filtro "Só Adaptação" quem só tem OS avulsa sai da lista de propósito
+  const sumiram = periodoQueSeAprova && calculo?.filtroOrigem === 'todos' && !erroCalculo ? aprovadosSemItem(dados, fechamentos) : [];
   const quantidade = (tec: Calculado) => [tec.ops.length > 0 && `${tec.ops.length} OP`, tec.oss.length > 0 && `${tec.oss.length} OS`].filter(Boolean).join(' · ');
   const tabelaDosItens = (tec: Calculado) => {
     const allItems = [...tec.ops, ...tec.oss];
@@ -473,15 +493,15 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh', se
       <AbaFis className="acn-rh" visoes={visoes} aberta={!!escolhido} faixas={tecnicos.erro && <Faixa tom="erro">{tecnicos.erro}</Faixa>}
         barra={<BarraVn direita={<>
           <Botao icone={mdiRefresh} disabled={tecnicos.loading} onClick={tecnicos.atualizar} title={tecnicos.lidoEm ? `Lido às ${tecnicos.lidoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : undefined}>{tecnicos.loading ? 'Lendo…' : 'Atualizar'}</Botao>
-          <Botao icone={mdiPrinterOutline} disabled={tecnicos.loading || !tecnicos.lidoEm} onClick={() => imprimirTecnicos(filtrado, tecnicos.faltou, tecnicos.lidoEm)}>Imprimir</Botao>
+          <Botao icone={mdiPrinterOutline} disabled={tecnicos.loading || !tecnicos.lidoEm} onClick={() => imprimirTecnicos(filtrado, tecnicos.faltou, tecnicos.lidoEm, semPessoas)}>Imprimir</Botao>
         </>}>
           <BuscaVn valor={filtroNome} onChange={setFiltroNome} dica="Filtrar por nome..." aria-label="Filtrar técnicos por nome" />
         </BarraVn>}>
         <ListaDetalhe<Tecnico> itens={filtrado} chave={t => t.nome} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de técnicos"
           aviso={!tecnicos.lidoEm ? <div className="acn-pcp-aviso">{tecnicos.loading ? 'Carregando...' : 'A lista não foi lida.'}</div> : !filtrado.length ? <div className="acn-pcp-aviso">Nenhum técnico designado encontrado.</div> : undefined}
-          linha={t => <ItemVn codigo={t.nome} selo={t.semResp || !t.func ? situacaoNoRh(t) : undefined} sub={[quantas(t), t.func?.cargo].filter(Boolean).join(' · ')} />}
+          linha={t => <ItemVn codigo={t.nome} selo={t.semResp || !t.func || desligado(t) ? situacaoNoRh(t, semPessoas) : undefined} sub={[quantas(t), t.func?.cargo].filter(Boolean).join(' · ')} />}
           semEscolha={tecnicos.lidoEm && <InicioRh dica="Escolha uma pessoa para ver as OS e as OPs dela."><DadosVn dados={[{ rotulo: 'Pessoas com OS ou OP', valor: tecnicos.dados.filter(t => !t.semResp).length }, { rotulo: 'OPs sem responsável', valor: tecnicos.opsLidas ? tecnicos.dados.find(t => t.semResp)?.totalOP || 0 : 'não lidas', tom: tecnicos.dados.some(t => t.semResp) ? 'atencao' : undefined }]} /></InicioRh>}
-          detalhe={t => <FichaDoTecnico tec={t} />} />
+          detalhe={t => <FichaDoTecnico tec={t} semPessoas={semPessoas} />} />
       </AbaFis>
     );
   }
@@ -496,6 +516,7 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh', se
         {semCalculo && !semPessoas && <Faixa tom="erro">{semCalculo}</Faixa>}
         {erroCalculo && <Faixa tom="erro">A leitura falhou e o cálculo pode estar incompleto: {erroCalculo}. Clique em Calcular para tentar de novo.</Faixa>}
         {mudouDepois && <Faixa tom="atencao">Os valores na tela são de <strong>{rotuloCalculo!.periodo}</strong>, calculados com os filtros de antes. Clique em Calcular para trazer os de agora.</Faixa>}
+        {sumiram.length > 0 && <Faixa tom="erro"><strong>Confira:</strong> {fraseDosSemItem(sumiram, periodoQueSeAprova!, fmtMoeda)}.</Faixa>}
         {faixaSemTecnico}
       </>}
       barra={
@@ -534,7 +555,7 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh', se
         <ListaDetalhe<Calculado> itens={dados} chave={t => t.tecnicoId} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de técnicos"
           aviso={vazio || undefined}
           ferramentas={<SobreRh>{resumo}{pipeline}</SobreRh>}
-          linha={t => { const aprov = jaAprovado(t.tecnicoId); return <ItemVn codigo={t.tecnicoNome} selo={aprov && (outroValor(t) !== null ? <Selo familia="erro" ponto={false}>Aprovado com outro valor</Selo> : <Selo familia="ok" ponto={false}>Aprovado</Selo>)} titulo={fmtMoeda(t.totalComissao)} sub={`${t.percentual}% · ${t.incideEm} · ${quantidade(t)}`} />; }}
+          linha={t => { const aprov = jaAprovado(t.tecnicoId); return <ItemVn codigo={t.tecnicoNome} selo={aprov && outroValor(t) !== null ? <Selo familia="erro" ponto={false}>Aprovado com outro valor</Selo> : jaPagas[t.tecnicoId]?.length ? <Selo familia="erro" ponto={false}>{aprov ? 'Aprovado · ' : ''}OP em outra comissão</Selo> : aprov && (<Selo familia="ok" ponto={false}>Aprovado</Selo>)} titulo={fmtMoeda(t.totalComissao)} sub={`${t.percentual}% · ${t.incideEm} · ${quantidade(t)}`} />; }}
           semEscolha={<InicioRh dica={dados.length ? 'Escolha um técnico para ver cada OP e OS e aprovar.' : 'Escolha o período e clique em Calcular.'}>{resumo}{pipeline}</InicioRh>}
           detalhe={visto => {
             const t = dados.find(x => x.tecnicoId === visto.tecnicoId) || visto, aprov = jaAprovado(t.tecnicoId);
@@ -543,6 +564,7 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh', se
                 <TituloVn selos={aprov && <Selo familia="ok" ponto={false}>Aprovado por {aprov.aprovado_por}</Selo>} sub={`Incide em ${t.incideEm} · ${quantidade(t)}`}>{t.tecnicoNome}</TituloVn>
                 <DadosVn dados={[{ rotulo: 'Comissão', valor: fmtMoeda(t.totalComissao) }, { rotulo: 'Base', valor: fmtMoeda(t.totalBase) }, { rotulo: 'Percentual', valor: `${t.percentual}%` }]} />
                 {faixaDoAprovado(t)}
+                {faixaDaRepetida(t)}
                 {daParaAprovar(aprov) && <AcoesVn>{botaoAprovar(t, false)}</AcoesVn>}
                 <ParteVn titulo="OPs e OSs do período">{tabelaDosItens(t)}</ParteVn>
               </div>
@@ -569,6 +591,7 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh', se
                 {botaoAprovar(tec, true)}
               </div>
               {faixaDoAprovado(tec)}
+              {faixaDaRepetida(tec)}
               {tabelaDosItens(tec)}
             </CartaoVn>
           );
