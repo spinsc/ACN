@@ -82,13 +82,16 @@ A **ficha de garantia** é o **prontuário** de um atendimento em garantia: do r
 
 ## A lista
 
-- **Atendimentos em garantia (N):** o título.
+A aba abre em **Lista**, com a **ficha ao lado**. O botão **Tabela** mostra todas as colunas de uma vez, e a ficha abre numa janela. O sistema lembra a sua escolha neste computador.
+
 - **Abertos / Encerrados / Cancelados / Todos:** os filtros, com a contagem de cada um. O padrão é **Abertos**.
 - **Busca:** por **número, cliente, placa, OP...**
 - **Ordem:** **Mais parados primeiro** (o padrão: o atendimento aberto há mais tempo sem movimento sobe para o topo) ou **Mais recentes**.
-- **Colunas:** Número (GAR-0001/2026), Cliente, Veículo, Placa/Chassi, Origem, Falha, Ocorrência, Responsável, **Etapa e próximo passo** e **Situação**. A coluna do meio diz a etapa e, embaixo, **"Próximo: …"**, o que falta fazer naquela ficha.
+- **Cada linha da Lista** mostra o número, o cliente, o veículo, o responsável e **"Próximo: …"**, o que falta fazer naquela ficha.
+- **Colunas da Tabela:** Número (GAR-0001/2026), Cliente, Veículo, Placa/Chassi, Origem, Falha, Ocorrência, Responsável, **Etapa e próximo passo** e **Situação**. A coluna do meio diz a etapa e, embaixo, **"Próximo: …"**, o que falta fazer naquela ficha.
 - **Selo "Parado há N d" (âmbar):** o atendimento **aberto** e **sem nenhum movimento na ficha há 5 dias ou mais**. É o alerta para não deixar o cliente esperando.
-- Clique numa linha para **abrir a ficha**.
+- Clique numa linha para **abrir a ficha**. No celular a ficha ocupa a tela; **Voltar à lista de atendimentos** volta. A ficha aberta que o filtro não traz fica no alto, em **Aberta agora**.
+- A **Agenda** do SAC aparece ao lado enquanto nenhuma ficha está aberta, e em cima da Tabela; no celular, em cima da lista.
 
 ![Os filtros da lista](img/69-garantia-filtros.jpg)
 
@@ -119,7 +122,7 @@ A **ficha de garantia** é o **prontuário** de um atendimento em garantia: do r
 
 ## A ficha por dentro
 
-Ao clicar numa linha, abre a **ficha**. No alto: o **número**, a **etapa** e a **situação**, e os dados do atendimento (cliente, contato, veículo, placa, chassi, origem, data da ocorrência, responsável, quem abriu, descrição da falha e **copiados**).
+Ao clicar numa linha, abre a **ficha**. No alto: o **número**, a **etapa** e a **situação**, os **botões** da ficha, e os dados do atendimento (cliente, contato, veículo, placa, chassi, origem, data da ocorrência, responsável, quem abriu, descrição da falha e **copiados**).
 
 ![O topo da ficha](img/52b-garantia-ficha-topo.jpg)
 
@@ -129,7 +132,7 @@ FLUXO: Avaliação técnica > Fornecedor > Quem executa > Em atendimento
 
 **Regra da ficha: "sem avaliação, não segue".** O fornecedor e quem executa só se registram **depois** da avaliação técnica.
 
-**Faixa "Próximo passo".** Logo abaixo dos dados, uma faixa azul diz **o que falta fazer agora** naquele atendimento (por exemplo, "registrar a avaliação técnica" ou "definir quem executa o atendimento") e traz o botão **Ir para a seção**, que abre e leva até a seção certa. **As seções já concluídas (avaliação registrada, fornecedor liberado, quem executa definido) ficam recolhidas**: clique no título para abrir de novo.
+**Faixa "Próximo passo".** Logo abaixo dos botões, uma faixa azul diz **o que falta fazer agora** naquele atendimento (por exemplo, "registrar a avaliação técnica" ou "definir quem executa o atendimento") e traz o botão **Ir para a seção**, que abre e leva até a seção certa. **As seções já concluídas (avaliação registrada, fornecedor liberado, quem executa definido) ficam recolhidas**: clique no título para abrir de novo.
 
 ![A ficha completa](img/54-garantia-ficha-completa.jpg)
 
@@ -350,9 +353,11 @@ A seção mostra o selo **"N ainda não voltou"** para as peças que ainda não 
 
 A lista de **tudo que aconteceu na ficha**, com **data, hora e quem fez** (abertura, avaliação, fornecedor, execução, custos, alinhamento, autorização, peças, apontamentos, OS gerada, edição, cancelamento, reabertura, encerramento). Não se apaga nada: **a ficha só acrescenta**.
 
-## O rodapé da ficha
+## Os botões da ficha
 
-![O rodapé da ficha](img/67-garantia-rodape.jpg)
+Ficam no alto da ficha, na Lista, e no pé da janela, na Tabela. Se você digitou algo numa seção e ainda não registrou, trocar de ficha ou de aba pergunta antes.
+
+![Os botões da ficha](img/67-garantia-rodape.jpg)
 
 | Botão | O que faz | Quem |
 |---|---|---|
@@ -360,7 +365,7 @@ A lista de **tudo que aconteceu na ficha**, com **data, hora e quem fez** (abert
 | **Cancelar atendimento** (vermelho) | Pede o **motivo** (obrigatório) e uma confirmação. **Nada é apagado** | Quem abriu, o responsável, a gerência |
 | **Reabrir** | Pede confirmação e reabre a ficha **cancelada** ou **encerrada** | Cancelada: quem abriu, o responsável, a gerência. Encerrada: o responsável e a gerência |
 | **Encerrar atendimento** | Pede o **texto de fechamento** ("o que foi feito e como o atendimento terminou") e uma confirmação. Depois de encerrado, **não recebe mais registros** (dá para reabrir) | O responsável e a gerência |
-| **Fechar** | Fecha a janela da ficha | Todos |
+| **Fechar** | Fecha a janela da ficha (só na Tabela) | Todos |
 
 **Para o botão Encerrar liberar** a ficha precisa ter:
 
@@ -371,7 +376,7 @@ A lista de **tudo que aconteceu na ficha**, com **data, hora e quem fez** (abert
 5. **as OPs de garantia entregues** (ou canceladas): enquanto o material está a caminho, a ficha não fecha;
 6. **as OS da ficha executadas** (Concluído, no Fiscal, Entregue ou cancelada).
 
-Enquanto faltar algo, o botão fica desligado e a frase ao lado diz **o que falta** ("Para encerrar falta: dar fim a 1 peça em garantia que ainda não voltou...").
+Enquanto faltar algo, o botão fica desligado e a frase logo abaixo diz **o que falta** ("Para encerrar falta: dar fim a 1 peça em garantia que ainda não voltou...").
 
 > **Atenção:** a ficha **nunca se apaga**. Para desfazer algo, use **Cancelar** (com motivo) e, se precisar, **Reabrir**.
 

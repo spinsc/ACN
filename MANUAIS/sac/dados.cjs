@@ -47,7 +47,7 @@ const OSS = [
 ];
 
 // ── Garantia ──
-const GID = (n) => 'g1000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const GID = (n) => 'a1000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const marina = { email: 'marina@exemplo.invalid', nome: 'Marina Souza' };
 const roberto = { email: 'roberto@exemplo.invalid', nome: 'Roberto Lima' };
 const camila = { email: 'camila@exemplo.invalid', nome: 'Camila Torres' };

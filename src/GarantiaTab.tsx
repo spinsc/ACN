@@ -11,7 +11,8 @@ import { combinaBusca } from './SearchUtils';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { CampoTelefone } from './CampoTelefone';
 import { Botao, Chips, Faixa, ItemDeLista, Selo, hojeISO, diaBR, type Familia } from './Interface';
-import { marcarBlocoGravado, podeDescartarJanela, podeSairDoDetalhe } from './JanelaFecharFora';
+import { registroFechado } from './GarantiaVn';
+import { podeDescartarJanela, podeSairDoDetalhe } from './JanelaFecharFora';
 import { AcoesVn, BarraVn, BuscaVn, DadosVn, FaixaVn, LinhaVn, ParteVn, TituloVn, VisaoVn } from './VisualNovo';
 import { JanelaVn } from './VisualNovoJanela';
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
@@ -288,11 +289,13 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
     try {
       const r = await gravarGarantia(g.id, operacao, currentUser);
       // o formulário da seção se fecha ao gravar: os campos dele deixam de contar como "por salvar"; o que está digitado noutra seção continua contando (R15)
-      if (r && r !== 'conflito') setTimeout(() => marcarBlocoGravado(raiz.current, false), 60);
+      if (r && r !== 'conflito') registroFechado(raiz.current);
       if (r) onMudou();                       // gravou (ou houve conflito): relê a lista
       return r === 'conflito' ? null : r;     // quem chamou só fecha o formulário se gravou de verdade
     } finally { setOcupado(false); }
   };
+  // sair da ficha com um registro digitado pergunta antes, ao lado da Lista e na janela da Tabela (R15)
+  const sair = (depois: () => void) => async () => { if (onFechar ? await podeDescartarJanela(raiz.current) : await podeSairDoDetalhe()) depois(); };
   const selos = <>
     {g.situacao === 'aberto' && <Selo familia="neutro" ponto={false}>{ROTULOS_ETAPA_GARANTIA[etapaDaGarantia(g)]}</Selo>}
     <Selo familia={FAMILIA_SITUACAO[g.situacao]}>{SITUACOES_GARANTIA[g.situacao]}</Selo>
@@ -305,7 +308,7 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
     if (!await confirmar(`Encerrar o atendimento ${g.numero}? Depois de encerrado ele não recebe mais registros (dá para reabrir).`)) return;
     executar((x: FichaG, agora: string) => encerrarGarantia(x, currentUser, t, agora, hojeISO()));
   }}>Encerrar atendimento</Botao>;
-  const editar = mexe && g.situacao === 'aberto' && <Botao icone={mdiPencilOutline} disabled={ocupado} onClick={onEditar}>Editar</Botao>;
+  const editar = mexe && g.situacao === 'aberto' && <Botao icone={mdiPencilOutline} disabled={ocupado} onClick={onFechar ? sair(onEditar) : onEditar}>Editar</Botao>;
   const cancelar = mexe && g.situacao === 'aberto' && <Botao variante="perigo-sec" icone={mdiCancel} disabled={ocupado} onClick={async () => {
     const m = await pedirTexto('Motivo do cancelamento (fica no histórico; nada é apagado):');
     if (!m || !String(m).trim()) return;
@@ -345,7 +348,7 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
         </div></ParteVn>
         <ParteVn titulo="Descrição da falha"><div className="acn-pcp-caixa acn-gar-texto">{g.descricao_falha || '—'}</div></ParteVn>
       </div>
-      <SecoesGarantia g={g} currentUser={currentUser} executar={executar} ocupado={ocupado} onGerarOS={onGerarOS} material={material} />
+      <SecoesGarantia g={g} currentUser={currentUser} executar={executar} ocupado={ocupado} onGerarOS={onGerarOS ? sair(() => onGerarOS(g)) : undefined} material={material} />
       <details className="acn-garv-secao acn-garv-historico" open>
         <summary className="acn-garv-cab"><h3>Histórico do atendimento ({historico.length})</h3></summary>
         <ul>
@@ -359,8 +362,8 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
 
   const sub = [g.cliente_nome, g.veiculo_nome].filter(Boolean).join(' · ');
   if (onFechar) return (
-    <JanelaVn className="acn-garv-janela" titulo={g.numero} nome={`Atendimento ${g.numero}`} selos={selos} sub={sub} acoes={copiar} onFechar={onFechar}
-      rodape={<>{encerrar}{editar}{reabrir}{cancelar}<Botao onClick={onFechar}>Fechar</Botao></>}>{conteudo}</JanelaVn>
+    <JanelaVn className="acn-garv-janela" titulo={g.numero} nome={`Atendimento ${g.numero}`} selos={selos} sub={sub} acoes={copiar} onFechar={sair(onFechar)}
+      rodape={<>{encerrar}{editar}{reabrir}{cancelar}<Botao onClick={sair(onFechar)}>Fechar</Botao></>}>{conteudo}</JanelaVn>
   );
   return <>
     <TituloVn selos={selos} sub={sub} acoes={copiar}>{g.numero}</TituloVn>
@@ -371,7 +374,7 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
 
 // ─── A aba ──────────────────────────────────────────────────────────────────────────────────────────────────────
 // `onGerarOS` (S1 do PLANO_SAC_FLUXO.md, 27/10/2026): só vem quando a aba está dentro do SAC; é ele que abre a Nova OS preenchida com a ficha. Sem ele a ficha não mostra o botão.
-const CHAVE_VISAO = 'acn_garantia_visao';
+const CHAVE_VISAO = 'acn_garantia_visao', TELA_ESTREITA = '(max-width: 859.98px)';
 export default function GarantiaTab({ currentUser, onGerarOS, agenda }: { currentUser: UsuarioLogado; onGerarOS?: (g: FichaG) => void; /** a agenda do SAC: em cima da Tabela e, na Lista, ao lado enquanto nada foi escolhido */ agenda?: React.ReactNode }) {
   const [ver, setVer] = useState<'lista' | 'tabela'>(() => { try { return localStorage.getItem(CHAVE_VISAO) === 'tabela' ? 'tabela' : 'lista'; } catch { return 'lista'; } });
   const mudarVisao = (v: string) => { try { localStorage.setItem(CHAVE_VISAO, v); } catch { /* sem armazenamento: vale só agora */ } setVer(v === 'tabela' ? 'tabela' : 'lista'); setDetalheId(null); };
@@ -446,6 +449,9 @@ export default function GarantiaTab({ currentUser, onGerarOS, agenda }: { curren
   });
 
 
+  // onde a lista e a ficha não cabem lado a lado (a mesma medida da ListaDetalhe), a agenda vem em cima da lista
+  const [estreita, setEstreita] = useState(() => window.matchMedia(TELA_ESTREITA).matches);
+  useEffect(() => { const m = window.matchMedia(TELA_ESTREITA), mudou = () => setEstreita(m.matches); m.addEventListener('change', mudou); return () => m.removeEventListener('change', mudou); }, []);
   const hoje = hojeISO();
   const aviso = lista === null && !erro ? <div className="acn-empty">Carregando…</div>
     : lista === null || filtradas.length > 0 ? null : (
@@ -461,7 +467,7 @@ export default function GarantiaTab({ currentUser, onGerarOS, agenda }: { curren
   const foraDoFiltro = !!detalhe && !filtradas.some(g => g.id === detalhe.id);
   const ficha = (g: FichaG, naJanela: boolean) => (
     <DetalheGarantia key={g.id} g={g} currentUser={currentUser} onFechar={naJanela ? () => setDetalheId(null) : undefined} onMudou={carregar} onEditar={() => setJanela({ modo: 'editar', g })}
-      onGerarOS={onGerarOS ? async x => { if (!await podeSairDoDetalhe()) return; setDetalheId(null); onGerarOS(x); } : undefined} />
+      onGerarOS={onGerarOS ? x => { setDetalheId(null); onGerarOS(x); } : undefined} />
   );
 
   return (
@@ -470,7 +476,7 @@ export default function GarantiaTab({ currentUser, onGerarOS, agenda }: { curren
         <BarraVn direita={<>
           <VisaoVn ativo={ver} onChange={mudarVisao} itens={[{ id: 'lista', rotulo: 'Lista' }, { id: 'tabela', rotulo: 'Tabela' }]} />
           {podeVerRelatorioGarantia(currentUser) && <Botao icone={mdiFileChartOutline} disabled={!lista} onClick={() => setRelatorio(true)}>Relatório semanal</Botao>}
-          {abre && <Botao variante="primario" icone={mdiPlus} onClick={() => setJanela({ modo: 'novo' })}>Novo atendimento</Botao>}
+          {abre && <Botao variante="primario" icone={mdiPlus} onClick={async () => { if (await podeSairDoDetalhe()) setJanela({ modo: 'novo' }); }}>Novo atendimento</Botao>}
         </>}>
           <BuscaVn valor={busca} onChange={setBusca} dica="Buscar por número, cliente, placa, OP…" aria-label="Buscar atendimento" />
           <div className="acn-filtros">
@@ -495,8 +501,8 @@ export default function GarantiaTab({ currentUser, onGerarOS, agenda }: { curren
       {ver === 'lista' ? (
         <ListaDetalhe<FichaG> itens={foraDoFiltro ? [detalhe!, ...filtradas] : filtradas} chave={g => g.id} escolhido={detalhe ? detalhe.id : null} onEscolher={escolher} rotulo="lista de atendimentos"
           grupos={foraDoFiltro ? [{ id: 'aberta', rotulo: 'Aberta agora' }, { id: 'lista', rotulo: 'Atendimentos' }] : undefined} grupoDe={g => (g.id === detalhe?.id ? 'aberta' : 'lista')}
-          aviso={aviso ?? undefined} avisoFora={null}
-          semEscolha={<div className="acn-garv-inicio">{agenda}<p>Escolha um atendimento da lista para ver a ficha: avaliação, fornecedor, custos, autorizações, peças e histórico.</p></div>}
+          aviso={<>{estreita && <div className="acn-garv-agenda">{agenda}</div>}{aviso}</>} avisoFora={null}
+          semEscolha={<div className="acn-garv-inicio">{!estreita && agenda}<p>Escolha um atendimento da lista para ver a ficha: avaliação, fornecedor, custos, autorizações, peças e histórico.</p></div>}
           linha={g => <ItemVn codigo={g.numero} selo={seloParada(g) || situacao(g)} titulo={g.cliente_nome}
             sub={[g.veiculo_nome, g.placa || g.chassi, g.responsavel?.nome].filter(Boolean).join(' · ')}
             extra={<small className="acn-garv-proximo">{proximo(g) ? <>Próximo: {proximo(g)}</> : g.descricao_falha}</small>} />}

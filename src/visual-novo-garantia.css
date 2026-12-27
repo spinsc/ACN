@@ -74,3 +74,4 @@ html body .acn-vn .acn-garv-secao :is([data-custo], [data-apt]) .acn-input:not(#
   .acn-garv-secao [data-apt] .acn-dev-form-linha { grid-template-columns: minmax(0, 1fr) 90px auto; }
   .acn-garv-secao [data-apt] .acn-dev-form-linha > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
 }
+.acn-garv-agenda:not(:empty) { margin: 10px 12px; }

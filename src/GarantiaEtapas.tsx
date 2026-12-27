@@ -212,7 +212,7 @@ function SecaoExecucao({ g, conduz, executar, ocupado, currentUser }: Livre) {
                   <Botao variante="discreto" pequeno icone={mdiClose} className="acn-ptp-x" aria-label={`Tirar ${t.nome}`} title="Tirar" onClick={() => setTecnicos(l => l.filter((_, k) => k !== i))} /></span>))}</div>}
               <div className="acn-dev-form-linha">
                 <div className="acn-dev-campo-resp"><ColaboradorSelect value={novo} onChange={setNovo} placeholder="Escolha o técnico" /></div>
-                <Botao pequeno disabled={!novo} onClick={() => { if (novo && !tecnicos.some(t => t.nome === novo)) setTecnicos(l => [...l, { nome: novo }]); setNovo(''); }}>Adicionar técnico</Botao>
+                <Botao pequeno data-acn-altera="" disabled={!novo} onClick={() => { if (novo && !tecnicos.some(t => t.nome === novo)) setTecnicos(l => [...l, { nome: novo }]); setNovo(''); }}>Adicionar técnico</Botao>
               </div>
             </>
           ) : (

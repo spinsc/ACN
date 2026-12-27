@@ -5,8 +5,12 @@
     "titulo": "Manual do SAC",
     "descricao": "Passo a passo das quatro abas do SAC (Ordens de Serviço, Chamados NFC, Garantia e Cadastros): o que cada botão faz, o que o sistema grava e para onde a OS vai.",
     "ordem": 1,
-    "atualizadoEm": "2026-12-25",
+    "atualizadoEm": "2026-12-27",
     "mudancas": [
+      {
+        "data": "2026-12-27",
+        "texto": "A aba Garantia está no visual novo: abre em Lista, com a ficha ao lado, ou em Tabela, com todas as colunas. Os botões da ficha ficam no alto dela. As funções são as mesmas. Fotos 50 a 70 refeitas."
+      },
       {
         "data": "2026-12-25",
         "texto": "A janela Acompanhamentos da OS está no visual novo: o campo para escrever fica em cima e as notas embaixo, a mais nova primeiro. Os botões são os mesmos."

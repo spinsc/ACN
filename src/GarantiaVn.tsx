@@ -3,12 +3,17 @@ import React, { useRef } from 'react';
 import { marcarBlocoGravado } from './JanelaFecharFora';
 import './visual-novo-garantia.css';
 
+/** Um registro da ficha foi gravado ou cancelado: os campos que saíram da tela deixam de contar como "por salvar" (R15). Com outro registro ainda aberto não se mexe em nada:
+ *  uma linha tirada nele (que não tem campo para conferir) deixaria de contar, e a retirada se perderia calada. */
+export function registroFechado(ficha: Element | null | undefined) {
+  if (ficha) setTimeout(() => { if (!ficha.querySelector('.acn-dev-form')) marcarBlocoGravado(ficha, false); }, 60);
+}
+
 /** Um assunto da ficha. `recolhida` (M6, 03/11/2026): a etapa já cumprida fica fechada, só com o título e o selo; um clique abre. Sem a propriedade a seção é sempre aberta, sem seta. */
 export function Secao({ id, titulo, selo, children, recolhida }: { id: string; titulo: React.ReactNode; selo?: React.ReactNode; children: React.ReactNode; recolhida?: boolean }) {
   const ref = useRef<HTMLElement>(null);
-  // Cancelar um registro joga fora o que foi digitado nele: os campos que saíram da tela deixam de contar como "por salvar" (R15)
   const aoClicar = (e: React.MouseEvent) => {
-    if (e.target instanceof Element && e.target.closest('button')?.textContent === 'Cancelar') setTimeout(() => marcarBlocoGravado(ref.current, false), 60);
+    if (e.target instanceof Element && e.target.closest('button')?.textContent === 'Cancelar') registroFechado(ref.current?.closest('.acn-garv-ficha'));
   };
   const cabeca = <><h3>{titulo}</h3>{selo}</>;
   return (
