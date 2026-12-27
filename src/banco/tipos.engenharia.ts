@@ -1895,9 +1895,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      roteiro_marcar: { Args: { p: any }; Returns: any }
-      roteiro_marcas_da_op: { Args: { p_opl: string }; Returns: any }
       roteiro_gravar: { Args: { p: Json }; Returns: Json }
+      roteiro_marcar: { Args: { p: Json }; Returns: Json }
+      roteiro_marcas_da_op: { Args: { p_opl: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never
