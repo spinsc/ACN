@@ -1,0 +1,11 @@
+{
+  "id": "primeiros-passos",
+  "setor": "Todos",
+  "titulo": "Primeiros passos",
+  "descricao": "O que todo mundo usa, com fotos: entrar e se achar, a tela Início, Menções, Avisos, Análises e conversas, o Calendário, as demandas, Minhas solicitações e como fechar janelas e anexar arquivos.",
+  "ordem": 0,
+  "atualizadoEm": "2026-12-27",
+  "mudancas": [
+    { "data": "2026-12-27", "texto": "Manual criado, com 15 fotos de dados inventados: entrar, o menu, o Início, os avisos, o Calendário, as demandas e as janelas." }
+  ]
+}

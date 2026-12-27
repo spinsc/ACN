@@ -6,6 +6,7 @@
   "ordem": 12,
   "atualizadoEm": "2026-12-27",
   "mudancas": [
-    { "data": "2026-12-27", "texto": "Manual criado, com 18 fotos de dados inventados: o pedido, o quadro, a Mesa de Cotações, a aprovação, a compra, as devoluções, os fornecedores e o estoque comparado." }
+    { "data": "2026-12-27", "texto": "Manual criado, com 18 fotos de dados inventados: o pedido, o quadro, a Mesa de Cotações, a aprovação, a compra, as devoluções, os fornecedores e o estoque comparado." },
+    { "data": "2026-12-27", "texto": "Incluída a janela que pede o motivo dos pedidos parados." }
   ]
 }

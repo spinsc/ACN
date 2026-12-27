@@ -1,5 +1,20 @@
 [
   {
+    "id": "primeiros-passos",
+    "setor": "Todos",
+    "titulo": "Primeiros passos",
+    "descricao": "O que todo mundo usa, com fotos: entrar e se achar, a tela Início, Menções, Avisos, Análises e conversas, o Calendário, as demandas, Minhas solicitações e como fechar janelas e anexar arquivos.",
+    "ordem": 0,
+    "atualizadoEm": "2026-12-27",
+    "mudancas": [
+      {
+        "data": "2026-12-27",
+        "texto": "Manual criado, com 15 fotos de dados inventados: entrar, o menu, o Início, os avisos, o Calendário, as demandas e as janelas."
+      }
+    ],
+    "caminho": "manuais/primeiros-passos/index.html"
+  },
+  {
     "id": "sac",
     "setor": "SAC",
     "titulo": "Manual do SAC",
@@ -827,6 +842,10 @@
       {
         "data": "2026-12-27",
         "texto": "Manual criado, com 18 fotos de dados inventados: o pedido, o quadro, a Mesa de Cotações, a aprovação, a compra, as devoluções, os fornecedores e o estoque comparado."
+      },
+      {
+        "data": "2026-12-27",
+        "texto": "Incluída a janela que pede o motivo dos pedidos parados."
       }
     ],
     "caminho": "manuais/compras/index.html"

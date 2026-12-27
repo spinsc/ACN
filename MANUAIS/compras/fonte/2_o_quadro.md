@@ -35,6 +35,8 @@ Três jeitos de ver os mesmos pedidos: **Quadro**, **Lista** e **Tabela**.
 - Pedido **Pendente** ou **Em Andamento** parado há 48 horas úteis, e **Aprovado** parado há 24, geram alerta para o Compras.
 - Entrega que passou da data gera alerta para o **Compras e o Almoxarifado**. Registre a **posição** do fornecedor para calar o alerta por 24 horas úteis.
 
+Quem tem o perfil **Compras** recebe também uma janela com os pedidos parados e informa o **motivo** de cada um para seguir. A contagem recomeça a partir do registro.
+
 ## Demandas e histórico
 
 A quarta visão junta as **análises** pedidas ao Compras, as **demandas** do setor (com relógio de horas úteis) e os relatórios.

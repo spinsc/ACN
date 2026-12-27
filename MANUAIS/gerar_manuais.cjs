@@ -22,7 +22,7 @@ if (!process.argv[2]) {
     const c = JSON.parse(fs.readFileSync(path.join(PASTA_MANUAIS, id, 'manual.json'), 'utf8'));
     catalogo.push({ ...c, caminho: 'manuais/' + id + '/index.html' });
   }
-  catalogo.sort((a, b) => (a.ordem || 99) - (b.ordem || 99) || a.titulo.localeCompare(b.titulo, 'pt-BR'));
+  catalogo.sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99) || a.titulo.localeCompare(b.titulo, 'pt-BR'));
   fs.mkdirSync(SAIDA_GERAL, { recursive: true });
   fs.writeFileSync(path.join(SAIDA_GERAL, 'catalogo.json'), JSON.stringify(catalogo, null, 2) + '\n');
   console.log('catálogo:', catalogo.map(c => c.id).join(', '));
