@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useRef } from 'react';
 import { mdiSendOutline } from '@mdi/js';
-import Icone from './Icone';
+import { JanelaVn } from './VisualNovoJanela';
 import { bancoGeral as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { Botao, Faixa } from './Interface';
@@ -50,13 +50,12 @@ export default function EnviarOsAoFiscalModal({ os, currentUser, onClose, onEnvi
   };
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro" role="dialog" aria-label="Enviar a OS ao Fiscal" data-teste="enviar-fiscal">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiSendOutline} size={16} /> Enviar ao Fiscal — {os.numero_os}</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div className="acn-ajuda">{[os.cliente_nome, os.equipamento_nome].filter(Boolean).join(' · ')}</div>
+    <JanelaVn tamanho="media" className="acn-sacv-jan" titulo={`Enviar ao Fiscal — ${os.numero_os}`} nome="Enviar a OS ao Fiscal" teste="enviar-fiscal" sub={[os.cliente_nome, os.equipamento_nome].filter(Boolean).join(' · ')}
+      naoFechaFora={salvando} onFechar={() => { if (!salvando) onClose(); }} rodape={<>
+        <Botao variante="primario" icone={mdiSendOutline} disabled={salvando || falta.length > 0 || valorInvalido} onClick={enviar}>{salvando ? 'Enviando...' : 'Enviar ao Fiscal'}</Botao>
+        <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
+        <div className="acn-form-cheio acn-sacv-form">
           <Faixa tom="info">O Fiscal emite a nota e a OS volta para você entregar. O dia da nota passa a ser a data de faturamento da OS (a que a comissão usa): ninguém precisa digitá-la.</Faixa>
 
           <div className="form-group">
@@ -80,11 +79,6 @@ export default function EnviarOsAoFiscalModal({ os, currentUser, onClose, onEnvi
           {falta.length > 0 && <div className="acn-txt-atencao" data-teste="falta-para-o-fiscal">Falta: {falta.join('; ')}.</div>}
           {erro && <Faixa tom="erro">{erro}</Faixa>}
         </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiSendOutline} disabled={salvando || falta.length > 0 || valorInvalido} onClick={enviar}>{salvando ? 'Enviando...' : 'Enviar ao Fiscal'}</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

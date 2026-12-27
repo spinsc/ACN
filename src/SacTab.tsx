@@ -40,6 +40,7 @@ import { useRegistroNoEndereco, lerPorCodigo, consumirDicaDeAbertura } from './R
 import { aoMudarEndereco, enderecoAtual, irParaEndereco } from './EnderecoDoNavegador';   // 26/11/2026 (Fase 6): a ficha da Garantia tem endereço; a aba Garantia abre sozinha quando o endereço pede uma ficha
 import { montarEnderecoDaAba, montarEnderecoDoRegistroDaTela, registroDaTelaNoEndereco } from './Rotas';
 import { AbasVn, TelaVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
 import { ModalComprasDaOS } from './ComprasLigadas';
 import { semAcessoAoSac } from './utils/permissoes';
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, ligada a esta OS (importação preguiçosa que não divide o pacote: ver o comentário do AcnTabShared)
@@ -1857,19 +1858,12 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
       {/* ════════ MODAL NOVA OS ════════ */}
       {/* Etapa 12d4 (01/10/2026): só aparência — mesmos campos, textos, ordem e lógica; seções em quadros, no molde das janelas do RH (cabeçalho, corpo que rola, rodapé fixo). Fecha só pelo ✕ ou pelo Cancelar, como antes. */}
       {modalNova && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-sac-nova">
-
-            {/* Header */}
-            <div className="acn-modal-cab">
-              <div>
-                <span className="modal-title"><Icone path={mdiClipboardTextOutline} size={18} /> Nova Ordem de Serviço</span>
-                <div className="acn-ajuda">Preencha os dados para abertura da OS</div>
-              </div>
-              <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={()=>setModalNova(false)} />
-            </div>
-
-            <div className="acn-modal-corpo acn-form-cheio">
+        <JanelaVn tamanho="grande" className="acn-sac-nova acn-sacv-jan" titulo="Nova Ordem de Serviço" sub="Preencha os dados para abertura da OS" onFechar={()=>setModalNova(false)} rodape={<>
+              <Botao data-acn-salvar variante="primario" onClick={criarOS} disabled={salvando}>{salvando?'Salvando...':'ABRIR OS'}</Botao>
+              <Botao onClick={()=>setModalNova(false)}>Cancelar</Botao>
+              {faltaNaNovaOS(form, equipLista).length > 0 && <span className="acn-txt-erro acn-sac-falta" data-teste="falta-nova-os">Falta: {faltaNaNovaOS(form, equipLista).join(' · ')}</span>}
+          </>}>
+            <div className="acn-form-cheio acn-sacv-form">
 
             {/* CLASSIFICAÇÃO */}
             <div className="acn-quadro">
@@ -2315,693 +2309,587 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
               </div>
             </details>
             </div>
-
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao data-acn-salvar variante="primario" onClick={criarOS} disabled={salvando}>{salvando?'Salvando...':'ABRIR OS'}</Botao>
-              <Botao onClick={()=>setModalNova(false)}>Cancelar</Botao>
-              {faltaNaNovaOS(form, equipLista).length > 0 && <span className="acn-txt-erro acn-sac-falta" data-teste="falta-nova-os">Falta: {faltaNaNovaOS(form, equipLista).join(' · ')}</span>}
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ════════ MODAL ORÇAMENTO (confirmar/editar antes de enviar) ════════ */}
       {/* Etapa 12d5 (01/10/2026): só aparência das janelas de orçamento, aprovação, reprovação, entrega e anexar — campos, textos, ordem e lógica são os de antes, no molde das janelas do RH
           (cabeçalho, corpo que rola, rodapé fixo com o botão principal à direita). Continuam fechando só pelo Cancelar/Fechar, como antes. */}
       {modalOrc && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro menor acn-sac-jan">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiSendOutline} size={18} /> Enviar Orçamento ao Cliente — {modalOrc.numero_os}</span>
+        <JanelaVn tamanho="pequena" className="acn-sac-jan acn-sacv-jan" titulo={<>Enviar Orçamento ao Cliente — {modalOrc.numero_os}</>} sub={<>Cliente: {modalOrc.cliente_nome} | {modalOrc.equipamento_nome}</>} onFechar={()=>setModalOrc(null)} rodape={<>
+            <Botao variante="primario" onClick={enviarOrcamento}>ENVIAR AO CLIENTE</Botao>
+            <Botao onClick={()=>setModalOrc(null)}>Cancelar</Botao>
+          </>}>
+          <div className="acn-form-cheio acn-sacv-form">
+            {modalOrc.observacoes_lab && (
+              <Faixa tom="info"><strong>Diagnóstico do Lab:</strong> {modalOrc.observacoes_lab}</Faixa>
+            )}
+            <div className="form-group">
+              <label className="acn-label">Valor do Orçamento (R$) *</label>
+              <CampoMoeda className="acn-input" placeholder="Ex: 1.500,00"
+                value={orcForm.valor} onChange={reais =>setOrcForm(f=>({...f,valor:reais}))} />
             </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-ajuda">Cliente: {modalOrc.cliente_nome} | {modalOrc.equipamento_nome}</div>
-              {modalOrc.observacoes_lab && (
-                <Faixa tom="info"><strong>Diagnóstico do Lab:</strong> {modalOrc.observacoes_lab}</Faixa>
-              )}
-              <div className="form-group">
-                <label className="acn-label">Valor do Orçamento (R$) *</label>
-                <CampoMoeda className="acn-input" placeholder="Ex: 1.500,00"
-                  value={orcForm.valor} onChange={reais =>setOrcForm(f=>({...f,valor:reais}))} />
-              </div>
-              <div className="form-group">
-                <label className="acn-label">Condições de Pagamento</label>
-                <textarea className="acn-input" rows={2}
-                  placeholder="Ex: 50% entrada + 50% na retirada"
-                  value={orcForm.condicoes} onChange={e=>setOrcForm(f=>({...f,condicoes:e.target.value}))} />
-              </div>
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" onClick={enviarOrcamento}>ENVIAR AO CLIENTE</Botao>
-              <Botao onClick={()=>setModalOrc(null)}>Cancelar</Botao>
+            <div className="form-group">
+              <label className="acn-label">Condições de Pagamento</label>
+              <textarea className="acn-input" rows={2}
+                placeholder="Ex: 50% entrada + 50% na retirada"
+                value={orcForm.condicoes} onChange={e=>setOrcForm(f=>({...f,condicoes:e.target.value}))} />
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ════════ MODAL APROVAÇÃO ════════ */}
       {modalAprov && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-sac-jan">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiCheckCircleOutline} size={18} /> Aprovação de Orçamento — {modalAprov.numero_os}</span>
+        <JanelaVn tamanho="media" className="acn-sac-jan acn-sacv-jan" titulo={<>Aprovação de Orçamento — {modalAprov.numero_os}</>} onFechar={()=>setModalAprov(null)} rodape={<>
+            <Botao variante="primario" onClick={salvarAprovacao}>CONFIRMAR APROVAÇÃO</Botao>
+            <Botao variante="perigo-sec" onClick={()=>{setModalRepr(modalAprov);setReprForm({motivo:'',data_retirada:'',nome_retirada:''});setModalAprov(null);}}>REPROVAR</Botao>
+            <Botao onClick={()=>setModalAprov(null)}>Cancelar</Botao>
+          </>}>
+          <div className="acn-form-cheio acn-sacv-form">
+            <Faixa tom="ok">
+              <strong>Valor:</strong> {fmtVal(modalAprov.valor_orcamento)} &nbsp;|&nbsp;
+              <strong>Condições:</strong> {modalAprov.condicoes_pagamento || '—'}
+            </Faixa>
+            <div className="form-group">
+              <label className="acn-label">Nome do Aprovador *</label>
+              <input className="acn-input"
+                value={aprovForm.nome} onChange={e=>setAprovForm(f=>({...f,nome:e.target.value}))} />
             </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <Faixa tom="ok">
-                <strong>Valor:</strong> {fmtVal(modalAprov.valor_orcamento)} &nbsp;|&nbsp;
-                <strong>Condições:</strong> {modalAprov.condicoes_pagamento || '—'}
-              </Faixa>
-              <div className="form-group">
-                <label className="acn-label">Nome do Aprovador *</label>
-                <input className="acn-input"
-                  value={aprovForm.nome} onChange={e=>setAprovForm(f=>({...f,nome:e.target.value}))} />
-              </div>
-              <div className="form-group">
-                <label className="acn-label">Data Prevista de Entrega</label>
-                <input type="date" className="acn-input"
-                  value={aprovForm.data_entrega} onChange={e=>setAprovForm(f=>({...f,data_entrega:e.target.value}))} />
-              </div>
-              <div className="form-group">
-                <label className="acn-label">Assinatura do Aprovador *</label>
-                {aprovForm.sig ? (
-                  <div className="acn-sac-assinatura">
-                    <img src={aprovForm.sig} alt="Assinatura" />
-                    <Botao pequeno variante="discreto" onClick={()=>setAprovForm(f=>({...f,sig:null}))}>Limpar</Botao>
-                  </div>
-                ) : <SignCanvas onSave={(d)=>setAprovForm(f=>({...f,sig:d}))} />}
-              </div>
+            <div className="form-group">
+              <label className="acn-label">Data Prevista de Entrega</label>
+              <input type="date" className="acn-input"
+                value={aprovForm.data_entrega} onChange={e=>setAprovForm(f=>({...f,data_entrega:e.target.value}))} />
             </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" onClick={salvarAprovacao}>CONFIRMAR APROVAÇÃO</Botao>
-              <Botao variante="perigo-sec" onClick={()=>{setModalRepr(modalAprov);setReprForm({motivo:'',data_retirada:'',nome_retirada:''});setModalAprov(null);}}>REPROVAR</Botao>
-              <Botao onClick={()=>setModalAprov(null)}>Cancelar</Botao>
+            <div className="form-group">
+              <label className="acn-label">Assinatura do Aprovador *</label>
+              {aprovForm.sig ? (
+                <div className="acn-sac-assinatura">
+                  <img src={aprovForm.sig} alt="Assinatura" />
+                  <Botao pequeno variante="discreto" onClick={()=>setAprovForm(f=>({...f,sig:null}))}>Limpar</Botao>
+                </div>
+              ) : <SignCanvas onSave={(d)=>setAprovForm(f=>({...f,sig:d}))} />}
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ════════ MODAL REPROVAÇÃO ════════ */}
       {modalRepr && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro menor acn-sac-jan">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiCloseCircleOutline} size={18} /> Reprovação — {modalRepr.numero_os}</span>
+        <JanelaVn tamanho="pequena" className="acn-sac-jan acn-sacv-jan" titulo={<>Reprovação — {modalRepr.numero_os}</>} onFechar={()=>setModalRepr(null)} rodape={<>
+            <Botao variante="perigo" onClick={reprovar}>CONFIRMAR REPROVAÇÃO</Botao>
+            <Botao onClick={()=>setModalRepr(null)}>Cancelar</Botao>
+          </>}>
+          <div className="acn-form-cheio acn-sacv-form">
+            <div className="form-group">
+              <label className="acn-label">Motivo da Reprovação *</label>
+              <textarea className="acn-input" rows={3}
+                value={reprForm.motivo} onChange={e=>setReprForm(f=>({...f,motivo:e.target.value}))} />
             </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="form-group">
-                <label className="acn-label">Motivo da Reprovação *</label>
-                <textarea className="acn-input" rows={3}
-                  value={reprForm.motivo} onChange={e=>setReprForm(f=>({...f,motivo:e.target.value}))} />
-              </div>
-              <div className="form-group">
-                <label className="acn-label">Data de Retirada do Equipamento</label>
-                <input type="date" className="acn-input"
-                  value={reprForm.data_retirada} onChange={e=>setReprForm(f=>({...f,data_retirada:e.target.value}))} />
-              </div>
-              <div className="form-group">
-                <label className="acn-label">Nome de Quem Retirou</label>
-                <input className="acn-input"
-                  value={reprForm.nome_retirada} onChange={e=>setReprForm(f=>({...f,nome_retirada:e.target.value}))} />
-              </div>
+            <div className="form-group">
+              <label className="acn-label">Data de Retirada do Equipamento</label>
+              <input type="date" className="acn-input"
+                value={reprForm.data_retirada} onChange={e=>setReprForm(f=>({...f,data_retirada:e.target.value}))} />
             </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="perigo" onClick={reprovar}>CONFIRMAR REPROVAÇÃO</Botao>
-              <Botao onClick={()=>setModalRepr(null)}>Cancelar</Botao>
+            <div className="form-group">
+              <label className="acn-label">Nome de Quem Retirou</label>
+              <input className="acn-input"
+                value={reprForm.nome_retirada} onChange={e=>setReprForm(f=>({...f,nome_retirada:e.target.value}))} />
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ════════ MODAL SAÍDA / ENTREGA ════════ */}
       {/* ════════ MODAL ENTREGA VEICULAR ════════ */}
       {/* Etapa 12d6 (02/10/2026): só aparência das janelas do fluxo de manutenção veicular — campos, textos, ordem e lógica são os de antes, no molde das janelas do RH (cabeçalho, corpo que rola, rodapé fixo com o botão principal à direita). */}
       {modalEntregaVeic && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro menor acn-sac-jan">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiTruckDeliveryOutline} size={18} /> Entrega de Veículo — {modalEntregaVeic.numero_os}</span>
+        <JanelaVn tamanho="pequena" className="acn-sac-jan acn-sacv-jan" titulo={<>Entrega de Veículo — {modalEntregaVeic.numero_os}</>} onFechar={()=>setModalEntregaVeic(null)} rodape={<>
+            <Botao variante="primario" icone={mdiCheck} onClick={confirmarEntregaVeicular}>Confirmar Entrega</Botao>
+            <Botao onClick={()=>setModalEntregaVeic(null)}>Cancelar</Botao>
+          </>}>
+          <div className="acn-form-cheio acn-sacv-form">
+            <Faixa tom="ok">
+              <div>
+                <strong>Cliente:</strong> {modalEntregaVeic.cliente_nome}<br/>
+                {modalEntregaVeic.veiculo_modelo && <><strong>Veículo:</strong> {modalEntregaVeic.veiculo_modelo} — {modalEntregaVeic.veiculo_placa}</>}
+              </div>
+            </Faixa>
+            <div className="form-group">
+              <label className="acn-label">Nome de quem recebeu o veículo *</label>
+              <input className="acn-input" autoFocus
+                placeholder="Nome completo do receptor"
+                value={saidaForm.nome} onChange={e=>setSaidaForm(f=>({...f,nome:e.target.value}))} />
             </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <Faixa tom="ok">
-                <div>
-                  <strong>Cliente:</strong> {modalEntregaVeic.cliente_nome}<br/>
-                  {modalEntregaVeic.veiculo_modelo && <><strong>Veículo:</strong> {modalEntregaVeic.veiculo_modelo} — {modalEntregaVeic.veiculo_placa}</>}
+            <div className="form-group">
+              <label className="acn-label">Fotos do veículo na entrega</label>
+              <input type="file" accept="image/*" multiple
+                onChange={e=>setFotosSaidaFiles(Array.from(e.target.files||[]))} />
+            </div>
+            <div className="form-group">
+              <label className="acn-label">Assinatura de quem recebeu *</label>
+              {saidaForm.sig ? (
+                <div className="acn-sac-assinatura">
+                  <img src={saidaForm.sig} alt="Assinatura" />
+                  <Botao pequeno variante="discreto" onClick={()=>setSaidaForm(f=>({...f,sig:null}))}>Limpar</Botao>
                 </div>
-              </Faixa>
-              <div className="form-group">
-                <label className="acn-label">Nome de quem recebeu o veículo *</label>
-                <input className="acn-input" autoFocus
-                  placeholder="Nome completo do receptor"
-                  value={saidaForm.nome} onChange={e=>setSaidaForm(f=>({...f,nome:e.target.value}))} />
-              </div>
-              <div className="form-group">
-                <label className="acn-label">Fotos do veículo na entrega</label>
-                <input type="file" accept="image/*" multiple
-                  onChange={e=>setFotosSaidaFiles(Array.from(e.target.files||[]))} />
-              </div>
-              <div className="form-group">
-                <label className="acn-label">Assinatura de quem recebeu *</label>
-                {saidaForm.sig ? (
-                  <div className="acn-sac-assinatura">
-                    <img src={saidaForm.sig} alt="Assinatura" />
-                    <Botao pequeno variante="discreto" onClick={()=>setSaidaForm(f=>({...f,sig:null}))}>Limpar</Botao>
-                  </div>
-                ) : <SignCanvas onSave={(d)=>setSaidaForm(f=>({...f,sig:d}))} />}
-              </div>
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" icone={mdiCheck} onClick={confirmarEntregaVeicular}>Confirmar Entrega</Botao>
-              <Botao onClick={()=>setModalEntregaVeic(null)}>Cancelar</Botao>
+              ) : <SignCanvas onSave={(d)=>setSaidaForm(f=>({...f,sig:d}))} />}
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ════════ MODAL ANEXAR ════════ */}
       {modalAnexar && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro menor acn-sac-jan">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiPaperclip} size={18} /> Anexar Arquivos — {modalAnexar.numero_os}</span>
-            </div>
-            <div className="acn-modal-corpo">
-              <div className="acn-ajuda">Cliente: <strong>{modalAnexar.cliente_nome}</strong></div>
+        <JanelaVn tamanho="pequena" className="acn-sac-jan acn-sacv-jan" titulo={<>Anexar Arquivos — {modalAnexar.numero_os}</>} sub={<>Cliente: <strong>{modalAnexar.cliente_nome}</strong></>} onFechar={()=>setModalAnexar(null)} rodape={<>
+            <Botao variante="primario" icone={mdiUpload}
+              disabled={!anexarFiles.length||anexosSendoUpload}
+              onClick={async()=>{
+                if (!(await anexarArquivos(modalAnexar,anexarFiles))) return;
+                setAnexarFiles([]);
+                // Refresh modalAnexar with updated data
+                const {data} = await supabase.from('sac_ordens_servico').select('*').eq('id',modalAnexar.id).single();
+                if(data) setModalAnexar(data);
+              }}>
+              {anexosSendoUpload ? 'Enviando...' : 'Enviar Arquivos'}
+            </Botao>
+            <Botao onClick={()=>setModalAnexar(null)}>Fechar</Botao>
+          </>}>
+          <div className="acn-sacv-form">
 
-              {/* Anexos existentes */}
-              <GrupoDeArquivos zip={`${modalAnexar.numero_os || 'OS'} - arquivos`}>
-              {Array.isArray(modalAnexar.arquivos_os) && modalAnexar.arquivos_os.length > 0 && (
-                <div className="acn-quadro">
-                  <div className="acn-quadro-titulo">Arquivos já anexados</div>
-                  <div className="acn-selos">
-                    {modalAnexar.arquivos_os.map((a,i:number)=>{
-                      const isImg = a.tipo&&a.tipo.startsWith('image/');
-                      return isImg ? (
-                        <LinkDeArquivo nome={a.nome} foto key={i} valor={a.url} title={a.nome}>
-                          <ImagemPrivada className="acn-sac-miniatura" valor={a.url} alt={a.nome} />
-                        </LinkDeArquivo>
-                      ) : (
-                        <LinkDeArquivo nome={a.nome} key={i} valor={a.url} className="acn-sac-anexo-doc">
-                          <Icone path={mdiFileDocumentOutline} size={14} /> {a.nome}
-                        </LinkDeArquivo>
-                      );
-                    })}
-                  </div>
+            {/* Anexos existentes */}
+            <GrupoDeArquivos zip={`${modalAnexar.numero_os || 'OS'} - arquivos`}>
+            {Array.isArray(modalAnexar.arquivos_os) && modalAnexar.arquivos_os.length > 0 && (
+              <div className="acn-quadro">
+                <div className="acn-quadro-titulo">Arquivos já anexados</div>
+                <div className="acn-selos">
+                  {modalAnexar.arquivos_os.map((a,i:number)=>{
+                    const isImg = a.tipo&&a.tipo.startsWith('image/');
+                    return isImg ? (
+                      <LinkDeArquivo nome={a.nome} foto key={i} valor={a.url} title={a.nome}>
+                        <ImagemPrivada className="acn-sac-miniatura" valor={a.url} alt={a.nome} />
+                      </LinkDeArquivo>
+                    ) : (
+                      <LinkDeArquivo nome={a.nome} key={i} valor={a.url} className="acn-sac-anexo-doc">
+                        <Icone path={mdiFileDocumentOutline} size={14} /> {a.nome}
+                      </LinkDeArquivo>
+                    );
+                  })}
                 </div>
-              )}
-              </GrupoDeArquivos>
-
-              {/* Upload novos */}
-              <div className="acn-sac-envio">
-                <div className="acn-ajuda">Imagens, PDFs, Word, Excel…</div>
-                <input type="file" multiple accept={`image/*,.pdf,.doc,.docx,${EXT_PLANILHAS},.txt,.zip`}
-                  onChange={e=>setAnexarFiles(Array.from(e.target.files||[]))} />
-                {anexarFiles.length > 0 && (
-                  <div className="acn-txt-ok acn-sac-contagem">{anexarFiles.length} arquivo(s) selecionado(s)</div>
-                )}
               </div>
-            </div>
+            )}
+            </GrupoDeArquivos>
 
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" icone={mdiUpload}
-                disabled={!anexarFiles.length||anexosSendoUpload}
-                onClick={async()=>{
-                  if (!(await anexarArquivos(modalAnexar,anexarFiles))) return;
-                  setAnexarFiles([]);
-                  // Refresh modalAnexar with updated data
-                  const {data} = await supabase.from('sac_ordens_servico').select('*').eq('id',modalAnexar.id).single();
-                  if(data) setModalAnexar(data);
-                }}>
-                {anexosSendoUpload ? 'Enviando...' : 'Enviar Arquivos'}
-              </Botao>
-              <Botao onClick={()=>setModalAnexar(null)}>Fechar</Botao>
+            {/* Upload novos */}
+            <div className="acn-sac-envio">
+              <div className="acn-ajuda">Imagens, PDFs, Word, Excel…</div>
+              <input type="file" multiple accept={`image/*,.pdf,.doc,.docx,${EXT_PLANILHAS},.txt,.zip`}
+                onChange={e=>setAnexarFiles(Array.from(e.target.files||[]))} />
+              {anexarFiles.length > 0 && (
+                <div className="acn-txt-ok acn-sac-contagem">{anexarFiles.length} arquivo(s) selecionado(s)</div>
+              )}
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {modalAprovCotacao && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro menor acn-sac-jan">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiCheckCircleOutline} size={18} /> Aprovação de Cotação — {modalAprovCotacao.numero_os}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <Faixa tom="ok">
-                <div>
-                  <strong>Cliente:</strong> {modalAprovCotacao.cliente_nome}<br/>
-                  <strong>Valor:</strong> {fmtVal(modalAprovCotacao.valor_orcamento || (modalAprovCotacao.itens_cotacao||[]).reduce((s:number,i:ItemSac)=>s+(i.quantidade||1)*(i.valor_unitario||0),0))}
-                </div>
-              </Faixa>
-              <div className="form-group">
-                <label className="acn-label">Nome de quem aprovou *</label>
-                <input className="acn-input" autoFocus
-                  placeholder="Nome completo do aprovador"
-                  value={aprovCotacaoNome} onChange={e=>setAprovCotacaoNome(e.target.value)}
-                  onKeyDown={e=>e.key==='Enter'&&confirmarAprovCotacao()} />
+        <JanelaVn tamanho="pequena" className="acn-sac-jan acn-sacv-jan" titulo={<>Aprovação de Cotação — {modalAprovCotacao.numero_os}</>} onFechar={()=>setModalAprovCotacao(null)} rodape={<>
+            <Botao variante="primario" icone={mdiCheck} onClick={confirmarAprovCotacao}>Confirmar Aprovação</Botao>
+            <Botao onClick={()=>setModalAprovCotacao(null)}>Cancelar</Botao>
+          </>}>
+          <div className="acn-form-cheio acn-sacv-form">
+            <Faixa tom="ok">
+              <div>
+                <strong>Cliente:</strong> {modalAprovCotacao.cliente_nome}<br/>
+                <strong>Valor:</strong> {fmtVal(modalAprovCotacao.valor_orcamento || (modalAprovCotacao.itens_cotacao||[]).reduce((s:number,i:ItemSac)=>s+(i.quantidade||1)*(i.valor_unitario||0),0))}
               </div>
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" icone={mdiCheck} onClick={confirmarAprovCotacao}>Confirmar Aprovação</Botao>
-              <Botao onClick={()=>setModalAprovCotacao(null)}>Cancelar</Botao>
+            </Faixa>
+            <div className="form-group">
+              <label className="acn-label">Nome de quem aprovou *</label>
+              <input className="acn-input" autoFocus
+                placeholder="Nome completo do aprovador"
+                value={aprovCotacaoNome} onChange={e=>setAprovCotacaoNome(e.target.value)}
+                onKeyDown={e=>e.key==='Enter'&&confirmarAprovCotacao()} />
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {modalSaida && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-sac-jan">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiTruckDeliveryOutline} size={18} /> Entrega — {modalSaida.numero_os}</span>
+        <JanelaVn tamanho="media" className="acn-sac-jan acn-sacv-jan" titulo={<>Entrega — {modalSaida.numero_os}</>} onFechar={()=>setModalSaida(null)} rodape={<>
+            <Botao variante="primario" onClick={salvarSaida}>CONFIRMAR ENTREGA</Botao>
+            <Botao onClick={()=>setModalSaida(null)}>Cancelar</Botao>
+          </>}>
+          <div className="acn-form-cheio acn-sacv-form">
+            <div className="form-group">
+              <label className="acn-label">Nome de Quem Retirou *</label>
+              <input className="acn-input"
+                value={saidaForm.nome} onChange={e=>setSaidaForm(f=>({...f,nome:e.target.value}))} />
             </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="form-group">
-                <label className="acn-label">Nome de Quem Retirou *</label>
-                <input className="acn-input"
-                  value={saidaForm.nome} onChange={e=>setSaidaForm(f=>({...f,nome:e.target.value}))} />
-              </div>
-              <div className="form-group">
-                <label className="acn-label">Fotos de Saída</label>
-                <input type="file" accept="image/*" multiple
-                  onChange={e=>setFotosSaidaFiles(Array.from(e.target.files||[]))} />
-              </div>
-              <div className="form-group">
-                <label className="acn-label">Assinatura de Retirada *</label>
-                {saidaForm.sig ? (
-                  <div className="acn-sac-assinatura">
-                    <img src={saidaForm.sig} alt="Assinatura" />
-                    <Botao pequeno variante="discreto" onClick={()=>setSaidaForm(f=>({...f,sig:null}))}>Limpar</Botao>
-                  </div>
-                ) : <SignCanvas onSave={(d)=>setSaidaForm(f=>({...f,sig:d}))} />}
-              </div>
+            <div className="form-group">
+              <label className="acn-label">Fotos de Saída</label>
+              <input type="file" accept="image/*" multiple
+                onChange={e=>setFotosSaidaFiles(Array.from(e.target.files||[]))} />
             </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" onClick={salvarSaida}>CONFIRMAR ENTREGA</Botao>
-              <Botao onClick={()=>setModalSaida(null)}>Cancelar</Botao>
+            <div className="form-group">
+              <label className="acn-label">Assinatura de Retirada *</label>
+              {saidaForm.sig ? (
+                <div className="acn-sac-assinatura">
+                  <img src={saidaForm.sig} alt="Assinatura" />
+                  <Botao pequeno variante="discreto" onClick={()=>setSaidaForm(f=>({...f,sig:null}))}>Limpar</Botao>
+                </div>
+              ) : <SignCanvas onSave={(d)=>setSaidaForm(f=>({...f,sig:d}))} />}
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ════════ MODAIS FLUXO VEICULAR ════════ */}
 
       {/* Modal: Itens da Cotação */}
       {modalItens && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-sac-jan acn-sac-jan-larga">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiClipboardListOutline} size={18} /> Itens da Cotação — {modalItens.numero_os}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-ajuda">Cliente: {modalItens.cliente_nome}</div>
-              {/* Tabela de itens */}
-              <>
-                <div className="acn-rolagem">
-                  <table className="acn-tabela acn-densa acn-sac-tab-itens">
-                    <thead>
-                      <tr>
-                        <th className="acn-sac-col-cod">Código</th>
-                        <th>Descrição</th>
-                        <th className="acn-centro acn-sac-col-qtd">Qtd</th>
-                        <th className="acn-dir acn-sac-col-valor">Vl. Unit. (R$)</th>
-                        <th className="acn-dir acn-sac-col-valor">Total</th>
-                        <th className="acn-sac-col-x"></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {localItens.map((item, idx) => (
-                        <tr key={idx}>
-                          <td>
-                            <input className="acn-input" value={item.codigo}
-                              onChange={e=>setLocalItens(p=>p.map((x,i)=>i===idx?{...x,codigo:e.target.value}:x))} placeholder="Cód." />
-                          </td>
-                          <td>
-                            <input className="acn-input" value={item.descricao}
-                              onChange={e=>setLocalItens(p=>p.map((x,i)=>i===idx?{...x,descricao:e.target.value}:x))} placeholder="Descrição do item..." />
-                          </td>
-                          <td>
-                            <input type="number" min={1} className="acn-input acn-sac-in-centro" value={item.quantidade}
-                              onChange={e=>setLocalItens(p=>p.map((x,i)=>i===idx?{...x,quantidade:Number(e.target.value)||1}:x))} />
-                          </td>
-                          <td>
-                            <CampoMoeda className="acn-input acn-sac-in-dir" value={item.valor_unitario}
-                              onChange={reais =>setLocalItens(p=>p.map((x,i)=>i===idx?{...x,valor_unitario:Number(reais)||0}:x))} />
-                          </td>
-                          <td className="acn-dir acn-num acn-forte">
-                            {((Number(item.quantidade)||1)*(Number(item.valor_unitario)||0)).toLocaleString('pt-BR',{minimumFractionDigits:2})}
-                          </td>
-                          <td>
-                            <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Remover item"
-                              onClick={async ()=>{ if (!await confirmarRemocao('este item')) return; setLocalItens(p=>p.filter((_,i)=>i!==idx)); }} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr className="acn-linha-total">
-                        <td colSpan={4} className="acn-dir">TOTAL:</td>
-                        <td className="acn-dir acn-num">
-                          R$ {localItens.reduce((s,i)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0),0).toLocaleString('pt-BR',{minimumFractionDigits:2})}
+        <JanelaVn tamanho="grande" className="acn-sac-jan acn-sacv-jan" titulo={<>Itens da Cotação — {modalItens.numero_os}</>} sub={<>Cliente: {modalItens.cliente_nome}</>} onFechar={()=>setModalItens(null)} rodape={<>
+            <Botao variante="primario" icone={mdiCheck} onClick={async ()=>{ if (await salvarItensOS(modalItens.id, localItens, horasCobradas)) setModalItens(null); }}>Salvar Itens</Botao>
+            <Botao onClick={()=>setModalItens(null)}>Fechar</Botao>
+          </>}>
+          <div className="acn-form-cheio acn-sacv-form">
+            {/* Tabela de itens */}
+            <>
+              <div className="acn-rolagem">
+                <table className="acn-tabela acn-densa acn-sac-tab-itens">
+                  <thead>
+                    <tr>
+                      <th className="acn-sac-col-cod">Código</th>
+                      <th>Descrição</th>
+                      <th className="acn-centro acn-sac-col-qtd">Qtd</th>
+                      <th className="acn-dir acn-sac-col-valor">Vl. Unit. (R$)</th>
+                      <th className="acn-dir acn-sac-col-valor">Total</th>
+                      <th className="acn-sac-col-x"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {localItens.map((item, idx) => (
+                      <tr key={idx}>
+                        <td>
+                          <input className="acn-input" value={item.codigo}
+                            onChange={e=>setLocalItens(p=>p.map((x,i)=>i===idx?{...x,codigo:e.target.value}:x))} placeholder="Cód." />
                         </td>
-                        <td></td>
+                        <td>
+                          <input className="acn-input" value={item.descricao}
+                            onChange={e=>setLocalItens(p=>p.map((x,i)=>i===idx?{...x,descricao:e.target.value}:x))} placeholder="Descrição do item..." />
+                        </td>
+                        <td>
+                          <input type="number" min={1} className="acn-input acn-sac-in-centro" value={item.quantidade}
+                            onChange={e=>setLocalItens(p=>p.map((x,i)=>i===idx?{...x,quantidade:Number(e.target.value)||1}:x))} />
+                        </td>
+                        <td>
+                          <CampoMoeda className="acn-input acn-sac-in-dir" value={item.valor_unitario}
+                            onChange={reais =>setLocalItens(p=>p.map((x,i)=>i===idx?{...x,valor_unitario:Number(reais)||0}:x))} />
+                        </td>
+                        <td className="acn-dir acn-num acn-forte">
+                          {((Number(item.quantidade)||1)*(Number(item.valor_unitario)||0)).toLocaleString('pt-BR',{minimumFractionDigits:2})}
+                        </td>
+                        <td>
+                          <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Remover item"
+                            onClick={async ()=>{ if (!await confirmarRemocao('este item')) return; setLocalItens(p=>p.filter((_,i)=>i!==idx)); }} />
+                        </td>
                       </tr>
-                    </tfoot>
-                  </table>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="acn-linha-total">
+                      <td colSpan={4} className="acn-dir">TOTAL:</td>
+                      <td className="acn-dir acn-num">
+                        R$ {localItens.reduce((s,i)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0),0).toLocaleString('pt-BR',{minimumFractionDigits:2})}
+                      </td>
+                      <td></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              <div>
+                <Botao pequeno icone={mdiPlus}
+                  onClick={()=>setLocalItens(p=>[...p,{codigo:'',descricao:'',quantidade:1,valor_unitario:0}])}>Adicionar Linha</Botao>
+              </div>
+              {/* Horas cobradas na cotação remota */}
+              <div className="acn-quadro tom-atencao">
+                <label className="acn-label"><Icone path={mdiTimerOutline} size={14} /> Horas Cobradas na Cotação (h)</label>
+                <input type="number" min={0} step="0.5" className="acn-input acn-sac-horas-campo"
+                  placeholder="Ex: 2.5"
+                  value={horasCobradas}
+                  onChange={e=>setHorasCobradas(e.target.value)} />
+                <div className="acn-ajuda">
+                  Será comparado com as horas reais apontadas na Produção (KPI).
                 </div>
-                <div>
-                  <Botao pequeno icone={mdiPlus}
-                    onClick={()=>setLocalItens(p=>[...p,{codigo:'',descricao:'',quantidade:1,valor_unitario:0}])}>Adicionar Linha</Botao>
-                </div>
-                {/* Horas cobradas na cotação remota */}
-                <div className="acn-quadro tom-atencao">
-                  <label className="acn-label"><Icone path={mdiTimerOutline} size={14} /> Horas Cobradas na Cotação (h)</label>
-                  <input type="number" min={0} step="0.5" className="acn-input acn-sac-horas-campo"
-                    placeholder="Ex: 2.5"
-                    value={horasCobradas}
-                    onChange={e=>setHorasCobradas(e.target.value)} />
-                  <div className="acn-ajuda">
-                    Será comparado com as horas reais apontadas na Produção (KPI).
-                  </div>
-                </div>
-              </>
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" icone={mdiCheck} onClick={async ()=>{ if (await salvarItensOS(modalItens.id, localItens, horasCobradas)) setModalItens(null); }}>Salvar Itens</Botao>
-              <Botao onClick={()=>setModalItens(null)}>Fechar</Botao>
-            </div>
+              </div>
+            </>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* MODAL: Enviar para Fiscal — captura nº de série dos itens instalados */}
       {modalFiscalOS && <EnviarOsAoFiscalModal os={modalFiscalOS} currentUser={currentUser} onClose={()=>setModalFiscalOS(null)} onEnviada={fetchOrdens} />}
       {modalEnviarFiscal && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-sac-jan acn-sac-jan-larga">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiSendOutline} size={18} /> Enviar para Fiscal — {modalEnviarFiscal.numero_os}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-ajuda">Cliente: {modalEnviarFiscal.cliente_nome}</div>
-              <Faixa tom="atencao">
-                Informe o nº de série de cada item instalado antes de enviar — o Fiscal precisa dessa informação para emitir a NF-e.
-              </Faixa>
-              <div className="acn-rolagem">
-                <table className="acn-tabela acn-densa">
-                  <thead>
-                    <tr>
-                      <th>Descrição</th>
-                      <th className="acn-centro acn-sac-col-qtd">Qtd</th>
-                      <th className="acn-sac-col-serie">Nº de Série</th>
+        <JanelaVn tamanho="grande" className="acn-sac-jan acn-sacv-jan" titulo={<>Enviar para Fiscal — {modalEnviarFiscal.numero_os}</>} sub={<>Cliente: {modalEnviarFiscal.cliente_nome}</>} onFechar={()=>{ setModalEnviarFiscal(null); setFiscalItens([]); }} rodape={<>
+            <Botao variante="primario" icone={mdiSendOutline} onClick={enviarParaFiscal}>Enviar para Fiscal</Botao>
+            <Botao onClick={()=>{ setModalEnviarFiscal(null); setFiscalItens([]); }}>Cancelar</Botao>
+          </>}>
+          <div className="acn-form-cheio acn-sacv-form">
+            <Faixa tom="atencao">
+              Informe o nº de série de cada item instalado antes de enviar — o Fiscal precisa dessa informação para emitir a NF-e.
+            </Faixa>
+            <div className="acn-rolagem">
+              <table className="acn-tabela acn-densa">
+                <thead>
+                  <tr>
+                    <th>Descrição</th>
+                    <th className="acn-centro acn-sac-col-qtd">Qtd</th>
+                    <th className="acn-sac-col-serie">Nº de Série</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {fiscalItens.map((item, idx) => (
+                    <tr key={idx}>
+                      <td>{item.descricao || '—'}</td>
+                      <td className="acn-centro acn-num">{item.quantidade || 1}</td>
+                      <td>
+                        <input className="acn-input" value={item.numero_serie || ''}
+                          placeholder="Nº de série..."
+                          onChange={e=>setFiscalItens(p=>p.map((x,i)=>i===idx?{...x,numero_serie:e.target.value}:x))} />
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {fiscalItens.map((item, idx) => (
-                      <tr key={idx}>
-                        <td>{item.descricao || '—'}</td>
-                        <td className="acn-centro acn-num">{item.quantidade || 1}</td>
-                        <td>
-                          <input className="acn-input" value={item.numero_serie || ''}
-                            placeholder="Nº de série..."
-                            onChange={e=>setFiscalItens(p=>p.map((x,i)=>i===idx?{...x,numero_serie:e.target.value}:x))} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" icone={mdiSendOutline} onClick={enviarParaFiscal}>Enviar para Fiscal</Botao>
-              <Botao onClick={()=>{ setModalEnviarFiscal(null); setFiscalItens([]); }}>Cancelar</Botao>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* Modal: Ver / Editar Orçamento da Produção (Presencial) */}
       {modalOrcProd && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget){setModalOrcProd(null);setOrcProdItens([]);}}}>
-          <div className="modal-box acn-modal-cadastro acn-sac-jan acn-sac-jan-larga">
-            <div className="acn-modal-cab">
-              <span className="modal-title">
-                <Icone path={orcProdModo==='ver' ? mdiEyeOutline : mdiPencilOutline} size={18} /> {orcProdModo==='ver' ? 'Orçamento da Produção' : 'Editar Orçamento'} — {modalOrcProd.numero_os}
-              </span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-ajuda">
-                Cliente: <strong>{modalOrcProd.cliente_nome}</strong>
-                {modalOrcProd.valor_orcamento && (
-                  <> <Selo familia="ok" ponto={false}>Total atual: R$ {Number(modalOrcProd.valor_orcamento).toLocaleString('pt-BR',{minimumFractionDigits:2})}</Selo></>
-                )}
-              </div>
-
-              {/* Tabs Ver / Editar */}
-              <Chips ativo={orcProdModo} rotulo="Modo do orçamento"
-                onChange={id=>{ if (id==='ver') { setOrcProdModo('ver'); return; } if(orcProdModo==='ver') setOrcProdItens(Array.isArray(modalOrcProd.itens_cotacao)&&modalOrcProd.itens_cotacao.length>0?modalOrcProd.itens_cotacao.map((i)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setOrcProdModo('editar'); }}
-                itens={[{ id:'ver', rotulo:'Visualizar', icone:mdiEyeOutline }, { id:'editar', rotulo:'Editar', icone:mdiPencilOutline }]} />
-
-              {orcProdModo === 'ver' ? (
-                /* MODO VER — somente leitura */
-                (!orcProdItens || orcProdItens.length === 0) ? (
-                  <div className="acn-empty">Nenhum item inserido pela Produção ainda.</div>
-                ) : (
-                  <div className="acn-rolagem">
-                    <table className="acn-tabela acn-densa">
-                      <thead><tr>
-                        <th>Código</th>
-                        <th>Descrição</th>
-                        <th className="acn-centro acn-sac-col-qtd">Qtd</th>
-                        <th className="acn-dir acn-sac-col-valor">Vl. Unit.</th>
-                        <th className="acn-dir acn-sac-col-valor">Total</th>
-                      </tr></thead>
-                      <tbody>
-                        {orcProdItens.map((item,i)=>(
-                          <tr key={i}>
-                            <td className="acn-fraco">{item.codigo||'—'}</td>
-                            <td className="acn-forte">{item.descricao||'—'}</td>
-                            <td className="acn-centro acn-num">{item.quantidade||1}</td>
-                            <td className="acn-dir acn-num">R$ {Number(item.valor_unitario||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
-                            <td className="acn-dir acn-num acn-forte">R$ {((Number(item.quantidade)||1)*(Number(item.valor_unitario)||0)).toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                      <tfoot><tr className="acn-linha-total">
-                        <td colSpan={4} className="acn-dir">TOTAL:</td>
-                        <td className="acn-dir acn-num">
-                          R$ {orcProdItens.reduce((s,i)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0),0).toLocaleString('pt-BR',{minimumFractionDigits:2})}
-                        </td>
-                      </tr></tfoot>
-                    </table>
-                  </div>
-                )
-              ) : (
-                /* MODO EDITAR */
-                <>
-                  <Faixa tom="atencao">
-                    Editar o orçamento não altera a aprovação — use para corrigir valores antes de comunicar o cliente.
-                  </Faixa>
-                  <div className="acn-rolagem">
-                    <table className="acn-tabela acn-densa acn-sac-tab-itens">
-                      <thead><tr>
-                        <th className="acn-sac-col-cod">Código</th>
-                        <th>Descrição</th>
-                        <th className="acn-centro acn-sac-col-qtd">Qtd</th>
-                        <th className="acn-dir acn-sac-col-valor">Vl. Unit.</th>
-                        <th className="acn-dir acn-sac-col-valor">Total</th>
-                        <th className="acn-sac-col-x"></th>
-                      </tr></thead>
-                      <tbody>
-                        {orcProdItens.map((item,idx)=>(
-                          <tr key={idx}>
-                            <td>
-                              <input className="acn-input" value={item.codigo||''} onChange={e=>setOrcProdItens(p=>p.map((x,i)=>i===idx?{...x,codigo:e.target.value}:x))} />
-                            </td>
-                            <td>
-                              <input className="acn-input" value={item.descricao||''} onChange={e=>setOrcProdItens(p=>p.map((x,i)=>i===idx?{...x,descricao:e.target.value}:x))} placeholder="Peça / serviço..." />
-                            </td>
-                            <td>
-                              <input type="number" min={1} className="acn-input acn-sac-in-centro" value={item.quantidade||1} onChange={e=>setOrcProdItens(p=>p.map((x,i)=>i===idx?{...x,quantidade:Number(e.target.value)||1}:x))} />
-                            </td>
-                            <td>
-                              <CampoMoeda className="acn-input acn-sac-in-dir" value={item.valor_unitario||0} onChange={reais =>setOrcProdItens(p=>p.map((x,i)=>i===idx?{...x,valor_unitario:Number(reais)||0}:x))} />
-                            </td>
-                            <td className="acn-dir acn-num acn-forte">
-                              {((Number(item.quantidade)||1)*(Number(item.valor_unitario)||0)).toLocaleString('pt-BR',{minimumFractionDigits:2})}
-                            </td>
-                            <td>
-                              <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Remover item" onClick={async ()=>{ if (!await confirmarRemocao('este item do orçamento')) return; setOrcProdItens(p=>p.filter((_,i)=>i!==idx)); }} />
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                      <tfoot><tr className="acn-linha-total">
-                        <td colSpan={4} className="acn-dir">TOTAL:</td>
-                        <td className="acn-dir acn-num">
-                          R$ {orcProdItens.reduce((s,i)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0),0).toLocaleString('pt-BR',{minimumFractionDigits:2})}
-                        </td>
-                        <td></td>
-                      </tr></tfoot>
-                    </table>
-                  </div>
-                  <div>
-                    <Botao pequeno icone={mdiPlus}
-                      onClick={()=>setOrcProdItens(p=>[...p,{codigo:'',descricao:'',quantidade:1,valor_unitario:0}])}>
-                      Adicionar Item
-                    </Botao>
-                  </div>
-                </>
+        <JanelaVn tamanho="grande" className="acn-sac-jan acn-sacv-jan" titulo={<>{orcProdModo==='ver' ? 'Orçamento da Produção' : 'Editar Orçamento'} — {modalOrcProd.numero_os}</>} onFechar={()=>{setModalOrcProd(null);setOrcProdItens([])}} rodape={<>
+            {orcProdModo === 'ver' ? (
+              <Botao onClick={()=>{setModalOrcProd(null);setOrcProdItens([])}}>Fechar</Botao>
+            ) : (<>
+              <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarEdicaoOrcProd}>Salvar Alterações</Botao>
+              <Botao onClick={()=>{setModalOrcProd(null);setOrcProdItens([])}}>Cancelar</Botao>
+            </>)}
+          </>}>
+          <div className="acn-form-cheio acn-sacv-form">
+            <div className="acn-ajuda">
+              Cliente: <strong>{modalOrcProd.cliente_nome}</strong>
+              {modalOrcProd.valor_orcamento && (
+                <> <Selo familia="ok" ponto={false}>Total atual: R$ {Number(modalOrcProd.valor_orcamento).toLocaleString('pt-BR',{minimumFractionDigits:2})}</Selo></>
               )}
             </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              {orcProdModo === 'ver' ? (
-                <Botao onClick={()=>{setModalOrcProd(null);setOrcProdItens([])}}>Fechar</Botao>
-              ) : (<>
-                <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarEdicaoOrcProd}>Salvar Alterações</Botao>
-                <Botao onClick={()=>{setModalOrcProd(null);setOrcProdItens([])}}>Cancelar</Botao>
-              </>)}
-            </div>
+
+            {/* Tabs Ver / Editar */}
+            <Chips ativo={orcProdModo} rotulo="Modo do orçamento"
+              onChange={id=>{ if (id==='ver') { setOrcProdModo('ver'); return; } if(orcProdModo==='ver') setOrcProdItens(Array.isArray(modalOrcProd.itens_cotacao)&&modalOrcProd.itens_cotacao.length>0?modalOrcProd.itens_cotacao.map((i)=>({...i})):[{codigo:'',descricao:'',quantidade:1,valor_unitario:0}]); setOrcProdModo('editar'); }}
+              itens={[{ id:'ver', rotulo:'Visualizar', icone:mdiEyeOutline }, { id:'editar', rotulo:'Editar', icone:mdiPencilOutline }]} />
+
+            {orcProdModo === 'ver' ? (
+              /* MODO VER — somente leitura */
+              (!orcProdItens || orcProdItens.length === 0) ? (
+                <div className="acn-empty">Nenhum item inserido pela Produção ainda.</div>
+              ) : (
+                <div className="acn-rolagem">
+                  <table className="acn-tabela acn-densa">
+                    <thead><tr>
+                      <th>Código</th>
+                      <th>Descrição</th>
+                      <th className="acn-centro acn-sac-col-qtd">Qtd</th>
+                      <th className="acn-dir acn-sac-col-valor">Vl. Unit.</th>
+                      <th className="acn-dir acn-sac-col-valor">Total</th>
+                    </tr></thead>
+                    <tbody>
+                      {orcProdItens.map((item,i)=>(
+                        <tr key={i}>
+                          <td className="acn-fraco">{item.codigo||'—'}</td>
+                          <td className="acn-forte">{item.descricao||'—'}</td>
+                          <td className="acn-centro acn-num">{item.quantidade||1}</td>
+                          <td className="acn-dir acn-num">R$ {Number(item.valor_unitario||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+                          <td className="acn-dir acn-num acn-forte">R$ {((Number(item.quantidade)||1)*(Number(item.valor_unitario)||0)).toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot><tr className="acn-linha-total">
+                      <td colSpan={4} className="acn-dir">TOTAL:</td>
+                      <td className="acn-dir acn-num">
+                        R$ {orcProdItens.reduce((s,i)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0),0).toLocaleString('pt-BR',{minimumFractionDigits:2})}
+                      </td>
+                    </tr></tfoot>
+                  </table>
+                </div>
+              )
+            ) : (
+              /* MODO EDITAR */
+              <>
+                <Faixa tom="atencao">
+                  Editar o orçamento não altera a aprovação — use para corrigir valores antes de comunicar o cliente.
+                </Faixa>
+                <div className="acn-rolagem">
+                  <table className="acn-tabela acn-densa acn-sac-tab-itens">
+                    <thead><tr>
+                      <th className="acn-sac-col-cod">Código</th>
+                      <th>Descrição</th>
+                      <th className="acn-centro acn-sac-col-qtd">Qtd</th>
+                      <th className="acn-dir acn-sac-col-valor">Vl. Unit.</th>
+                      <th className="acn-dir acn-sac-col-valor">Total</th>
+                      <th className="acn-sac-col-x"></th>
+                    </tr></thead>
+                    <tbody>
+                      {orcProdItens.map((item,idx)=>(
+                        <tr key={idx}>
+                          <td>
+                            <input className="acn-input" value={item.codigo||''} onChange={e=>setOrcProdItens(p=>p.map((x,i)=>i===idx?{...x,codigo:e.target.value}:x))} />
+                          </td>
+                          <td>
+                            <input className="acn-input" value={item.descricao||''} onChange={e=>setOrcProdItens(p=>p.map((x,i)=>i===idx?{...x,descricao:e.target.value}:x))} placeholder="Peça / serviço..." />
+                          </td>
+                          <td>
+                            <input type="number" min={1} className="acn-input acn-sac-in-centro" value={item.quantidade||1} onChange={e=>setOrcProdItens(p=>p.map((x,i)=>i===idx?{...x,quantidade:Number(e.target.value)||1}:x))} />
+                          </td>
+                          <td>
+                            <CampoMoeda className="acn-input acn-sac-in-dir" value={item.valor_unitario||0} onChange={reais =>setOrcProdItens(p=>p.map((x,i)=>i===idx?{...x,valor_unitario:Number(reais)||0}:x))} />
+                          </td>
+                          <td className="acn-dir acn-num acn-forte">
+                            {((Number(item.quantidade)||1)*(Number(item.valor_unitario)||0)).toLocaleString('pt-BR',{minimumFractionDigits:2})}
+                          </td>
+                          <td>
+                            <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Remover item" onClick={async ()=>{ if (!await confirmarRemocao('este item do orçamento')) return; setOrcProdItens(p=>p.filter((_,i)=>i!==idx)); }} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot><tr className="acn-linha-total">
+                      <td colSpan={4} className="acn-dir">TOTAL:</td>
+                      <td className="acn-dir acn-num">
+                        R$ {orcProdItens.reduce((s,i)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0),0).toLocaleString('pt-BR',{minimumFractionDigits:2})}
+                      </td>
+                      <td></td>
+                    </tr></tfoot>
+                  </table>
+                </div>
+                <div>
+                  <Botao pequeno icone={mdiPlus}
+                    onClick={()=>setOrcProdItens(p=>[...p,{codigo:'',descricao:'',quantidade:1,valor_unitario:0}])}>
+                    Adicionar Item
+                  </Botao>
+                </div>
+              </>
+            )}
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* Modal: Aceite SAC — confirma data definida pela Produção com o cliente */}
       {modalAceiteSAC && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro menor acn-sac-jan">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiClipboardCheckOutline} size={18} /> Aceite SAC — {modalAceiteSAC.numero_os}</span>
-            </div>
-            <div className="acn-modal-corpo">
-              <div className="acn-ajuda">Cliente: {modalAceiteSAC.cliente_nome}</div>
-              <div className="acn-quadro tom-info">
-                <div className="acn-quadro-titulo">Data definida pela Produção:</div>
-                <div className="acn-forte acn-sac-data-grande">
-                  {modalAceiteSAC.data_provisionamento
-                    ? new Date(modalAceiteSAC.data_provisionamento+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'})
-                    : '—'}
-                  {modalAceiteSAC.periodo_provisionamento ? ` — ${modalAceiteSAC.periodo_provisionamento}` : ''}
-                </div>
+        <JanelaVn tamanho="pequena" className="acn-sac-jan acn-sacv-jan" titulo={<>Aceite SAC — {modalAceiteSAC.numero_os}</>} sub={<>Cliente: {modalAceiteSAC.cliente_nome}</>} onFechar={()=>setModalAceiteSAC(null)} rodape={<>
+            <Botao variante="primario" icone={mdiCheck} onClick={()=>confirmarAceiteSAC(modalAceiteSAC)}>Cliente Confirmou</Botao>
+            <Botao variante="perigo-sec" icone={mdiClose} onClick={()=>rejeitarAceiteSAC(modalAceiteSAC)}>Não Confirmou</Botao>
+            <Botao onClick={()=>setModalAceiteSAC(null)}>Fechar</Botao>
+          </>}>
+          <div className="acn-sacv-form">
+            <div className="acn-quadro tom-info">
+              <div className="acn-quadro-titulo">Data definida pela Produção:</div>
+              <div className="acn-forte acn-sac-data-grande">
+                {modalAceiteSAC.data_provisionamento
+                  ? new Date(modalAceiteSAC.data_provisionamento+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'})
+                  : '—'}
+                {modalAceiteSAC.periodo_provisionamento ? ` — ${modalAceiteSAC.periodo_provisionamento}` : ''}
               </div>
-              <Faixa tom="info">
-                Confirme se o cliente aceitou esta data para entrega/chegada do veículo.
-              </Faixa>
             </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" icone={mdiCheck} onClick={()=>confirmarAceiteSAC(modalAceiteSAC)}>Cliente Confirmou</Botao>
-              <Botao variante="perigo-sec" icone={mdiClose} onClick={()=>rejeitarAceiteSAC(modalAceiteSAC)}>Não Confirmou</Botao>
-              <Botao onClick={()=>setModalAceiteSAC(null)}>Fechar</Botao>
-            </div>
+            <Faixa tom="info">
+              Confirme se o cliente aceitou esta data para entrega/chegada do veículo.
+            </Faixa>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ════════ MODAL NOVO EQUIPAMENTO ════════ */}
       {/* Etapa 12d7 (02/10/2026): só aparência das janelas de novo equipamento, responsável e valores financeiros — campos, textos, ordem e lógica são os de antes, no molde das janelas do RH. */}
       {modalNovoEquip && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro menor acn-sac-jan">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiPlus} size={18} /> Novo Tipo de Equipamento</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="form-group">
-                <label className="acn-label">Nome do Equipamento *</label>
-                <input className="acn-input" value={novoEquip}
-                  onChange={e=>setNovoEquip(e.target.value)}
-                  onKeyDown={e=>e.key==='Enter'&&salvarEquipamento()} />
-              </div>
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarEquipamento}>SALVAR</Botao>
-              <Botao onClick={()=>setModalNovoEquip(false)}>Cancelar</Botao>
+        <JanelaVn tamanho="pequena" className="acn-sac-jan acn-sacv-jan" titulo={<>Novo Tipo de Equipamento</>} onFechar={()=>setModalNovoEquip(false)} rodape={<>
+            <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarEquipamento}>SALVAR</Botao>
+            <Botao onClick={()=>setModalNovoEquip(false)}>Cancelar</Botao>
+          </>}>
+          <div className="acn-form-cheio acn-sacv-form">
+            <div className="form-group">
+              <label className="acn-label">Nome do Equipamento *</label>
+              <input className="acn-input" value={novoEquip}
+                onChange={e=>setNovoEquip(e.target.value)}
+                onKeyDown={e=>e.key==='Enter'&&salvarEquipamento()} />
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ════════ MODAL EDITAR RESPONSÁVEL OS ════════ */}
       {modalEditRespOS && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro menor acn-sac-jan">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiAccountEditOutline} size={18} /> Responsável — {modalEditRespOS.numero_os}</span>
+        <JanelaVn tamanho="pequena" className="acn-sac-jan acn-sacv-jan" titulo={<>Responsável — {modalEditRespOS.numero_os}</>} onFechar={()=>setModalEditRespOS(null)} rodape={<>
+            <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarRespOS}>SALVAR</Botao>
+            <Botao onClick={()=>setModalEditRespOS(null)}>Cancelar</Botao>
+          </>}>
+          <div className="acn-form-cheio acn-sacv-form">
+            <div className="acn-ajuda">
+              Atual: <strong>{modalEditRespOS.responsavel_nome || '—'}</strong>
             </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-ajuda">
-                Atual: <strong>{modalEditRespOS.responsavel_nome || '—'}</strong>
-              </div>
-              <div className="form-group">
-                <label className="acn-label">Novo Responsável</label>
-                <ColaboradorSelect
-                  value={editRespOSNome}
-                  onChange={v => setEditRespOSNome(v)}
-                  placeholder="Selecione o responsável..."
-                  className="acn-input acn-sac-colab"
-                />
-              </div>
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarRespOS}>SALVAR</Botao>
-              <Botao onClick={()=>setModalEditRespOS(null)}>Cancelar</Botao>
+            <div className="form-group">
+              <label className="acn-label">Novo Responsável</label>
+              <ColaboradorSelect
+                value={editRespOSNome}
+                onChange={v => setEditRespOSNome(v)}
+                placeholder="Selecione o responsável..."
+                className="acn-input acn-sac-colab"
+              />
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ════════ MODAL PREVISÃO DE CHEGADA DO VEÍCULO ════════ */}
       {modalPrevisao && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro menor acn-sac-jan">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiCalendarClock} size={18} /> Previsão de chegada — {modalPrevisao.numero_os}</span>
+        <JanelaVn tamanho="pequena" className="acn-sac-jan acn-sacv-jan" titulo={<>Previsão de chegada — {modalPrevisao.numero_os}</>} onFechar={()=>setModalPrevisao(null)} rodape={<>
+            <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarPrevisaoChegada}>SALVAR</Botao>
+            <Botao onClick={()=>setModalPrevisao(null)}>Cancelar</Botao>
+          </>}>
+          <div className="acn-form-cheio acn-sacv-form">
+            <div className="acn-ajuda">
+              Atual: <strong>{modalPrevisao.previsao_chegada_veiculo ? fmtDataSAC(modalPrevisao.previsao_chegada_veiculo) : 'sem previsão'}</strong>. O Calendário avisa a Produção e o SAC no dia e, se o veículo não chegar, nos dias seguintes.
             </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-ajuda">
-                Atual: <strong>{modalPrevisao.previsao_chegada_veiculo ? fmtDataSAC(modalPrevisao.previsao_chegada_veiculo) : 'sem previsão'}</strong>. O Calendário avisa a Produção e o SAC no dia e, se o veículo não chegar, nos dias seguintes.
-              </div>
-              <div className="form-group">
-                <label className="acn-label">Dia previsto para a chegada</label>
-                <input type="date" className="acn-input" min={hojeISO()} value={previsaoNova} onChange={e=>setPrevisaoNova(e.target.value)} />
-              </div>
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarPrevisaoChegada}>SALVAR</Botao>
-              <Botao onClick={()=>setModalPrevisao(null)}>Cancelar</Botao>
+            <div className="form-group">
+              <label className="acn-label">Dia previsto para a chegada</label>
+              <input type="date" className="acn-input" min={hojeISO()} value={previsaoNova} onChange={e=>setPrevisaoNova(e.target.value)} />
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ════════ MODAL FINANCEIRO ════════ */}
       {modalFinanceiro && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro menor acn-sac-jan">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiCurrencyUsd} size={18} /> Valores Financeiros — {modalFinanceiro.numero_os}</span>
+        <JanelaVn tamanho="pequena" className="acn-sac-jan acn-sacv-jan" titulo={<>Valores Financeiros — {modalFinanceiro.numero_os}</>} onFechar={()=>setModalFinanceiro(null)} rodape={<>
+            <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarFinanceiroOS}>Salvar</Botao>
+            <Botao onClick={()=>setModalFinanceiro(null)}>Cancelar</Botao>
+          </>}>
+          <div className="acn-form-cheio acn-sacv-form">
+            <div className="form-group">
+              <label className="acn-label">Valor Total (R$)</label>
+              <CampoMoeda className="acn-input" placeholder="0,00"
+                value={financeiroForm.valor_total} onChange={reais =>setFinanceiroForm(f=>({...f,valor_total:reais}))} />
             </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="form-group">
-                <label className="acn-label">Valor Total (R$)</label>
-                <CampoMoeda className="acn-input" placeholder="0,00"
-                  value={financeiroForm.valor_total} onChange={reais =>setFinanceiroForm(f=>({...f,valor_total:reais}))} />
-              </div>
-              <div className="form-group">
-                <label className="acn-label">Mão de Obra (R$)</label>
-                <CampoMoeda className="acn-input" placeholder="0,00"
-                  value={financeiroForm.valor_mao_de_obra} onChange={reais =>setFinanceiroForm(f=>({...f,valor_mao_de_obra:reais}))} />
-              </div>
-              <div className="acn-ajuda" data-teste="data-de-faturamento-da-os">
-                Data de faturamento: <strong>{modalFinanceiro?.data_faturamento ? fmtDataSAC(modalFinanceiro.data_faturamento) : '— (ainda sem nota)'}</strong>. É o dia da nota que o Fiscal emite (a que a comissão usa); não se digita aqui.
-              </div>
+            <div className="form-group">
+              <label className="acn-label">Mão de Obra (R$)</label>
+              <CampoMoeda className="acn-input" placeholder="0,00"
+                value={financeiroForm.valor_mao_de_obra} onChange={reais =>setFinanceiroForm(f=>({...f,valor_mao_de_obra:reais}))} />
             </div>
-            {/* aqui o Cancelar vinha antes do Salvar no HTML: a ordem se mantém, então o rodapé é o comum (sem o "principal primeiro") */}
-            <div className="acn-modal-rodape">
-              <Botao onClick={()=>setModalFinanceiro(null)}>Cancelar</Botao>
-              <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarFinanceiroOS}>Salvar</Botao>
+            <div className="acn-ajuda" data-teste="data-de-faturamento-da-os">
+              Data de faturamento: <strong>{modalFinanceiro?.data_faturamento ? fmtDataSAC(modalFinanceiro.data_faturamento) : '— (ainda sem nota)'}</strong>. É o dia da nota que o Fiscal emite (a que a comissão usa); não se digita aqui.
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* MODAL ACOMPANHAMENTO DA OS */}

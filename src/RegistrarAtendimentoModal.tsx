@@ -1,26 +1,24 @@
 import React, { useState } from 'react';
 import { Botao, Faixa, Selo, hojeISO } from './Interface';
-import Icone from './Icone';
-import { mdiClose } from '@mdi/js';
+import { JanelaVn } from './VisualNovoJanela';
 import { CAMPOS_DO_REGISTRO, validarDadosDoRegistro, osSemCobranca } from './SacFluxo';
-import type { Livre } from './LivreTipos';
-import type { OrdemSac } from './SacTipos';
+import type { OrdemSac, DadosDoPasso } from './SacTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // REGISTRAR ATENDIMENTO JÁ REALIZADO (pedido do SAC em 30/10/2026; as regras estão em SacFluxo.ts)
 // A janela serve a uma OS ou a várias de uma vez: `candidatas` são as OS que podem ser registradas (a que a pessoa abriu e as outras do mesmo lote que ainda não foram executadas pela fábrica);
 // `marcadasInicio` diz quais já vêm marcadas (só a da pessoa, quando ela abriu pelo menu da OS; todas, quando abriu pelo cartão do lote). Os três dados valem para todas as marcadas.
 // ─────────────────────────────────────────────────────────────────────────────
-export default function RegistrarAtendimentoModal({ candidatas, marcadasInicio, naoEntram = 0, onConfirmar, onClose, salvando = false }: Livre) {
+export default function RegistrarAtendimentoModal({ candidatas, marcadasInicio, naoEntram = 0, onConfirmar, onClose, salvando = false }: { candidatas: OrdemSac[]; marcadasInicio: string[]; naoEntram?: number; onConfirmar: (d: DadosDoPasso, oss: OrdemSac[]) => void; onClose: () => void; salvando?: boolean }) {
   const [marcadas, setMarcadas] = useState<Set<string>>(() => new Set(marcadasInicio));
-  const [dados, setDados] = useState<Livre>(() => ({ data: hojeISO(), executor: '', observacao: '' }));
+  const [dados, setDados] = useState<Record<string, string>>(() => ({ data: hojeISO(), executor: '', observacao: '' }));
   const [faltas, setFaltas] = useState<string[]>([]);
-  const lista = (candidatas || []) as OrdemSac[];
+  const lista = candidatas || [];
   if (!lista.length) return null;
   const escolhidas = lista.filter(o => marcadas.has(o.id));
   const cobradas = escolhidas.filter(o => !osSemCobranca(o)).length;
   const semCobranca = escolhidas.length - cobradas;
-  const set = (k: string, v: unknown) => setDados((d: Livre) => ({ ...d, [k]: v }));
+  const set = (k: string, v: string) => setDados(d => ({ ...d, [k]: v }));
   const alternar = (id: string) => setMarcadas(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const todasMarcadas = escolhidas.length === lista.length;
   const confirmar = () => {
@@ -29,15 +27,14 @@ export default function RegistrarAtendimentoModal({ candidatas, marcadasInicio, 
     setFaltas(f);
     if (!f.length) onConfirmar(dados, escolhidas);
   };
+  const sair = () => { if (!salvando) onClose(); };
   const titulo = lista.length === 1 ? `Registrar atendimento já realizado — ${lista[0].numero_os}` : 'Registrar atendimento já realizado';
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-registro-jan" role="dialog" aria-label={titulo}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">{titulo}</span>
-          <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" title="Fechar" disabled={salvando} onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn tamanho="media" className="acn-sacv-jan acn-registro-jan" titulo={titulo} nome={titulo} naoFechaFora={salvando} onFechar={sair} rodape={<>
+        <Botao variante="primario" disabled={salvando} onClick={confirmar}>{salvando ? 'Registrando...' : escolhidas.length > 1 ? `Registrar ${escolhidas.length} OS` : 'Registrar atendimento'}</Botao>
+        <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
+        <div className="acn-form-cheio acn-sacv-form">
           <Faixa tom="info">O serviço já foi feito fora da fábrica. A OS vai direto para <strong>Concluído</strong>, sem passar pela Produção, e o registro fica na OS e no histórico.</Faixa>
 
           <div className="acn-modal-campo">
@@ -75,11 +72,6 @@ export default function RegistrarAtendimentoModal({ candidatas, marcadasInicio, 
           )}
           {faltas.length > 0 && <Faixa tom="erro"><strong>Falta preencher:</strong> {faltas.join(' · ')}</Faixa>}
         </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" disabled={salvando} onClick={confirmar}>{salvando ? 'Registrando...' : escolhidas.length > 1 ? `Registrar ${escolhidas.length} OS` : 'Registrar atendimento'}</Botao>
-          <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

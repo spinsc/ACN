@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Botao, Faixa, Selo, hojeISO } from './Interface';
-import { mdiClose } from '@mdi/js';
-import { passagensEmLote, camposDaPassagem, validarDadosDaPassagem } from './SacFluxo';
-import type { Livre } from './LivreTipos';
+import { JanelaVn } from './VisualNovoJanela';
+import { passagensEmLote, camposDaPassagem, validarDadosDaPassagem, type PassagemEmLote } from './SacFluxo';
+import type { OrdemSac, DadosDoPasso } from './SacTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PASSAGENS EM LOTE (PLANO_SAC_MELHORIAS_UX.md, M4, pedido do usuário em 03/11/2026; as regras estão em SacFluxo.ts, `passagensEmLote`)
@@ -10,24 +10,24 @@ import type { Livre } from './LivreTipos';
 // a OS que pode fazer aquele passo agora; as que estão em outra etapa ficam de fora e a janela diz quantas. Mesmo desenho do "Registrar atendimento já realizado" em lote.
 // ─────────────────────────────────────────────────────────────────────────────
 const dadosIniciais = (processo: string) => {
-  const v: Livre = {};
+  const v: Record<string, string> = {};
   for (const c of camposDaPassagem(processo)) v[c.chave] = c.tipo === 'data' ? hojeISO() : c.tipo === 'select' ? (c.opcoes?.[0]?.valor || '') : '';
   return v;
 };
 
-export default function PassagemEmLoteModal({ oss, passagemInicial, onConfirmar, onClose, salvando = false }: Livre) {
+export default function PassagemEmLoteModal({ oss, passagemInicial, onConfirmar, onClose, salvando = false }: { oss: OrdemSac[]; passagemInicial?: string; onConfirmar: (p: PassagemEmLote, d: DadosDoPasso, itens: PassagemEmLote['itens']) => void; onClose: () => void; salvando?: boolean }) {
   const passagens = passagensEmLote(oss || []);
   const [passagemId, setPassagemId] = useState<string>(() => (passagens.find(p => p.id === passagemInicial) || passagens[0] || {}).id || '');
   const passagem = passagens.find(p => p.id === passagemId) || passagens[0];
   const [marcadas, setMarcadas] = useState<Set<string>>(() => new Set((passagem?.itens || []).map(i => i.os.id)));
-  const [dados, setDados] = useState<Livre>(() => dadosIniciais(passagem?.processo));
+  const [dados, setDados] = useState<Record<string, string>>(() => dadosIniciais(passagem?.processo));
   const [faltas, setFaltas] = useState<string[]>([]);
   if (!passagem) return null;
   const campos = camposDaPassagem(passagem.processo);
   const lista = passagem.itens.map(i => i.os).sort((a, b) => String(a.numero_os).localeCompare(String(b.numero_os)));
-  const escolhidas = lista.filter((o: Livre) => marcadas.has(o.id));
+  const escolhidas = lista.filter(o => marcadas.has(o.id));
   const todasMarcadas = escolhidas.length === lista.length;
-  const set = (k: string, v: unknown) => setDados((d: Livre) => ({ ...d, [k]: v }));
+  const set = (k: string, v: string) => setDados(d => ({ ...d, [k]: v }));
   const alternar = (id: string) => setMarcadas(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const trocarPassagem = (id: string) => {
     const p = passagens.find(x => x.id === id); if (!p) return;
@@ -37,17 +37,18 @@ export default function PassagemEmLoteModal({ oss, passagemInicial, onConfirmar,
     const f = validarDadosDaPassagem(passagem.processo, dados);
     if (!escolhidas.length) f.unshift('Marque pelo menos uma OS');
     setFaltas(f);
-    if (!f.length) onConfirmar(passagem, dados, escolhidas.map((o) => passagem.itens.find(i => i.os.id === o.id)));
+    if (!f.length) onConfirmar(passagem, dados, escolhidas.map((o) => passagem.itens.find(i => i.os.id === o.id)!));
   };
+  const sair = () => { if (!salvando) onClose(); };
   const cancelar = passagem.processo === 'cancelar';
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-registro-jan" role="dialog" aria-label="Passar as OS do lote">
-        <div className="acn-modal-cab">
-          <span className="modal-title">Passar as OS do lote</span>
-          <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" title="Fechar" disabled={salvando} onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn tamanho="media" className="acn-sacv-jan acn-registro-jan" titulo="Passar as OS do lote" nome="Passar as OS do lote" naoFechaFora={salvando} onFechar={sair} rodape={<>
+        <Botao variante={cancelar ? 'perigo' : 'primario'} disabled={salvando} onClick={confirmar}>
+          {salvando ? 'Gravando...' : cancelar ? `Cancelar ${escolhidas.length > 1 ? escolhidas.length + ' OS' : 'a OS'}` : escolhidas.length > 1 ? `${passagem.rotulo} em ${escolhidas.length} OS` : passagem.rotulo}
+        </Botao>
+        <Botao onClick={onClose} disabled={salvando}>Fechar</Botao>
+      </>}>
+        <div className="acn-form-cheio acn-sacv-form">
           <div className="acn-modal-campo">
             <label className="acn-label" htmlFor="passagem-escolha">O que fazer com as OS</label>
             <select id="passagem-escolha" className="acn-input" value={passagem.id} disabled={salvando} onChange={e => trocarPassagem(e.target.value)}>
@@ -77,12 +78,12 @@ export default function PassagemEmLoteModal({ oss, passagemInicial, onConfirmar,
             {(oss || []).length - lista.length > 0 && <div className="acn-fraco" data-teste="lote-ficam-de-fora">{(oss || []).length - lista.length} OS do lote não aparecem aqui: estão em outra etapa ou com outro setor, onde este passo não vale.</div>}
           </div>
 
-          {campos.map((c: Livre) => (
+          {campos.map(c => (
             <div key={passagem.id + c.chave} className="acn-modal-campo">
               <label className="acn-label" htmlFor={'passagem-' + c.chave}>{c.rotulo}{c.obrigatorio ? ' *' : ''}</label>
               {c.tipo === 'select' ? (
                 <select id={'passagem-' + c.chave} className="acn-input" value={dados[c.chave]} disabled={salvando} onChange={e => set(c.chave, e.target.value)}>
-                  {c.opcoes.map((o: Livre) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+                  {c.opcoes!.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
                 </select>
               ) : c.tipo === 'area' ? (
                 <textarea id={'passagem-' + c.chave} className="acn-input" rows={3} value={dados[c.chave]} disabled={salvando} onChange={e => set(c.chave, e.target.value)} />
@@ -94,13 +95,6 @@ export default function PassagemEmLoteModal({ oss, passagemInicial, onConfirmar,
           ))}
           {faltas.length > 0 && <Faixa tom="erro"><strong>Falta preencher:</strong> {faltas.join(' · ')}</Faixa>}
         </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante={cancelar ? 'perigo' : 'primario'} disabled={salvando} onClick={confirmar}>
-            {salvando ? 'Gravando...' : cancelar ? `Cancelar ${escolhidas.length > 1 ? escolhidas.length + ' OS' : 'a OS'}` : escolhidas.length > 1 ? `${passagem.rotulo} em ${escolhidas.length} OS` : passagem.rotulo}
-          </Botao>
-          <Botao onClick={onClose} disabled={salvando}>Fechar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

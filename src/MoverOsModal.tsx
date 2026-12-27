@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Botao, Faixa, hojeISO } from './Interface';
-import Icone from './Icone';
-import { mdiClose, mdiArrowRight, mdiRefresh } from '@mdi/js';
-import { CAMPOS_DO_MOVIMENTO, validarDadosDoMovimento } from './SacFluxo';
-import type { Livre } from './LivreTipos';
+import { JanelaVn } from './VisualNovoJanela';
+import { mdiArrowRight, mdiRefresh } from '@mdi/js';
+import { CAMPOS_DO_MOVIMENTO, validarDadosDoMovimento, type Movimento } from './SacFluxo';
+import type { OrdemSac, DadosDoPasso } from './SacTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MOVER A OS ENTRE AS ETAPAS — as duas janelas (pedido do usuário em 29/10/2026; as regras estão em SacFluxo.ts, `movimentosDaOS`)
@@ -12,42 +12,25 @@ import type { Livre } from './LivreTipos';
 //     preenchido barra a gravação e diz o que falta. Os passos que já tinham janela (enviar orçamento, aprovar, Fiscal, entrega, cancelar) abrem a janela de sempre, sem passar por aqui.
 // ─────────────────────────────────────────────────────────────────────────────
 
-function Moldura({ titulo, onClose, children }: Livre) {
-  return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-mover" role="dialog" aria-label={titulo}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">{titulo}</span>
-          <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" title="Fechar" onClick={onClose} />
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-export function EscolherMovimentoModal({ os, movimentos, onEscolher, onClose }: Livre) {
+export function EscolherMovimentoModal({ os, movimentos, onEscolher, onClose }: { os: OrdemSac; movimentos: Movimento[]; onEscolher: (m: Movimento) => void; onClose: () => void }) {
   if (!os) return null;
   return (
-    <Moldura titulo={`Mover a ${os.numero_os}`} onClose={onClose}>
-      <div className="acn-modal-corpo">
-        <p className="acn-fraco">A OS está em <strong>{os.status}</strong>. Para onde ela vai?</p>
+    <JanelaVn tamanho="pequena" className="acn-sacv-jan acn-modal-mover" titulo={`Mover a ${os.numero_os}`} nome={`Mover a ${os.numero_os}`} sub={<>A OS está em <strong>{os.status}</strong>. Para onde ela vai?</>} onFechar={onClose}
+      rodape={<Botao onClick={onClose}>Fechar</Botao>}>
         <div className="acn-mover-opcoes">
-          {movimentos.map((m: Livre) => (
+          {movimentos.map(m => (
             <Botao key={m.id} variante={m.tipo === 'avancar' ? 'primario' : 'secundario'} icone={m.tipo === 'voltar' ? mdiRefresh : mdiArrowRight} title={m.ajuda} onClick={() => onEscolher(m)}>
               {m.rotulo}{m.tipo === 'avancar' ? ` → ${m.para}` : ''}
             </Botao>
           ))}
         </div>
-      </div>
-      <div className="acn-modal-acoes"><Botao onClick={onClose}>Fechar</Botao></div>
-    </Moldura>
+    </JanelaVn>
   );
 }
 
 // o que já se sabe da OS e entra preenchido no passo
-function valoresIniciais(os: Livre, processo: string) {
-  const v: Livre = {};
+function valoresIniciais(os: OrdemSac, processo: string) {
+  const v: Record<string, string> = {};
   for (const c of CAMPOS_DO_MOVIMENTO[processo] || []) {
     if (c.tipo === 'data') v[c.chave] = hojeISO();
     else if (c.tipo === 'select') v[c.chave] = c.opcoes?.[0]?.valor || '';
@@ -69,28 +52,31 @@ const TEXTO_DO_PASSO: Record<string, string> = {
   desfazer_registro: 'O registro do atendimento já realizado é apagado e a OS volta para a etapa em que estava antes de ser registrada. O motivo fica no histórico.',
 };
 
-export function DadosDoMovimentoModal({ os, movimento, onConfirmar, onClose, salvando = false }: Livre) {
+export function DadosDoMovimentoModal({ os, movimento, onConfirmar, onClose, salvando = false }: { os: OrdemSac; movimento: Movimento; onConfirmar: (d: DadosDoPasso) => void; onClose: () => void; salvando?: boolean }) {
   const processo = movimento?.processo;
   const campos = CAMPOS_DO_MOVIMENTO[processo] || [];
   const [dados, setDados] = useState(() => valoresIniciais(os, processo));
   const [faltas, setFaltas] = useState<string[]>([]);
   if (!os || !movimento) return null;
-  const set = (k: string, v: unknown) => setDados((d: Livre) => ({ ...d, [k]: v }));
+  const set = (k: string, v: string) => setDados(d => ({ ...d, [k]: v }));
   const confirmar = () => {
     const f = validarDadosDoMovimento(processo, dados);
     setFaltas(f);
     if (!f.length) onConfirmar(dados);
   };
   return (
-    <Moldura titulo={`${movimento.rotulo} — ${os.numero_os}`} onClose={onClose}>
-      <div className="acn-modal-corpo acn-form-cheio">
-        <p className="acn-fraco">{TEXTO_DO_PASSO[processo] || movimento.ajuda} <strong>{os.status} → {movimento.para}</strong></p>
-        {campos.map((c: Livre) => (
+    <JanelaVn tamanho="pequena" className="acn-sacv-jan acn-modal-mover" titulo={`${movimento.rotulo} — ${os.numero_os}`} nome={`${movimento.rotulo} — ${os.numero_os}`} onFechar={onClose} rodape={<>
+        <Botao variante="primario" disabled={salvando} onClick={confirmar}>{salvando ? 'Salvando...' : 'Confirmar'}</Botao>
+        <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
+      <div className="acn-form-cheio acn-sacv-form">
+        <p>{TEXTO_DO_PASSO[processo] || movimento.ajuda} <strong>{os.status} → {movimento.para}</strong></p>
+        {campos.map(c => (
           <div key={c.chave} className="acn-modal-campo">
             <label className="acn-label" htmlFor={'mover-' + c.chave}>{c.rotulo}{c.obrigatorio ? ' *' : ''}</label>
             {c.tipo === 'select' ? (
               <select id={'mover-' + c.chave} className="acn-input" value={dados[c.chave]} onChange={e => set(c.chave, e.target.value)}>
-                {c.opcoes.map((o: Livre) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+                {c.opcoes!.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
               </select>
             ) : c.tipo === 'area' ? (
               <textarea id={'mover-' + c.chave} className="acn-input" rows={3} value={dados[c.chave]} onChange={e => set(c.chave, e.target.value)} />
@@ -102,10 +88,6 @@ export function DadosDoMovimentoModal({ os, movimento, onConfirmar, onClose, sal
         ))}
         {faltas.length > 0 && <Faixa tom="erro"><strong>Falta preencher:</strong> {faltas.join(' · ')}</Faixa>}
       </div>
-      <div className="acn-modal-acoes">
-        <Botao variante="primario" className="cresce" disabled={salvando} onClick={confirmar}>{salvando ? 'Salvando...' : 'Confirmar'}</Botao>
-        <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
-      </div>
-    </Moldura>
+    </JanelaVn>
   );
 }

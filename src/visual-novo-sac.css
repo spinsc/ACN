@@ -128,3 +128,19 @@ html body .acn-sacv .acn-vn-kc-selos > .acn-selo:not(#acn) { line-height: 1.25; 
   html body .acn-sacv .acn-vn-kc .acn-b:not(.acn-b-icone):not(#acn) { line-height: 1.25; padding: 6px 10px; }
 }
 .acn-sacv .acn-vn-kc-codigo { white-space: nowrap; }
+
+/* as janelas de cada passo e a Nova OS */
+.acn-sacv-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.acn-sacv-form > * { min-width: 0; margin: 0; }
+.acn-sac-nova .acn-sac-assinar, .acn-sac-jan .acn-sac-assinar { margin-top: 4px; }
+@media (min-width: 640px) {
+  html body .modal-box.acn-vn-janela.acn-sac-jan[data-tamanho=grande]:not(#acn) { width: min(1080px, 94vw); height: auto; }
+  html body .acn-sac-nova .form-row { align-items: flex-end; }
+}
+@media (pointer: coarse) { html body .acn-sac-jan table.acn-tabela .acn-input.acn-sac-in-centro:not(#acn) { min-width: 48px; } html body .acn-sac-jan th.acn-sac-col-qtd:not(#acn) { min-width: 76px; } }
+.acn-sacv-jan input[type=file] { max-width: 100%; background: transparent; }
+/* o visual novo dá mais respiro e letra maior às tabelas: sem alargar as colunas, um valor de R$ 125.000,00 sairia cortado do campo */
+html body .acn-sac-jan th.acn-sac-col-cod:not(#acn) { width: 150px; min-width: 130px; }
+html body .acn-sac-jan th.acn-sac-col-qtd:not(#acn) { width: 104px; min-width: 100px; }
+html body .acn-sac-jan th.acn-sac-col-valor:not(#acn) { width: 156px; min-width: 140px; }
+html body .acn-sac-jan table.acn-tabela.acn-sac-tab-itens:not(#acn) { min-width: 720px; }

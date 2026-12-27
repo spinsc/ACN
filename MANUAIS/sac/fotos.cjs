@@ -274,8 +274,8 @@ const modalFoto = async (page, nome, altura = 1300, seletor = '.modal-box') => {
     // Nova OS
     await page.evaluate(() => window.scrollTo(0, 0));
     await clicaTexto(page, 'button', '^Nova OS$'); await espera(900);
-    await alturaTotal(page, 2400);
-    await foto(page, '33-nova-os-janela-inteira', { el: '.modal-box' });
+    await alturaTotal(page, 1250);
+    await foto(page, '33-nova-os-janela-inteira', { el: '.modal-box' }); await alturaTotal(page, 2400);
     await blocoDaJanela(page, '34a-nova-os-classificacao', 'Classificação');
     await blocoDaJanela(page, '34b-nova-os-equipamentos', 'Equipamento');
     await blocoDaJanela(page, '34c-nova-os-observacoes', 'Observações Gerais');
