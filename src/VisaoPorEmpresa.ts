@@ -7,9 +7,9 @@ import { codigoDaEmpresa, TODAS_AS_EMPRESAS, type CodigoDeEmpresa, type FiltroDe
 import { valorDaUnidade } from './FluxoDeCaixa';
 
 export type Tipo = 'faturamento' | 'gasto';
-export type Origem = 'op' | 'os' | 'nota' | 'conta' | 'terceiro' | 'servico' | 'cte' | 'viagem' | 'cartao' | 'focco' | 'centro';
+export type Origem = 'op' | 'os' | 'locacao' | 'nota' | 'conta' | 'terceiro' | 'servico' | 'cte' | 'viagem' | 'cartao' | 'focco' | 'centro';
 export const ROTULO_DA_ORIGEM: Record<Origem, string> = {
-  op: 'Ordens de produção', os: 'Ordens de serviço (SAC)', nota: 'Notas de entrada', conta: 'Contas sem nota', terceiro: 'Serviços de terceiros', servico: 'Notas de serviço',
+  op: 'Ordens de produção', os: 'Ordens de serviço (SAC)', locacao: 'Locação de rádios', nota: 'Notas de entrada', conta: 'Contas sem nota', terceiro: 'Serviços de terceiros', servico: 'Notas de serviço',
   cte: 'Fretes (CT-e)', viagem: 'Verbas de viagem', cartao: 'Cartões', focco: 'Carga do Focco', centro: 'Despesas lançadas nos centros de custo',
 };
 export type Lancamento = { tipo: Tipo; origem: Origem; dia: string | null; empresa: CodigoDeEmpresa | null; centavos: number; entre: boolean };
@@ -38,6 +38,13 @@ export type OsDaVisao = { status: string | null; empresa: string | null; valor_t
 export function lancamentosDasOs(os: readonly OsDaVisao[], cnpjsNossos: ReadonlySet<string>): Lancamento[] {
   return os.filter(o => o.dia && o.status !== 'Cancelado' && centavos(o.valor_total) > 0)
     .map(o => ({ tipo: 'faturamento', origem: 'os', dia: o.dia, empresa: codigoDaEmpresa(o.empresa), centavos: centavos(o.valor_total), entre: cnpjsNossos.has(digitos(o.cliente_doc)) }));
+}
+
+/** O aluguel de rádios (27/12/2026, decisão do Matheus: em linha própria, somado no faturamento): as contas a receber da locação, no mês em que o rádio esteve alugado. */
+export type LocacaoDaVisao = { situacao: string; empresa: string | null; valor: number | null; entre_empresas: boolean | null; competencia: string | null; emissao_dia: string | null };
+export function lancamentosDaLocacao(contas: readonly LocacaoDaVisao[]): Lancamento[] {
+  return contas.filter(c => c.situacao !== 'cancelado' && centavos(c.valor) > 0)
+    .map(c => ({ tipo: 'faturamento', origem: 'locacao', dia: c.competencia || c.emissao_dia || null, empresa: codigoDaEmpresa(c.empresa), centavos: centavos(c.valor), entre: !!c.entre_empresas }));
 }
 
 export type TituloDaVisao = Pick<Titulo, 'situacao' | 'origem' | 'competencia' | 'emissao_dia' | 'empresa' | 'valor' | 'entre_empresas' | 'antes_do_inicio'>;

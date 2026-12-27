@@ -108,7 +108,7 @@ Decisões do Matheus na janela: a cobrança nasce **sozinha no dia 1**; o preço
 - **Mudou depois:** movimento, preço ou contrato mudados depois não alteram a conta: fica "Conferir" (no contrato, na lista e na ficha do Financeiro), com quanto daria hoje; o Financeiro corrige o valor, cancela ou diz que está certa. Conta cancelada não é cobrada de novo.
 - **Telas:** Telecom › Locação mostra as cobranças do contrato, o próximo preço e o contrato no endereço; Contas a receber mostra a conta feita (preço, dias, cada rádio) e o que ficou sem preço (vermelho).
 - **Banco:** `supabase/sql/locacao_l3.sql` (`_teste`): tabela `locacao_cobrancas`, coluna `vale_desde` no histórico de preços, funções `locacao_calcular`, `locacao_cobrar`, `locacao_financeiro_ler` e `locacao_cobranca_conferir`.
-- **Limite:** o faturamento da locação **não entra** no "Por empresa" (ele conta OPs e OS com nota).
+- **Por empresa:** a locação ficou de fora na L3; em 27/12, por decisão do Matheus, passou a entrar em linha própria, somada no faturamento, no mês alugado.
 
 ## 9e. L4, como ficou (27/12/2026)
 

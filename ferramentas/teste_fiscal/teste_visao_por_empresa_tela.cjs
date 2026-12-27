@@ -23,6 +23,13 @@ const DESPESAS = [
 ];
 const OS = [{ status: 'Entregue', empresa: 'DETECH', valor_total: 100, data_faturamento: `${m0}-12`, cpf_cnpj: null, cnpj_faturamento: null }];
 
+// o aluguel de rádios (27/12/2026): o mês é o que o rádio esteve alugado (m1), mesmo lançado em m0; o cancelado fica de fora e o entre as duas fica fora da soma
+const ALUGUEL = [
+  { id: 'r1', empresa: 'ACN', valor: 150, situacao: 'aberto', entre_empresas: false, emissao_dia: `${m0}-01` },
+  { id: 'r2', empresa: 'ACN', valor: 999, situacao: 'cancelado', entre_empresas: false, emissao_dia: `${m0}-01` },
+  { id: 'r3', empresa: 'DETECH', valor: 40, situacao: 'recebido', entre_empresas: true, emissao_dia: `${m0}-01` },
+];
+const COBRANCAS = ALUGUEL.map(a => ({ id: 'k' + a.id, receber_id: a.id, contrato_id: 'c', contrato: 'LC-0001', competencia: `${m1}-01`, valor: a.valor, valor_de_hoje: a.valor, conferir: false, detalhe: { dias_no_mes: 30, radios: [], precos: [] } }));
 let modo = 'ok';
 const certo = (body) => ({ status: 200, body });
 const simular = (url) => {
@@ -32,6 +39,8 @@ const simular = (url) => {
   if (/\/rest\/v1\/oples_valores/.test(u)) { const ids = (/op_id=in\.\(([^)]*)\)/.exec(u)?.[1] || '').split(',').map(x => x.replace(/"/g, '')); return certo(ids.filter(i => i in VALORES).map(i => ({ op_id: i, valor_total: VALORES[i], valor_mao_de_obra: null, valor_mao_de_obra_serralheria: null, frete_cobrado: null }))); }
   if (/\/rest\/v1\/sac_ordens_servico\?.*data_faturamento=not\.is\.null/.test(u)) return certo(OS);
   if (/\/rest\/v1\/centro_custo_despesas\?.*parcelado/.test(u)) return modo === 'erro' ? { status: 500, body: { message: 'boom', code: 'XX000' } } : certo(DESPESAS);
+  if (/\/rest\/v1\/financeiro_receber\?.*origem=eq\.locacao/.test(u)) return certo(ALUGUEL);
+  if (/rpc\/locacao_financeiro_ler/.test(u)) return certo({ cobrancas: COBRANCAS, pendencias: [] });
   if (/\/rest\/v1\/fiscal_emitentes/.test(u)) return certo([{ codigo: 'ACN', cnpj: '11111111000111' }, { codigo: 'DETECH', cnpj: '22222222000122' }]);
   return null;
 };
@@ -52,7 +61,12 @@ const kpi = async (page, k) => limpo(await page.evaluate((c) => document.querySe
     confere('S1: mês de hoje: faturamento ACN 1.000, DETECH 600 (OP + OS), total 1.600; gastos 200, 50, sem empresa 30, total 280',
       JSON.stringify(c0) === JSON.stringify(['R$ 1.000,00', 'R$ 600,00', 'R$ 1.600,00', 'R$ 200,00', 'R$ 50,00', 'R$ 30,00', 'R$ 280,00']), JSON.stringify(c0));
     const c1 = await celulas(page, m1);
-    confere('S1: mês anterior: o lote de duas unidades conta uma vez (800) e o gasto é o título de antes do início (70)', c1[0] === 'R$ 800,00' && c1[2] === 'R$ 800,00' && c1[3] === 'R$ 70,00', JSON.stringify(c1));
+    confere('S1: mês anterior: o lote conta uma vez (800), o aluguel soma (150) e o gasto é o título de antes do início (70)', c1[0] === 'R$ 950,00' && c1[2] === 'R$ 950,00' && c1[3] === 'R$ 70,00', JSON.stringify(c1));
+    await page.evaluate((m) => document.querySelector(`tr[data-mes-vpe="${m}"] button.acn-vpe-abrir`).click(), m1); await espera(400);
+    const loc = limpo(await page.evaluate(() => document.querySelector('tr[data-origem-vpe="locacao"]')?.innerText));
+    confere('S1: a locação aparece em linha própria no mês alugado, sem a cancelada', /^Locação de rádios/.test(loc) && /150,00/.test(loc) && !/999/.test(loc), loc);
+    confere('S1: o aluguel entre as duas fica fora da soma, com aviso', /entre a ACN e a DETECH: faturamento R\$\s?40,00/.test(limpo(await page.evaluate(() => document.body.innerText))));
+    await page.evaluate((m) => document.querySelector(`tr[data-mes-vpe="${m}"] button.acn-vpe-abrir`).click(), m1); await espera(400);
     confere('S1: os números do alto', (await kpi(page, 'faturado')) === 'R$ 1.600,00' && (await kpi(page, 'gasto')) === 'R$ 280,00' && (await kpi(page, 'aberto')) === 'R$ 250,00', [await kpi(page, 'faturado'), await kpi(page, 'gasto'), await kpi(page, 'aberto')].join(' | '));
 
     await page.evaluate((m) => document.querySelector(`tr[data-mes-vpe="${m}"] button.acn-vpe-abrir`).click(), m0); await espera(400);
