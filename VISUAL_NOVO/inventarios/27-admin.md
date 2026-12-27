@@ -23,7 +23,7 @@ Testes de antes: 157, todos certos (feriados 13 e as regras deles 15, frete cobr
 | Feriados, Venda × Veículo, FIPE e fichas de veículo se recolhiam pelo título | cada um é um painel próprio, não se recolhe |
 | figurinhas nos títulos e botões | sem figurinha, com o desenho do painel na lista |
 
-**Condições que o rascunho mostra diferentes** (27): só a troca entre Lista e Tabela, e funções que passaram a ser chamadas de dentro do mesmo trecho condicionado. **Travas:** as mesmas consultas e gravações; em `AdminPainelLixeira` a restauração usa o cliente `bancoDinamico` (é o mesmo cliente; a tabela é escolhida na hora), só para o tipo fechar.
+**Condições que o rascunho mostra diferentes** (27): só a troca entre Lista e Tabela, e funções que passaram a ser chamadas de dentro do mesmo trecho condicionado. **Travas:** as mesmas consultas e gravações; em `AdminPainelLixeira` a restauração usa o cliente `bancoDinamico` (é o mesmo cliente; a tabela é escolhida na hora), só para o tipo fechar. A trava `podeSairDoDetalhe` (28 para 29) é a pergunta de não salvo ao trocar de painel (`AdminTab.tsx`).
 
 Feito sobre `origin/main` e0c2e601. Rascunho de `inventario.cjs`: conferir linha por linha, dizer a função em português e preencher o destino.
 
