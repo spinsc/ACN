@@ -6,9 +6,12 @@ import React, { useState, useMemo } from 'react';
 import Icone from './Icone';
 import { mostrarAviso } from './Feedback';
 import { Botao, hojeISO } from './Interface';
+import { DadosVn, ParteVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-garantia.css';
 import { montarRelatorio, semanaDe, somarDias } from './GarantiaRelatorio';
 import { emitirRelatorioGarantia } from './GarantiaRelatorioPdf';
-import { mdiFileChartOutline, mdiChevronLeft, mdiChevronRight, mdiFilePdfBox } from '@mdi/js';
+import { mdiChevronLeft, mdiChevronRight, mdiFilePdfBox } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 
 export default function GarantiaRelatorioTela({ fichas, currentUser, onFechar }: Livre) {
@@ -28,11 +31,12 @@ export default function GarantiaRelatorioTela({ fichas, currentUser, onFechar }:
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-gar-jan acn-gar-rel" role="dialog" aria-label="Relatório semanal de garantia">
-        <div className="acn-modal-cab"><span className="modal-title"><Icone path={mdiFileChartOutline} size={18} /> Relatório semanal de garantia</span></div>
-        <div className="acn-modal-corpo">
-          <div className="acn-gar-rel-semana">
+    <JanelaVn className="acn-garv-janela acn-garv-rel" titulo="Relatório semanal de garantia" onFechar={onFechar}
+      rodape={<>
+        <Botao variante="primario" icone={mdiFilePdfBox} disabled={gerando} onClick={baixar}>{gerando ? 'Gerando…' : 'Baixar PDF'}</Botao>
+        <Botao onClick={onFechar}>Fechar</Botao>
+      </>}>
+          <div className="acn-garv-semana" data-acn-nao-suja="">
             <Botao pequeno icone={mdiChevronLeft} aria-label="Semana anterior" onClick={() => setDia(somarDias(inicio, -7))}>Semana anterior</Botao>
             <strong data-rel-periodo>{modelo.periodo}</strong>
             <Botao pequeno aria-label="Semana seguinte" onClick={() => setDia(somarDias(inicio, 7))}>Semana seguinte <Icone path={mdiChevronRight} size={16} /></Botao>
@@ -41,21 +45,13 @@ export default function GarantiaRelatorioTela({ fichas, currentUser, onFechar }:
           </div>
           {modelo.criterio.map((c: string, i: number) => <div key={i} className="acn-ajuda">{c}</div>)}
 
-          <div className="acn-kpis" data-rel-resumo>
-            {modelo.resumo.map((r) => (
-              <div key={r.rotulo} className={`acn-kpi${r.tom ? ' ' + r.tom : ''}`}>
-                <div className="rot">{r.rotulo}</div>
-                <div className="val">{r.valor}</div>
-              </div>
-            ))}
-          </div>
+          <div data-rel-resumo><DadosVn dados={modelo.resumo.map(r => ({ rotulo: r.rotulo, valor: r.valor, tom: r.tom === 'atencao' ? 'atencao' : undefined }))} /></div>
 
           {modelo.secoes.map((s) => (
-            <div key={s.id} className="acn-gar-secao" data-rel-secao={s.id}>
-              <div className="acn-pdp-rotulo">{s.titulo}</div>
+            <div key={s.id} data-rel-secao={s.id}><ParteVn titulo={s.titulo}>
               {s.info && <div className="acn-ajuda">{s.info}</div>}
               {s.body.length === 0 ? <div className="acn-ajuda">{s.vazio}</div> : (
-                <div className="acn-gar-tabela">
+                <div className="acn-rolagem">
                   <table className="acn-tabela acn-densa">
                     <thead><tr>{s.head.map((h: string, i: number) => <th key={i} className={(s.colunasDir || []).includes(i) ? 'acn-dir' : ''}>{h}</th>)}</tr></thead>
                     <tbody>
@@ -67,14 +63,8 @@ export default function GarantiaRelatorioTela({ fichas, currentUser, onFechar }:
                   </table>
                 </div>
               )}
-            </div>
+            </ParteVn></div>
           ))}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao icone={mdiFilePdfBox} disabled={gerando} onClick={baixar}>{gerando ? 'Gerando…' : 'Baixar PDF'}</Botao>
-          <Botao variante="primario" onClick={onFechar}>Fechar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

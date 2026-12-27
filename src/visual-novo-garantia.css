@@ -1,0 +1,76 @@
+/* VISUAL NOVO — Garantia (etapa 23, 27/12/2026). A barra, as faixas, as caixas e as colunas usam `acn-pcp-*`, `acn-cad-*`; os formulários das seções seguem com `acn-gar-*` e `acn-dev-*` (design.css). */
+.acn-garv-moldura { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.acn-garv-moldura > .acn-vn-tela { flex: 1 1 auto; min-height: 0; }
+.acn-garv .acn-vn-conteudo > .acn-vn-ld { flex: 1 1 auto; min-height: 0; }
+.acn-garv-pagina { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px 18px var(--acn-folga-flutuantes); }
+.acn-garv-inicio { max-width: 760px; margin: 0 auto; text-align: left; }
+.acn-garv-inicio > p { text-align: center; }
+.acn-vn .acn-garv-proximo { color: var(--acn-vn-texto); }
+.acn-vn-item-abrir .acn-garv-proximo { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.acn-garv-tabela .acn-selo { margin-top: 4px; }
+
+/* a ficha: uma seção por assunto */
+.acn-garv-ficha .acn-vn-faixa { margin: 0 0 10px; }
+.acn-vn .acn-garv-falta { margin: 0 0 12px; }
+.acn-garv-ficha .acn-gar-secoes { gap: 12px; margin-top: 16px; }
+.acn-garv-secao { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); color: var(--acn-vn-texto); font-size: 14px; overflow-wrap: anywhere; }
+.acn-garv-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.acn-vn .acn-garv-cab h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--acn-vn-tinta); letter-spacing: 0; text-transform: none; }
+summary.acn-garv-cab { min-height: 32px; cursor: pointer; list-style: none; }
+summary.acn-garv-cab::-webkit-details-marker { display: none; }
+summary.acn-garv-cab h3 { flex: 1 1 0; min-width: 160px; }
+summary.acn-garv-cab h3::before { content: '▸'; display: inline-block; width: 18px; color: var(--acn-vn-apagado); }
+details[open] > summary.acn-garv-cab h3::before { content: '▾'; }
+summary.acn-garv-cab:focus-visible { outline: none; border-radius: 6px; box-shadow: var(--acn-focus); }
+@media (pointer: coarse) { summary.acn-garv-cab { min-height: 40px; } }
+.acn-garv-corpo { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.acn-vn .acn-garv-secao .acn-gar-pedido, .acn-vn .acn-garv-secao .acn-gar-projeto { gap: 6px; padding: 10px 12px; border-color: var(--acn-vn-linha); border-radius: 8px; background: var(--acn-vn-folha-2); font-size: 14px; }
+.acn-vn .acn-garv-secao .acn-gar-projeto-texto, .acn-vn .acn-garv-secao .acn-gar-projeto-lista { font-size: 14px; }
+.acn-vn .acn-garv-secao .acn-ajuda { font-size: 13px; }
+.acn-vn .acn-garv-secao .acn-ajuda.atencao { color: var(--acn-vn-atencao); }
+.acn-vn .acn-garv-secao .acn-pdp-rotulo { font-size: 12px; font-weight: 700; color: var(--acn-vn-apagado); }
+.acn-vn .acn-garv-secao .acn-dev-form { gap: 12px; padding: 12px; border: 1px solid var(--acn-vn-borda); border-radius: 8px; background: var(--acn-vn-folha-2); }
+html body .acn-vn .acn-garv-secao .acn-dev-form .acn-input:not(#acn) { box-sizing: border-box; max-width: 100%; }
+html body .acn-vn .acn-garv-secao .acn-gar-grade .acn-input:not(#acn), html body .acn-vn .acn-garv-secao .acn-dev-form > div > .acn-input:not(#acn) { width: 100%; }
+.acn-vn .acn-garv-secao .acn-gar-tabela { overflow-x: auto; }
+.acn-garv-lista-os { gap: 6px; }
+.acn-garv-secao .acn-gar-lista-os > li { padding: 2px 0; }
+.acn-garv-historico { margin-top: 12px; }
+.acn-garv-historico > ul { margin: 0; padding: 0; list-style: none; }
+.acn-garv-historico > ul > li { padding: 8px 0; border-bottom: 1px solid var(--acn-vn-linha); }
+.acn-garv-historico > ul > li:last-child { border-bottom: 0; }
+
+/* janelas */
+.acn-garv-pilha { display: flex; flex-direction: column; gap: 12px; }
+.acn-garv-janela .acn-gar-form { padding: 0; }
+.acn-garv-janela .acn-gar-f > .acn-gar-escolhida { height: auto; min-height: 38px; }
+html body .acn-vn .acn-garv-janela .acn-gar-f > :is(input, select).acn-input:not(#acn) { height: auto; min-height: 38px; }
+html body .acn-vn.modal-overlay .acn-garv-janela .acn-gar-grade .acn-input:not(#acn) { width: 100%; box-sizing: border-box; }
+.acn-garv-semana { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+html body .acn-vn .acn-garv-semana .acn-input:not(#acn) { width: auto; }
+.acn-vn .acn-garv-rel .acn-gar-rel-total td { background: var(--acn-vn-folha-2); }
+.acn-vn .acn-garv-rel :is(td, th).acn-dir { text-align: right; }
+@media (pointer: coarse) {
+  html body .acn-vn .acn-garv-secao .acn-dev-anexo-x:not(#acn) { min-width: 40px; }
+  html body .acn-vn .acn-garv-janela .acn-gar-f > :is(input, select).acn-input:not(#acn) { min-height: 42px; }
+}
+.acn-garv .acn-cad-faixas { padding-bottom: 0; }
+.acn-garv .acn-cad-faixas:empty { display: none; }
+.acn-vn-acoes + .acn-garv-ficha { margin-top: 14px; }
+.acn-garv-pilha textarea.acn-input { width: 100%; box-sizing: border-box; }
+/* as linhas do quadro de custos e do diário técnico */
+.acn-garv-secao :is([data-custo], [data-apt]) .acn-dev-form-linha { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.acn-garv-secao [data-custo] .acn-dev-form-linha:nth-child(2) { grid-template-columns: 200px 200px minmax(0, 1fr); }
+.acn-garv-secao [data-apt] .acn-dev-form-linha { grid-template-columns: 170px minmax(0, 1fr) 110px auto; }
+html body .acn-vn .acn-garv-secao :is([data-custo], [data-apt]) .acn-input:not(#acn) { width: 100%; min-width: 0; flex: none; }
+@media (max-width: 1100px) {
+  .acn-garv-secao [data-custo] .acn-dev-form-linha:nth-child(2) { grid-template-columns: 1fr 1fr; }
+  .acn-garv-secao [data-custo] .acn-dev-form-linha:nth-child(2) > :last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 639.98px) {
+  .acn-garv-secao [data-custo] .acn-dev-form-linha:nth-child(1) { grid-template-columns: minmax(0, 1fr) auto; }
+  .acn-garv-secao [data-custo] .acn-dev-form-linha:nth-child(1) > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .acn-garv-secao [data-custo] .acn-dev-form-linha:nth-child(3) { grid-template-columns: minmax(0, 1fr); }
+  .acn-garv-secao [data-apt] .acn-dev-form-linha { grid-template-columns: minmax(0, 1fr) 90px auto; }
+  .acn-garv-secao [data-apt] .acn-dev-form-linha > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+}

@@ -8,10 +8,19 @@ import React, { useState, useEffect, useRef } from 'react';
 import { bancoGarantia as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 import { combinaBusca } from './SearchUtils';
-import Icone from './Icone';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { CampoTelefone } from './CampoTelefone';
 import { Botao, Chips, Faixa, ItemDeLista, Selo, hojeISO, diaBR, type Familia } from './Interface';
+import { marcarBlocoGravado, podeDescartarJanela, podeSairDoDetalhe } from './JanelaFecharFora';
+import { AcoesVn, BarraVn, BuscaVn, DadosVn, FaixaVn, LinhaVn, ParteVn, TituloVn, VisaoVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { comoBotao } from './VisualNovoPaineis';
+import { enderecoAtual, irParaEndereco } from './EnderecoDoNavegador';
+import { montarEnderecoDoRegistroDaTela, registroDaTelaNoEndereco } from './Rotas';
+import './visual-novo-pcp.css';
+import './visual-novo-cadastros.css';
+import './visual-novo-garantia.css';
 import { SelectVeiculo } from './VeiculoCadastro';
 import { carregarVeiculos } from './Veiculos';
 import { SecoesGarantia } from './GarantiaEtapas';
@@ -26,7 +35,7 @@ import {
   validarGarantia, cargaDaGarantia, aplicarEdicao, preencherPelaOrigem, semOQueVeioDaOrigem, cancelarGarantia, reabrirGarantia, fraseDoEvento, etapaDaGarantia, ROTULOS_ETAPA_GARANTIA,
   podeConduzirGarantia, encerrarGarantia, bloqueiosParaEncerrar, estaParada, diasParada, ultimaMovimentacao, PRAZO_PARADO_DIAS, proximoPassoDaGarantia,
 } from './GarantiaModelo';
-import { mdiShieldCheckOutline, mdiPlus, mdiMagnify, mdiRefresh, mdiPencilOutline, mdiCancel, mdiBackupRestore, mdiClose, mdiLockCheckOutline, mdiFileChartOutline, mdiLink } from '@mdi/js';
+import { mdiPlus, mdiRefresh, mdiPencilOutline, mdiCancel, mdiBackupRestore, mdiClose, mdiLockCheckOutline, mdiFileChartOutline, mdiLink } from '@mdi/js';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';
 import type { Livre } from './LivreTipos';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -99,6 +108,7 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Prop
   });
   const [salvando, setSalvando] = useState(false);
   const trava = useRef(false);
+  const corpo = useRef<HTMLDivElement>(null);
   const [busca, setBusca] = useState('');
   const [resultados, setResultados] = useState<VendaAchada[]>([]);
   const [erroBusca, setErroBusca] = useState('');
@@ -160,16 +170,17 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Prop
   // Ordem dos blocos (14/12/2026, pedido do Matheus: "a ordem não faz sentido"): a venda de origem vem primeiro porque escolhê-la preenche o cliente (a OS também o contato e o chassi);
   // depois o cliente, o veículo, o que aconteceu e quem acompanha. A lista "Falta ou está errado" (GarantiaModelo) segue a mesma ordem.
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-gar-jan acn-gar-form-jan" role="dialog" aria-label={editando ? 'Editar atendimento em garantia' : 'Novo atendimento em garantia'}>
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiShieldCheckOutline} size={18} /> {editando ? `Editar ${inicial!.numero}` : 'Novo atendimento em garantia'}</span>
-        </div>
-        <div className="acn-modal-corpo acn-gar-form">
+    <JanelaVn tamanho="media" className="acn-garv-janela" titulo={editando ? `Editar ${inicial!.numero}` : 'Novo atendimento em garantia'} nome={editando ? 'Editar atendimento em garantia' : 'Novo atendimento em garantia'}
+      onFechar={async () => { if (!salvando && await podeDescartarJanela(corpo.current)) onFechar(); }}
+      rodape={<>
+        <Botao data-acn-salvar variante="primario" onClick={gravar} disabled={salvando}>{salvando ? 'Gravando…' : editando ? 'Salvar alterações' : 'Abrir atendimento'}</Botao>
+        <Botao onClick={onFechar} disabled={salvando}>Cancelar</Botao>
+      </>}>
+        <div ref={corpo} className="acn-gar-form acn-garv-pilha">
           <div className="acn-ajuda">Tudo com * é obrigatório.{editando ? '' : ' O número (GAR-0001/2026) é dado ao gravar e quem abre entra sozinho como autor.'}</div>
 
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo">1. Venda de origem</div>
+          <div className="acn-garv-secao">
+            <div className="acn-garv-cab"><h3>1. Venda de origem</h3></div>
             <div className="acn-gar-origem">
               <div className="acn-gar-f"><label className="acn-label">Origem da venda *</label>
                 <select className="acn-input" aria-label="Origem da venda" value={c.origem_tipo} onChange={e => tirarOrigem(e.target.value)}>
@@ -181,14 +192,14 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Prop
                 : <div className="acn-gar-f"><label className="acn-label">{c.origem_tipo === 'op' ? 'OP de origem' : 'OS de origem'} *</label>
                   {c.origem_ref
                     ? <div className="acn-gar-escolhida"><Selo familia="ok" ponto={false}>{c.origem_ref}</Selo>
-                      <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Trocar a origem" onClick={() => tirarOrigem(c.origem_tipo)}>Trocar</Botao></div>
+                      <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Trocar a origem" data-acn-altera="" onClick={() => tirarOrigem(c.origem_tipo)}>Trocar</Botao></div>
                     : <>
                       <input className="acn-input" aria-label="Buscar a origem" placeholder={c.origem_tipo === 'op' ? 'Digite o número da OP…' : 'Digite o número da OS…'} value={busca} onChange={e => buscarOrigem(e.target.value)} />
                       {erroBusca && <div className="acn-ajuda atencao">Não foi possível buscar ({erroBusca}).</div>}
                       {resultados.length > 0 && (
                         <div className="acn-dev-op-lista">
                           {resultados.map(o => (
-                            <ItemDeLista key={o.id} onClick={() => escolherOrigem(o)}>
+                            <ItemDeLista key={o.id} data-acn-altera="" onClick={() => escolherOrigem(o)}>
                               <strong>{c.origem_tipo === 'op' ? o.opl : o.numero_os}</strong> — {o.cliente_nome || '—'}
                             </ItemDeLista>
                           ))}
@@ -202,8 +213,8 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Prop
               : 'Escolher a OS preenche o cliente, o contato e o chassi que estiverem em branco.'}</div>}
           </div>
 
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo">2. Cliente</div>
+          <div className="acn-garv-secao">
+            <div className="acn-garv-cab"><h3>2. Cliente</h3></div>
             <div className="acn-gar-dupla">
               <div className="acn-gar-f"><label className="acn-label">Cliente *</label>
                 <input className="acn-input" aria-label="Cliente" value={c.cliente_nome} onChange={e => mudar('cliente_nome', e.target.value)} /></div>
@@ -212,8 +223,8 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Prop
             </div>
           </div>
 
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo">3. Veículo</div>
+          <div className="acn-garv-secao">
+            <div className="acn-garv-cab"><h3>3. Veículo</h3></div>
             <div className="acn-gar-f"><label className="acn-label">Veículo (catálogo) *</label>
               <SelectVeiculo valor={c.veiculo_id} currentUser={currentUser}
                 onChange={(id, v) => { setSemVeiculo(false); setC((x) => ({ ...x, veiculo_id: id || '', veiculo_nome: v ? nomeDoVeiculo(v) : '' })); }} />
@@ -227,16 +238,16 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Prop
             <div className="acn-ajuda">Informe ao menos um dos dois: placa ou chassi.</div>
           </div>
 
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo">4. O que aconteceu</div>
+          <div className="acn-garv-secao">
+            <div className="acn-garv-cab"><h3>4. O que aconteceu</h3></div>
             <div className="acn-gar-f acn-gar-data"><label className="acn-label">Data da ocorrência *</label>
               <input type="date" className="acn-input" aria-label="Data da ocorrência" max={hojeISO()} value={c.data_ocorrencia} onChange={e => mudar('data_ocorrencia', e.target.value)} /></div>
             <div className="acn-gar-f"><label className="acn-label">Descrição da falha *</label>
               <textarea className="acn-input" rows={4} aria-label="Descrição da falha" placeholder="O que o cliente relata: o que acontece, quando começou, o que já foi tentado" value={c.descricao_falha} onChange={e => mudar('descricao_falha', e.target.value)} /></div>
           </div>
 
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo">5. Quem acompanha</div>
+          <div className="acn-garv-secao">
+            <div className="acn-garv-cab"><h3>5. Quem acompanha</h3></div>
             <div className="acn-gar-f"><label className="acn-label">Responsável pelo atendimento *</label>
                 <select className="acn-input" aria-label="Responsável pelo atendimento" value={c.responsavel?.email || ''}
                   onChange={e => { const u = usuarios.find((x) => x.email === e.target.value); mudar('responsavel', u ? { email: u.email, nome: u.nome } : null); }}>
@@ -247,18 +258,13 @@ function JanelaGarantia({ modo, inicial, currentUser, onFechar, onGravou }: Prop
             <ParticipantesPicker value={c.copiados} onChange={(v) => mudar('copiados', v)} donoEmail={c.responsavel?.email} rotulo="Quem é copiado (recebe os avisos) *" />
           </div>
         </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onFechar} disabled={salvando}>Cancelar</Botao>
-          <Botao data-acn-salvar variante="primario" onClick={gravar} disabled={salvando}>{salvando ? 'Gravando…' : editando ? 'Salvar alterações' : 'Abrir atendimento'}</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
 
 /** Leva a pessoa à seção da ficha onde o próximo passo se faz (abre a seção, se estiver recolhida). */
-function irParaSecao(id: string) {
-  const el = document.querySelector(`[data-secao="${id}"]`);
+function irParaSecao(id: string, ficha: Element | null) {
+  const el = ficha?.querySelector(`[data-secao="${id}"]`);
   if (!el) return;
   const d = el.querySelector('details'); if (d) d.open = true;
   el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -266,7 +272,9 @@ function irParaSecao(id: string) {
 const comInicialMaiuscula = (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 
 // ─── Detalhe do atendimento ────────────────────────────────────────────────────────────────────────────────────
-function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarOS }: Livre) {
+type PropsDoDetalhe = { g: FichaG; currentUser: UsuarioLogado; /** a janela aberta pela Tabela; sem ele, a ficha ao lado da Lista */ onFechar?: () => void; onMudou: () => void; onEditar: () => void; onGerarOS?: (g: FichaG) => void };
+function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarOS }: PropsDoDetalhe) {
+  const raiz = useRef<HTMLDivElement>(null);
   const mexe = podeMexerNaGarantia(g, currentUser);
   const conduz = podeConduzirGarantia(g, currentUser);
   const hoje = hojeISO();
@@ -279,87 +287,94 @@ function DetalheGarantia({ g, currentUser, onFechar, onMudou, onEditar, onGerarO
     setOcupado(true);
     try {
       const r = await gravarGarantia(g.id, operacao, currentUser);
+      // o formulário da seção se fecha ao gravar: os campos dele deixam de contar como "por salvar"; o que está digitado noutra seção continua contando (R15)
+      if (r && r !== 'conflito') setTimeout(() => marcarBlocoGravado(raiz.current, false), 60);
       if (r) onMudou();                       // gravou (ou houve conflito): relê a lista
       return r === 'conflito' ? null : r;     // quem chamou só fecha o formulário se gravou de verdade
     } finally { setOcupado(false); }
   };
-  const campo = (rotulo: string, valor: React.ReactNode) => <div className="acn-gar-campo"><div className="acn-pdp-rotulo">{rotulo}</div><div>{valor || '—'}</div></div>;
-  return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-gar-jan" role="dialog" aria-label={`Atendimento ${g.numero}`}>
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiShieldCheckOutline} size={18} /> {g.numero}</span>
-          <span className="acn-dev-selos">
-            {g.situacao === 'aberto' && <Selo familia="neutro" ponto={false}>{ROTULOS_ETAPA_GARANTIA[etapaDaGarantia(g)]}</Selo>}
-            <Selo familia={FAMILIA_SITUACAO[g.situacao]}>{SITUACOES_GARANTIA[g.situacao]}</Selo>
-            <Botao variante="discreto" pequeno icone={mdiLink} aria-label="Copiar o link desta ficha" title="Copiar o link desta ficha para colar numa mensagem ou e-mail" onClick={() => copiarLinkDoRegistroComAviso('sac', 'ficha', g.id, 'da ficha')} />
-          </span>
-        </div>
-        <div className="acn-modal-corpo">
-          {g.situacao === 'encerrado' && <Faixa tom="ok">Atendimento encerrado por {g.encerramento?.por || '—'} em {diaBR(g.encerramento?.em)}. {g.encerramento?.texto}</Faixa>}
-          {estaParada(g, hoje) && <Faixa tom="atencao">Atendimento parado: sem nenhum movimento na ficha há {diasParada(g, hoje)} dias (último: {fraseDoEvento(ultimaMovimentacao(g).evento || {})}). O relatório semanal cobra a partir de {PRAZO_PARADO_DIAS} dias.</Faixa>}
-          {(() => { const passo = proximoPassoDaGarantia(g, hoje); return passo && (
-            <Faixa tom="info" acao={passo.secao ? <Botao pequeno onClick={() => irParaSecao(passo.secao!)}>Ir para a seção</Botao> : undefined}>
-              <strong>Próximo passo:</strong> {passo.texto}.
-            </Faixa>
-          ); })()}
-          {g.situacao === 'cancelado' && <Faixa tom="atencao">Atendimento cancelado. Motivo: {g.motivo_cancelamento || '—'}. Nada foi apagado; quem abriu, o responsável ou a gerência pode reabrir.</Faixa>}
-          <div className="acn-gar-grade">
-            {campo('Cliente', g.cliente_nome)}
-            {campo('Contato', g.cliente_contato)}
-            {campo('Veículo', g.veiculo_nome)}
-            {campo('Placa', g.placa)}
-            {campo('Chassi', g.chassi)}
-            {campo(`Origem: ${ORIGENS_GARANTIA[g.origem_tipo]}`, g.origem_ref)}
-            {campo('Data da ocorrência', diaBR(g.data_ocorrencia))}
-            {campo('Responsável', g.responsavel?.nome)}
-            {campo('Aberto por', `${g.aberto_por_nome} em ${fmtDtHr(g.criado_em)}`)}
-          </div>
-          {campo('Descrição da falha', <span className="acn-gar-texto">{g.descricao_falha}</span>)}
-          {campo('Copiados', (g.copiados || []).map((p: Livre) => p.nome).join(', '))}
-          <SecoesGarantia g={g} currentUser={currentUser} executar={executar} ocupado={ocupado} onGerarOS={onGerarOS} material={material} />
-          <details className="acn-dev-historico" open>
-            <summary>Histórico do atendimento ({(g.historico || []).length})</summary>
-            <ul>
-              {[...(g.historico || [])].reverse().map((e, i: number) => (
-                <li key={i}><span className="acn-ajuda">{fmtDtHr(e.em)} · {e.por}</span><div>{fraseDoEvento(e)}</div></li>
-              ))}
-            </ul>
-          </details>
-        </div>
-        <div className="acn-modal-rodape">
-          {mexe && g.situacao === 'aberto' && <>
-            <Botao icone={mdiPencilOutline} disabled={ocupado} onClick={onEditar}>Editar</Botao>
-            <Botao variante="perigo-sec" icone={mdiCancel} disabled={ocupado} onClick={async () => {
-              const m = await pedirTexto('Motivo do cancelamento (fica no histórico; nada é apagado):');
-              if (!m || !String(m).trim()) return;
-              if (!await confirmar(`Cancelar o atendimento ${g.numero}?`)) return;
-              executar((x: FichaG, agora: string) => cancelarGarantia(x, currentUser, m, agora));
-            }}>Cancelar atendimento</Botao>
-          </>}
-          {conduz && g.situacao === 'aberto' && <div className="acn-gar-encerrar" data-encerrar>
-            {falta.length > 0 && <span className="acn-ajuda">Para encerrar falta: {falta.join('; ')}.</span>}
-            <Botao icone={mdiLockCheckOutline} disabled={ocupado || falta.length > 0} onClick={async () => {
-              const t = await pedirTexto('Texto de fechamento (o que foi feito e como o atendimento terminou):');
-              if (!t || !String(t).trim()) return;
-              if (!await confirmar(`Encerrar o atendimento ${g.numero}? Depois de encerrado ele não recebe mais registros (dá para reabrir).`)) return;
-              executar((x: FichaG, agora: string) => encerrarGarantia(x, currentUser, t, agora, hojeISO()));
-            }}>Encerrar atendimento</Botao>
-          </div>}
-          {(g.situacao === 'cancelado' ? mexe : g.situacao === 'encerrado' && conduz) && <Botao icone={mdiBackupRestore} disabled={ocupado} onClick={async () => {
-            if (!await confirmar(`Reabrir o atendimento ${g.numero}?`)) return;
-            executar((x: FichaG, agora: string) => reabrirGarantia(x, currentUser, agora));
-          }}>Reabrir</Botao>}
-          <Botao variante="primario" onClick={onFechar}>Fechar</Botao>
-        </div>
+  const selos = <>
+    {g.situacao === 'aberto' && <Selo familia="neutro" ponto={false}>{ROTULOS_ETAPA_GARANTIA[etapaDaGarantia(g)]}</Selo>}
+    <Selo familia={FAMILIA_SITUACAO[g.situacao]}>{SITUACOES_GARANTIA[g.situacao]}</Selo>
+  </>;
+  const copiar = <Botao variante="discreto" pequeno icone={mdiLink} aria-label="Copiar o link desta ficha" title="Copiar o link desta ficha para colar numa mensagem ou e-mail" onClick={() => copiarLinkDoRegistroComAviso('sac', 'ficha', g.id, 'da ficha')} />;
+
+  const encerrar = conduz && g.situacao === 'aberto' && <Botao variante="primario" icone={mdiLockCheckOutline} disabled={ocupado || falta.length > 0} onClick={async () => {
+    const t = await pedirTexto('Texto de fechamento (o que foi feito e como o atendimento terminou):');
+    if (!t || !String(t).trim()) return;
+    if (!await confirmar(`Encerrar o atendimento ${g.numero}? Depois de encerrado ele não recebe mais registros (dá para reabrir).`)) return;
+    executar((x: FichaG, agora: string) => encerrarGarantia(x, currentUser, t, agora, hojeISO()));
+  }}>Encerrar atendimento</Botao>;
+  const editar = mexe && g.situacao === 'aberto' && <Botao icone={mdiPencilOutline} disabled={ocupado} onClick={onEditar}>Editar</Botao>;
+  const cancelar = mexe && g.situacao === 'aberto' && <Botao variante="perigo-sec" icone={mdiCancel} disabled={ocupado} onClick={async () => {
+    const m = await pedirTexto('Motivo do cancelamento (fica no histórico; nada é apagado):');
+    if (!m || !String(m).trim()) return;
+    if (!await confirmar(`Cancelar o atendimento ${g.numero}?`)) return;
+    executar((x: FichaG, agora: string) => cancelarGarantia(x, currentUser, m, agora));
+  }}>Cancelar atendimento</Botao>;
+  const reabrir = (g.situacao === 'cancelado' ? mexe : g.situacao === 'encerrado' && conduz) && <Botao icone={mdiBackupRestore} disabled={ocupado} onClick={async () => {
+    if (!await confirmar(`Reabrir o atendimento ${g.numero}?`)) return;
+    executar((x: FichaG, agora: string) => reabrirGarantia(x, currentUser, agora));
+  }}>Reabrir</Botao>;
+  const passo = proximoPassoDaGarantia(g, hoje);
+  const historico = Array.isArray(g.historico) ? g.historico : [];
+
+  const conteudo = (
+    <div ref={raiz} className="acn-garv-ficha">
+      {passo && (
+        <FaixaVn tom="info" titulo="Próximo passo" acao={passo.secao ? <Botao pequeno onClick={() => irParaSecao(passo.secao!, raiz.current)}>Ir para a seção</Botao> : undefined}>{comInicialMaiuscula(passo.texto)}.</FaixaVn>
+      )}
+      {g.situacao === 'encerrado' && <FaixaVn tom="bom" titulo={`Atendimento encerrado por ${g.encerramento?.por || '—'} em ${diaBR(g.encerramento?.em)}`}>{g.encerramento?.texto}</FaixaVn>}
+      {g.situacao === 'cancelado' && <FaixaVn tom="atencao" titulo={`Atendimento cancelado. Motivo: ${g.motivo_cancelamento || '—'}`}>Nada foi apagado; quem abriu, o responsável ou a gerência pode reabrir.</FaixaVn>}
+      {estaParada(g, hoje) && <FaixaVn tom="atencao" titulo={`Atendimento parado: sem nenhum movimento na ficha há ${diasParada(g, hoje)} dias`}>Último: {fraseDoEvento(ultimaMovimentacao(g).evento || {})}. O relatório semanal cobra a partir de {PRAZO_PARADO_DIAS} dias.</FaixaVn>}
+      {conduz && g.situacao === 'aberto' && falta.length > 0 && <p className="acn-ajuda acn-garv-falta" data-encerrar>Para encerrar falta: {falta.join('; ')}.</p>}
+      <DadosVn dados={[
+        { rotulo: 'Data da ocorrência', valor: diaBR(g.data_ocorrencia) },
+        { rotulo: 'Placa', valor: g.placa || '—' },
+        { rotulo: `Origem: ${ORIGENS_GARANTIA[g.origem_tipo]}`, valor: g.origem_ref || '—' },
+        { rotulo: 'Responsável', valor: g.responsavel?.nome || '—' },
+      ]} />
+      <div className="acn-pcp-duas">
+        <ParteVn titulo="Cliente e veículo"><div className="acn-pcp-caixa">
+          <LinhaVn nome="Cliente">{g.cliente_nome || '—'}</LinhaVn>
+          <LinhaVn nome="Contato">{g.cliente_contato || '—'}</LinhaVn>
+          <LinhaVn nome="Veículo">{g.veiculo_nome || '—'}</LinhaVn>
+          <LinhaVn nome="Chassi">{g.chassi || '—'}</LinhaVn>
+          <LinhaVn nome="Aberto por">{g.aberto_por_nome} em {fmtDtHr(g.criado_em ?? '')}</LinhaVn>
+          <LinhaVn nome="Copiados">{(Array.isArray(g.copiados) ? g.copiados as Participante[] : []).map(p => p.nome).join(', ') || '—'}</LinhaVn>
+        </div></ParteVn>
+        <ParteVn titulo="Descrição da falha"><div className="acn-pcp-caixa acn-gar-texto">{g.descricao_falha || '—'}</div></ParteVn>
       </div>
+      <SecoesGarantia g={g} currentUser={currentUser} executar={executar} ocupado={ocupado} onGerarOS={onGerarOS} material={material} />
+      <details className="acn-garv-secao acn-garv-historico" open>
+        <summary className="acn-garv-cab"><h3>Histórico do atendimento ({historico.length})</h3></summary>
+        <ul>
+          {[...historico].reverse().map((e, i: number) => (
+            <li key={i}><span className="acn-ajuda">{fmtDtHr(e.em)} · {e.por}</span><div>{fraseDoEvento(e)}</div></li>
+          ))}
+        </ul>
+      </details>
     </div>
   );
+
+  const sub = [g.cliente_nome, g.veiculo_nome].filter(Boolean).join(' · ');
+  if (onFechar) return (
+    <JanelaVn className="acn-garv-janela" titulo={g.numero} nome={`Atendimento ${g.numero}`} selos={selos} sub={sub} acoes={copiar} onFechar={onFechar}
+      rodape={<>{encerrar}{editar}{reabrir}{cancelar}<Botao onClick={onFechar}>Fechar</Botao></>}>{conteudo}</JanelaVn>
+  );
+  return <>
+    <TituloVn selos={selos} sub={sub} acoes={copiar}>{g.numero}</TituloVn>
+    {(encerrar || editar || reabrir || cancelar) && <AcoesVn fim={cancelar}>{encerrar}{editar}{reabrir}</AcoesVn>}
+    {conteudo}
+  </>;
 }
 
 // ─── A aba ──────────────────────────────────────────────────────────────────────────────────────────────────────
 // `onGerarOS` (S1 do PLANO_SAC_FLUXO.md, 27/10/2026): só vem quando a aba está dentro do SAC; é ele que abre a Nova OS preenchida com a ficha. Sem ele a ficha não mostra o botão.
-export default function GarantiaTab({ currentUser, onGerarOS }: Livre) {
+const CHAVE_VISAO = 'acn_garantia_visao';
+export default function GarantiaTab({ currentUser, onGerarOS, agenda }: { currentUser: UsuarioLogado; onGerarOS?: (g: FichaG) => void; /** a agenda do SAC: em cima da Tabela e, na Lista, ao lado enquanto nada foi escolhido */ agenda?: React.ReactNode }) {
+  const [ver, setVer] = useState<'lista' | 'tabela'>(() => { try { return localStorage.getItem(CHAVE_VISAO) === 'tabela' ? 'tabela' : 'lista'; } catch { return 'lista'; } });
+  const mudarVisao = (v: string) => { try { localStorage.setItem(CHAVE_VISAO, v); } catch { /* sem armazenamento: vale só agora */ } setVer(v === 'tabela' ? 'tabela' : 'lista'); setDetalheId(null); };
   const [lista, setLista] = useState<FichaG[] | null>(null);
   const [erro, setErro] = useState('');
   const [filtro, setFiltro] = useState('aberto');
@@ -407,10 +422,22 @@ export default function GarantiaTab({ currentUser, onGerarOS }: Livre) {
 
   // 26/11/2026 (plano de endereços e rotas, Fase 6): a ficha aberta tem endereço próprio, `#/sac/ficha/<código>` (F5, Voltar, Avançar e link colado abrem a mesma ficha). A regra de quem pode ver
   // a ficha vale na leitura: ficha de outra pessoa responde como se não existisse (uma só mensagem: "não a encontrei, ou você não tem acesso"). Com a janela de edição por cima, a ficha continua aberta.
+  // olhar várias fichas seguidas na Lista conta como um passo só no Voltar; a lista já tem a ficha na mão, então o endereço novo a abre sem reler o banco (uso único)
+  const trocaDaLista = useRef<FichaG | null>(null);
+  const escolher = (id: string | null) => {
+    const g = id ? (lista || []).find(x => x.id === id) : null;
+    if (g && detalhe && registroDaTelaNoEndereco(enderecoAtual(), 'sac')?.tipo === 'ficha') {
+      trocaDaLista.current = g;
+      irParaEndereco(montarEnderecoDoRegistroDaTela('sac', 'ficha', g.id), { substituir: true });
+    } else setDetalheId(id);
+  };
   useRegistroNoEndereco({
     tela: 'sac', tipo: 'ficha', rotulo: 'a ficha de garantia',
     aberto: detalhe ? String(detalhe.id) : null,
     ler: async (chave) => {
+      const daLista = trocaDaLista.current;
+      trocaDaLista.current = null;
+      if (daLista && String(daLista.id) === chave) return { registro: daLista, erro: '' };
       const r = await lerPorCodigo(supabase.from(TABELA).select('*').eq('id', chave).maybeSingle());
       return r.registro && !podeVerGarantia(r.registro, currentUser) ? { registro: null, erro: '' } : r;
     },
@@ -418,79 +445,97 @@ export default function GarantiaTab({ currentUser, onGerarOS }: Livre) {
     fechar: () => { setDetalheId(null); setJanela(j => (j && j.modo === 'editar' ? null : j)); },
   });
 
+
+  const hoje = hojeISO();
+  const aviso = lista === null && !erro ? <div className="acn-empty">Carregando…</div>
+    : lista === null || filtradas.length > 0 ? null : (
+      <div className="acn-empty">
+        {busca.trim() ? 'Nenhum atendimento com essa busca.' : filtro === 'aberto' ? 'Nenhum atendimento aberto para você.' : 'Nenhum atendimento nesse filtro.'}
+        {!abre && <div className="acn-ajuda">Você vê os atendimentos que abriu, em que é o responsável ou em que é copiado.</div>}
+      </div>
+    );
+  const seloParada = (g: FichaG) => estaParada(g, hoje) && <Selo familia="atencao" ponto={false} title="Sem nenhum movimento na ficha">Parado há {diasParada(g, hoje)} d</Selo>;
+  const situacao = (g: FichaG) => <Selo familia={FAMILIA_SITUACAO[g.situacao]}>{SITUACOES_GARANTIA[g.situacao]}</Selo>;
+  const proximo = (g: FichaG) => g.situacao === 'aberto' ? proximoPassoDaGarantia(g, hoje)?.texto : '';
+  // a ficha aberta que o filtro não traz (um link, a que acabou de ser encerrada) continua à vista, num grupo no alto
+  const foraDoFiltro = !!detalhe && !filtradas.some(g => g.id === detalhe.id);
+  const ficha = (g: FichaG, naJanela: boolean) => (
+    <DetalheGarantia key={g.id} g={g} currentUser={currentUser} onFechar={naJanela ? () => setDetalheId(null) : undefined} onMudou={carregar} onEditar={() => setJanela({ modo: 'editar', g })}
+      onGerarOS={onGerarOS ? async x => { if (!await podeSairDoDetalhe()) return; setDetalheId(null); onGerarOS(x); } : undefined} />
+  );
+
   return (
-    <div>
-      <div className="sec-card">
-        <div className="sec-hdr">
-          <span className="acn-dev-titulo"><Icone path={mdiShieldCheckOutline} size={16} /> Atendimentos em garantia {lista && <>({filtradas.length})</>}</span>
-          <span className="acn-dev-selos">
-            {podeVerRelatorioGarantia(currentUser) && <Botao pequeno icone={mdiFileChartOutline} disabled={!lista} onClick={() => setRelatorio(true)}>Relatório semanal</Botao>}
-            {abre && <Botao variante="primario" pequeno icone={mdiPlus} onClick={() => setJanela({ modo: 'novo' })}>Novo atendimento</Botao>}
-          </span>
-        </div>
-        <div className="acn-filtros">
-          <Chips rotulo="Situação" ativo={filtro} onChange={setFiltro} itens={[
-            { id: 'aberto', rotulo: 'Abertos', contagem: lista ? conta('aberto') : null },
-            { id: 'encerrado', rotulo: 'Encerrados', contagem: lista ? conta('encerrado') : null },
-            { id: 'cancelado', rotulo: 'Cancelados', contagem: lista ? conta('cancelado') : null },
-            { id: 'todos', rotulo: 'Todos', contagem: lista ? base.length : null },
-          ]} />
-          <Chips rotulo="Ordem" ativo={ordem} onChange={setOrdem} itens={[{ id: 'parados', rotulo: 'Mais parados primeiro' }, { id: 'recentes', rotulo: 'Mais recentes' }]} />
-          <label className="acn-dev-busca">
-            <Icone path={mdiMagnify} size={16} />
-            <input className="acn-input" aria-label="Buscar atendimento" placeholder="Buscar por número, cliente, placa, OP…" value={busca} onChange={e => setBusca(e.target.value)} />
-          </label>
-        </div>
+    <>
+      <div className="acn-pcp-topo" data-aberta={ver === 'lista' && detalhe ? '' : undefined}>
+        <BarraVn direita={<>
+          <VisaoVn ativo={ver} onChange={mudarVisao} itens={[{ id: 'lista', rotulo: 'Lista' }, { id: 'tabela', rotulo: 'Tabela' }]} />
+          {podeVerRelatorioGarantia(currentUser) && <Botao icone={mdiFileChartOutline} disabled={!lista} onClick={() => setRelatorio(true)}>Relatório semanal</Botao>}
+          {abre && <Botao variante="primario" icone={mdiPlus} onClick={() => setJanela({ modo: 'novo' })}>Novo atendimento</Botao>}
+        </>}>
+          <BuscaVn valor={busca} onChange={setBusca} dica="Buscar por número, cliente, placa, OP…" aria-label="Buscar atendimento" />
+          <div className="acn-filtros">
+            <Chips rotulo="Situação" ativo={filtro} onChange={setFiltro} itens={[
+              { id: 'aberto', rotulo: 'Abertos', contagem: lista ? conta('aberto') : null },
+              { id: 'encerrado', rotulo: 'Encerrados', contagem: lista ? conta('encerrado') : null },
+              { id: 'cancelado', rotulo: 'Cancelados', contagem: lista ? conta('cancelado') : null },
+              { id: 'todos', rotulo: 'Todos', contagem: lista ? base.length : null },
+            ]} />
+            <Chips className="acn-pcp-ordem" rotulo="Ordem" ativo={ordem} onChange={setOrdem} itens={[{ id: 'parados', rotulo: 'Mais parados primeiro' }, { id: 'recentes', rotulo: 'Mais recentes' }]} />
+          </div>
+        </BarraVn>
+      </div>
+      <div className="acn-pcp-faixas acn-cad-faixas">
+        {erro && (
+          <Faixa tom="erro" acao={<Botao pequeno icone={mdiRefresh} onClick={carregar}>Tentar de novo</Botao>}>
+            Não foi possível ler os atendimentos ({erro}). Isso não quer dizer que não existam atendimentos.
+          </Faixa>
+        )}
       </div>
 
-      {erro && (
-        <Faixa tom="erro" acao={<Botao pequeno icone={mdiRefresh} onClick={carregar}>Tentar de novo</Botao>}>
-          Não foi possível ler os atendimentos ({erro}). Isso não quer dizer que não existam atendimentos.
-        </Faixa>
+      {ver === 'lista' ? (
+        <ListaDetalhe<FichaG> itens={foraDoFiltro ? [detalhe!, ...filtradas] : filtradas} chave={g => g.id} escolhido={detalhe ? detalhe.id : null} onEscolher={escolher} rotulo="lista de atendimentos"
+          grupos={foraDoFiltro ? [{ id: 'aberta', rotulo: 'Aberta agora' }, { id: 'lista', rotulo: 'Atendimentos' }] : undefined} grupoDe={g => (g.id === detalhe?.id ? 'aberta' : 'lista')}
+          aviso={aviso ?? undefined} avisoFora={null}
+          semEscolha={<div className="acn-garv-inicio">{agenda}<p>Escolha um atendimento da lista para ver a ficha: avaliação, fornecedor, custos, autorizações, peças e histórico.</p></div>}
+          linha={g => <ItemVn codigo={g.numero} selo={seloParada(g) || situacao(g)} titulo={g.cliente_nome}
+            sub={[g.veiculo_nome, g.placa || g.chassi, g.responsavel?.nome].filter(Boolean).join(' · ')}
+            extra={<small className="acn-garv-proximo">{proximo(g) ? <>Próximo: {proximo(g)}</> : g.descricao_falha}</small>} />}
+          detalhe={daLista => ficha(detalhe && detalhe.id === daLista.id ? detalhe : daLista, false)} />
+      ) : (
+        <div className="acn-garv-pagina">
+          {agenda}
+          {aviso ?? (lista !== null && (
+            <div className="acn-rolagem">
+              <table className="acn-tabela acn-densa acn-garv-tabela">
+                <thead><tr><th>Número</th><th>Cliente</th><th>Veículo</th><th>Placa / chassi</th><th>Origem</th><th>Falha</th><th>Ocorrência</th><th>Responsável</th><th>Etapa e próximo passo</th><th>Situação</th></tr></thead>
+                <tbody>
+                  {filtradas.map(g => (
+                    <tr key={g.id} className="acn-gar-linha" {...comoBotao(() => setDetalheId(g.id))}>
+                      <td><b>{g.numero}</b></td>
+                      <td>{g.cliente_nome}</td>
+                      <td>{g.veiculo_nome}</td>
+                      <td>{g.placa || g.chassi}</td>
+                      <td>{ORIGENS_GARANTIA[g.origem_tipo]}: {g.origem_ref}</td>
+                      <td className="acn-gar-falha" title={g.descricao_falha}>{g.descricao_falha}</td>
+                      <td>{diaBR(g.data_ocorrencia)}</td>
+                      <td>{g.responsavel?.nome}</td>
+                      <td>{g.situacao === 'aberto' ? <>{ROTULOS_ETAPA_GARANTIA[etapaDaGarantia(g)]}<small>Próximo: {proximo(g)}</small></> : '—'}{seloParada(g)}</td>
+                      <td>{situacao(g)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </div>
       )}
 
-      {lista === null && !erro ? <div className="acn-empty">Carregando…</div>
-        : lista === null ? null
-          : filtradas.length === 0 ? (
-            <div className="acn-empty">
-              {busca.trim() ? 'Nenhum atendimento com essa busca.' : filtro === 'aberto' ? 'Nenhum atendimento aberto para você.' : 'Nenhum atendimento nesse filtro.'}
-              {!abre && <div className="acn-ajuda">Você vê os atendimentos que abriu, em que é o responsável ou em que é copiado.</div>}
-            </div>
-          ) : (
-            <div className="sec-card">
-              <div className="sec-body acn-gar-tabela">
-                <table className="acn-tabela acn-densa">
-                  <thead><tr><th>Número</th><th>Cliente</th><th>Veículo</th><th>Placa / chassi</th><th>Origem</th><th>Falha</th><th>Ocorrência</th><th>Responsável</th><th>Etapa e próximo passo</th><th>Situação</th></tr></thead>
-                  <tbody>
-                    {filtradas.map(g => (
-                      <tr key={g.id} className="acn-gar-linha" tabIndex={0} role="button" onClick={() => setDetalheId(g.id)}
-                        onKeyDown={e => { if (e.key === 'Enter') setDetalheId(g.id); }}>
-                        <td><strong>{g.numero}</strong></td>
-                        <td>{g.cliente_nome}</td>
-                        <td>{g.veiculo_nome}</td>
-                        <td>{g.placa || g.chassi}</td>
-                        <td>{ORIGENS_GARANTIA[g.origem_tipo]}: {g.origem_ref}</td>
-                        <td className="acn-gar-falha">{g.descricao_falha}</td>
-                        <td>{diaBR(g.data_ocorrencia)}</td>
-                        <td>{g.responsavel?.nome}</td>
-                        <td>{g.situacao === 'aberto' ? <><div>{ROTULOS_ETAPA_GARANTIA[etapaDaGarantia(g)]}</div><div className="acn-fraco">Próximo: {proximoPassoDaGarantia(g, hojeISO())?.texto}</div></> : '—'}{estaParada(g, hojeISO()) && <> <Selo familia="atencao" ponto={false} title="Sem nenhum movimento na ficha">Parado há {diasParada(g, hojeISO())} d</Selo></>}</td>
-                        <td><Selo familia={FAMILIA_SITUACAO[g.situacao]}>{SITUACOES_GARANTIA[g.situacao]}</Selo></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-      {detalhe && !janela && (
-        <DetalheGarantia g={detalhe} currentUser={currentUser} onFechar={() => setDetalheId(null)} onMudou={carregar} onEditar={() => setJanela({ modo: 'editar', g: detalhe })} onGerarOS={onGerarOS ? (x: unknown) => { setDetalheId(null); onGerarOS(x); } : undefined} />
-      )}
+      {ver === 'tabela' && detalhe && !janela && ficha(detalhe, true)}
       {relatorio && <GarantiaRelatorioTela fichas={lista || []} currentUser={currentUser} onFechar={() => setRelatorio(false)} />}
       {janela && (
         <JanelaGarantia modo={janela.modo} inicial={janela.g} currentUser={currentUser} onFechar={() => setJanela(null)}
           onGravou={async (id: string) => { await carregar(); if (id) setDetalheId(id); }} />
       )}
-    </div>
+    </>
   );
 }

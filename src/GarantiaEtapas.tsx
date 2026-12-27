@@ -11,7 +11,7 @@ import { bancoGarantia as supabase } from './banco';
 import { lerValorDigitado } from './LerValor';
 import { ColaboradorSelect } from './ColaboradorSelect';
 import { ModalSolicitarCompra } from './SolicitacaoCompra';
-import Icone from './Icone';
+import { Secao } from './GarantiaVn';
 import { Botao, Selo, Faixa, hojeISO, diaBR, diaISO, diasAtraso } from './Interface';
 import {
   COBERTURAS_GARANTIA, DECISOES_FORNECEDOR, podeConduzirGarantia, bloqueioForaDaGarantia, apoioDeCobertura, fornecedorLiberado, podePedirPeca,
@@ -33,24 +33,6 @@ import type { RegistroG } from './GarantiaDominio';
 
 const fmtDtHr = (d: string) => (d ? new Date(d).toLocaleString('pt-BR') : '—');
 const brl = (v: unknown) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-
-// `recolhida` (M6, 03/11/2026): a etapa já cumprida fica fechada, só com o título e o selo; um clique abre. Sem a propriedade a seção é a de sempre (aberta, sem seta).
-function Secao({ id, titulo, selo, children, recolhida }: Livre) {
-  if (recolhida === undefined) return (
-    <div className="acn-gar-secao" data-secao={id}>
-      <div className="acn-gar-secao-cab"><div className="acn-pdp-rotulo">{titulo}</div>{selo}</div>
-      {children}
-    </div>
-  );
-  return (
-    <div className="acn-gar-secao" data-secao={id}>
-      <details open={!recolhida} className="acn-gar-secao-det">
-        <summary className="acn-gar-secao-cab"><div className="acn-pdp-rotulo">{titulo}</div>{selo}</summary>
-        <div className="acn-gar-secao-corpo">{children}</div>
-      </details>
-    </div>
-  );
-}
 
 /** A frase do apoio de cobertura (a garantia da OP contra o dia da falha). */
 function FraseApoio({ apoio }: Livre) {
