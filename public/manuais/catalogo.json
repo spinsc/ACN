@@ -815,5 +815,20 @@
       }
     ],
     "caminho": "manuais/logistica/index.html"
+  },
+  {
+    "id": "compras",
+    "setor": "Compras",
+    "titulo": "Manual do Compras",
+    "descricao": "Passo a passo do caminho de uma compra, com fotos: como pedir, o quadro do Compras, a Mesa de Cotações, a aprovação, a compra com a data de cada fornecedor, devoluções e cancelamentos, fornecedores e estoque comparado.",
+    "ordem": 12,
+    "atualizadoEm": "2026-12-27",
+    "mudancas": [
+      {
+        "data": "2026-12-27",
+        "texto": "Manual criado, com 18 fotos de dados inventados: o pedido, o quadro, a Mesa de Cotações, a aprovação, a compra, as devoluções, os fornecedores e o estoque comparado."
+      }
+    ],
+    "caminho": "manuais/compras/index.html"
   }
 ]

@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manual do Compras</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<style>
+:root{
+  --bg:#f3f4f6; --painel:#ffffff; --fg:#14222b; --suave:#52606b; --linha:#d8e0e5;
+  --cor:#0f5f78; --cor-forte:#0b4c61; --cor-clara:#e7f2f5; --na-cor:#ffffff;
+  --dica-bg:#e7f2f5; --dica-bd:#0f5f78; --atencao-bg:#fbe3e2; --atencao-bd:#b3221f; --nota-bg:#fff4d6; --nota-bd:#c98a0c;
+  --codigo:#e8edf0; --sombra:0 1px 2px rgba(10,24,30,.08);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c1121; --painel:#1e293b; --fg:#f1f5f9; --suave:#9fb0c3; --linha:#334155;
+  --cor:#7ecbe2; --cor-forte:#a9deee; --cor-clara:#17364a; --na-cor:#0c1121;
+  --dica-bg:#17364a; --dica-bd:#7ecbe2; --atencao-bg:#4a1c1f; --atencao-bd:#d9544d; --nota-bg:#3a2d12; --nota-bd:#c98a0c;
+  --codigo:#334155; --sombra:none;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1121; --painel:#1e293b; --fg:#f1f5f9; --suave:#9fb0c3; --linha:#334155;
+  --cor:#7ecbe2; --cor-forte:#a9deee; --cor-clara:#17364a; --na-cor:#0c1121;
+  --dica-bg:#17364a; --dica-bd:#7ecbe2; --atencao-bg:#4a1c1f; --atencao-bd:#d9544d; --nota-bg:#3a2d12; --nota-bd:#c98a0c;
+  --codigo:#334155; --sombra:none;
+  color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;margin:0;
+  padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.pagina{display:grid;grid-template-columns:minmax(0,1fr);gap:32px;max-width:1180px;margin:0 auto;padding-block:24px 64px}
+@media(min-width:960px){.pagina{grid-template-columns:270px minmax(0,1fr);gap:48px}}
+nav.sum{min-width:0}
+@media(min-width:960px){nav.sum{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;padding-right:8px}}
+nav.sum h2{font:700 13px/1.2 "IBM Plex Sans","Segoe UI",sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--suave);margin:0 0 10px}
+nav.sum ul{list-style:none;margin:0;padding:0}
+nav.sum li.parte-sum{margin:0 0 8px}
+nav.sum li.parte-sum>a{display:block;font-weight:700;color:var(--fg);padding:6px 0;text-decoration:none}
+nav.sum li.parte-sum>a span{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--cor)}
+nav.sum li.parte-sum>ul{border-left:2px solid var(--linha);margin-left:2px}
+nav.sum li li a{display:block;font-size:14px;line-height:1.35;color:var(--suave);text-decoration:none;padding:5px 0 5px 12px}
+@media(pointer:coarse){nav.sum li li a{padding-block:10px}}
+nav.sum li li a:hover,nav.sum a.atual{color:var(--cor)}
+nav.sum a.atual{font-weight:700}
+@media(max-width:959px){
+  nav.sum details>summary{cursor:pointer;font-weight:700;padding:10px 14px;background:var(--painel);border:1px solid var(--linha);border-radius:10px}
+  nav.sum .conteudo{padding:12px 4px 0}
+}
+@media(min-width:960px){nav.sum details>summary{display:none}}
+main{min-width:0}
+.capa{padding:28px 0 8px}
+.capa .selo{display:inline-block;font:700 12px/1 "IBM Plex Sans","Segoe UI",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--cor-forte);background:var(--cor-clara);padding:6px 10px;border-radius:6px}
+.capa h1.titulo{font:700 clamp(28px,4.6vw,40px)/1.15 "IBM Plex Sans","Segoe UI",sans-serif;margin:14px 0 10px;padding:0;border:0;text-wrap:balance;letter-spacing:-.02em}
+.capa p{color:var(--suave);max-width:60ch;margin:0}
+.embutido .imprimir{display:none}
+.tema{float:right;margin-left:8px;min-height:40px;background:var(--painel);color:var(--cor);border:2px solid var(--cor);border-radius:8px;padding:0 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+h1,h2,h3,h4{font-family:"IBM Plex Sans","Segoe UI",sans-serif;line-height:1.2;text-wrap:balance}
+main h1{font-size:clamp(24px,3.6vw,32px);font-weight:700;margin:60px 0 18px;padding-top:24px;border-top:4px solid var(--cor);letter-spacing:-.015em}
+main h1 .parte{display:block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--cor);font-weight:700;margin-bottom:6px}
+main h2{font-size:clamp(20px,2.8vw,25px);font-weight:700;margin:52px 0 12px}
+main h3{font-size:20px;font-weight:700;margin:34px 0 8px;color:var(--cor-forte)}
+main h4{font-size:17px;margin:24px 0 6px}
+p{margin:0 0 14px;max-width:72ch}
+a{color:var(--cor);text-underline-offset:2px}
+code{background:var(--codigo);padding:1px 6px;border-radius:5px;font-size:.92em}
+hr{border:0;border-top:1px solid var(--linha);margin:36px 0}
+figure{margin:18px 0 22px;max-width:100%}
+figure img,li>img,p>img{display:block;max-width:100%;height:auto;border:1px solid var(--linha);border-radius:10px;box-shadow:var(--sombra);background:#fff;cursor:zoom-in}
+li>img{margin:10px 0 6px}
+figcaption{font-size:14px;color:var(--suave);margin-top:6px}
+ol.passos,ul.lista{margin:0 0 16px;padding:0;max-width:78ch}
+ul.lista{list-style:none}
+ul.lista>li{position:relative;padding-left:22px;margin:6px 0}
+ul.lista>li::before{content:"";position:absolute;left:4px;top:.7em;width:7px;height:7px;border-radius:50%;background:var(--cor)}
+ol.passos{list-style:none;counter-reset:p}
+ol.passos>li{counter-increment:p;position:relative;padding:2px 0 10px 46px;margin:0}
+ol.passos>li::before{content:counter(p);position:absolute;left:0;top:1px;width:32px;height:32px;border-radius:50%;background:var(--cor);color:var(--na-cor);font:700 15px/32px "IBM Plex Sans","Segoe UI",sans-serif;text-align:center}
+ol.passos ul.lista{margin:6px 0 4px}
+ol.fluxo{list-style:none;counter-reset:f;display:flex;flex-wrap:wrap;gap:8px 0;margin:14px 0 20px;padding:0}
+ol.fluxo li{counter-increment:f;display:flex;align-items:center;background:var(--painel);border:1px solid var(--linha);border-radius:8px;padding:6px 11px;font-size:14.5px;line-height:1.3;box-shadow:var(--sombra);min-width:0}
+ol.fluxo li:not(:last-child)::after{content:"→";color:var(--cor);font-weight:700;margin:0 0 0 11px;position:absolute;transform:translateX(calc(100% + 0px));display:none}
+ol.fluxo li{margin-right:22px;position:relative}
+ol.fluxo li:not(:last-child)::before{content:"›";position:absolute;right:-17px;top:50%;transform:translateY(-52%);color:var(--cor);font-weight:800;font-size:22px}
+.caixa{margin:16px 0 20px;padding:12px 16px 12px 16px;border-left:5px solid var(--nota-bd);background:var(--nota-bg);border-radius:0 10px 10px 0;max-width:78ch}
+.caixa.dica{border-color:var(--dica-bd);background:var(--dica-bg)}
+.caixa.atencao{border-color:var(--atencao-bd);background:var(--atencao-bg)}
+.caixa strong:first-child{display:inline-block;margin-right:2px}
+.tabela{overflow-x:auto;margin:14px 0 22px;border:1px solid var(--linha);border-radius:10px;background:var(--painel)}
+table{border-collapse:collapse;width:100%;font-size:15.5px;line-height:1.45}
+th{text-align:left;background:var(--cor-clara);color:var(--cor-forte);font:700 13px/1.2 "IBM Plex Sans","Segoe UI",sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:10px 14px;white-space:nowrap}
+td{padding:10px 14px;border-top:1px solid var(--linha);vertical-align:top;min-width:120px}
+tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--cor-clara) 28%,transparent)}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;padding:16px;z-index:50;cursor:zoom-out}
+.zoom.on{display:flex}
+.zoom img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
+@media print{
+  :root,:root:not([data-theme="light"]),:root[data-theme="dark"]{--bg:#fff; --painel:#ffffff; --fg:#14222b; --suave:#52606b; --linha:#d8e0e5;--cor:#0f5f78; --cor-forte:#0b4c61; --cor-clara:#e7f2f5; --na-cor:#ffffff;--dica-bg:#e7f2f5; --dica-bd:#0f5f78; --atencao-bg:#fbe3e2; --atencao-bd:#b3221f; --nota-bg:#fff4d6; --nota-bd:#c98a0c;--codigo:#e8edf0; --sombra:none;color-scheme:light}
+  body{font-size:11.5pt;padding:0}
+  .pagina{display:block;padding:0}
+  nav.sum,.tema{display:none}
+  main h1{break-before:page;margin-top:0}
+  main h2,main h3{break-after:avoid}
+  figure,li,.caixa,tr{break-inside:avoid}
+  img{max-height:20cm;box-shadow:none!important}
+  .capa{break-after:page;padding-top:30%}
+}
+@media(max-width:600px){body{font-size:16px}ol.passos>li{padding-left:42px}td{min-width:96px}}
+</style></head><body>
+<div class="pagina">
+<nav class="sum"><details open><summary>Sumário</summary><div class="conteudo"><h2>Sumário</h2><ul><li class="parte-sum"><a href="#pedir-uma-compra"><span>Parte 1</span>Pedir uma compra</a><ul><li><a href="#de-onde-se-pede">De onde se pede</a></li><li><a href="#o-que-preencher">O que preencher</a></li><li><a href="#acompanhar-o-seu-pedido">Acompanhar o seu pedido</a></li><li><a href="#quando-o-compras-devolve">Quando o Compras devolve</a></li><li><a href="#cancelar">Cancelar</a></li></ul></li><li class="parte-sum"><a href="#a-tela-do-compras"><span>Parte 2</span>A tela do Compras</a><ul><li><a href="#as-colunas">As colunas</a></li><li><a href="#achar-o-que-interessa">Achar o que interessa</a></li><li><a href="#os-selos">Os selos</a></li><li><a href="#o-que-o-sistema-cobra">O que o sistema cobra</a></li><li><a href="#demandas-e-histórico">Demandas e histórico</a></li></ul></li><li class="parte-sum"><a href="#cotar-e-aprovar"><span>Parte 3</span>Cotar e aprovar</a><ul><li><a href="#começar">Começar</a></li><li><a href="#a-mesa-de-cotações">A Mesa de Cotações</a></li><li><a href="#comparar-preços">Comparar preços</a></li><li><a href="#aprovar">Aprovar</a></li><li><a href="#vários-itens-vários-fornecedores">Vários itens, vários fornecedores</a></li></ul></li><li class="parte-sum"><a href="#comprar-e-acompanhar"><span>Parte 4</span>Comprar e acompanhar</a><ul><li><a href="#confirmar-a-compra">Confirmar a compra</a></li><li><a href="#coletas">Coletas</a></li><li><a href="#o-resumo-do-pedido">O Resumo do pedido</a></li><li><a href="#mudou-a-data">Mudou a data</a></li><li><a href="#o-recebimento">O recebimento</a></li></ul></li><li class="parte-sum"><a href="#devolver-cancelar-e-voltar"><span>Parte 5</span>Devolver, cancelar e voltar</a><ul><li><a href="#devolver-ao-solicitante">Devolver ao solicitante</a></li><li><a href="#cancelar-um-item">Cancelar um item</a></li><li><a href="#descartar">Descartar</a></li><li><a href="#voltar-uma-etapa">Voltar uma etapa</a></li></ul></li><li class="parte-sum"><a href="#fornecedores-e-as-outras-abas"><span>Parte 6</span>Fornecedores e as outras abas</a><ul><li><a href="#fornecedores">Fornecedores</a></li><li><a href="#estoque-comparado">Estoque comparado</a></li><li><a href="#notas-de-entrada-e-mercado-livre">Notas de entrada e Mercado Livre</a></li></ul></li><li class="parte-sum"><a href="#dúvidas-comuns"><span>Parte 7</span>Dúvidas comuns</a><ul><li><a href="#pedi-uma-compra-onde-vejo">Pedi uma compra. Onde vejo?</a></li><li><a href="#não-consigo-mudar-os-itens-do-meu-pedido">Não consigo mudar os itens do meu pedido</a></li><li><a href="#não-consigo-aprovar">Não consigo aprovar</a></li><li><a href="#o-fornecedor-não-aparece-na-cotação">O fornecedor não aparece na cotação</a></li><li><a href="#o-pedido-não-chega-na-logística">O pedido não chega na Logística</a></li><li><a href="#a-compra-chegou-e-continua-em-comprado">A compra chegou e continua em Comprado</a></li><li><a href="#posso-apagar-um-pedido">Posso apagar um pedido?</a></li></ul></li><li class="parte-sum"><a href="#historico-do-manual"><span>Fim</span>Histórico deste manual</a></li></ul></div></details></nav>
+<main>
+<header class="capa">
+  <button class="tema" type="button">Claro / escuro</button>
+  <button class="tema imprimir" type="button">Imprimir / salvar em PDF</button>
+  <span class="selo">ACN Sinal Verde · Compras</span>
+  <h1 class="titulo">Manual do Compras</h1>
+  <p>Passo a passo do caminho de uma compra, com fotos: como pedir, o quadro do Compras, a Mesa de Cotações, a aprovação, a compra com a data de cada fornecedor, devoluções e cancelamentos, fornecedores e estoque comparado. Atualizado em 27/12/2026.</p>
+</header><h1 id="pedir-uma-compra"><span class="parte">Parte 1</span>Pedir uma compra</h1>
+<h2 id="de-onde-se-pede">De onde se pede</h2>
+<p>Toda compra da empresa vira um <strong>pedido no quadro do Compras</strong>, venha de onde vier. Peça pelo lugar do assunto, que o pedido já nasce ligado a ele:</p>
+<ul class="lista"><li>na janela da <strong>OP</strong>, no botão <strong>Solicitar compra</strong>;</li><li>na <strong>OS do SAC</strong>, no <strong>card do CRM</strong>, na <strong>licitação</strong> e na <strong>ficha de garantia</strong>;</li><li>sem processo nenhum, em <strong>Demandas gerais</strong>, escolhendo o setor <strong>Compras</strong>.</li></ul>
+<p>Há também os pedidos que o próprio sistema abre: a <strong>falta de material de uma OP</strong> e a <strong>reposição de estoque</strong>.</p>
+<ol class="fluxo"><li>Alguém pede</li><li>O Compras cota</li><li>É aprovado</li><li>O Compras compra</li><li>A Logística recebe</li></ol>
+<h2 id="o-que-preencher">O que preencher</h2>
+<ol class="passos"><li><strong>Título</strong>: o que está sendo comprado (obrigatório).</li><li><strong>Itens</strong>: pelo menos um, com a quantidade. Num serviço, o nome do serviço serve de item. Cada item aceita o <strong>fornecedor sugerido</strong> e o <strong>link</strong>.</li><li><strong>Motivo</strong>, <strong>prioridade</strong>, <strong>prazo desejado</strong>, <strong>comprador</strong> e <strong>anexos</strong> (até 20 MB cada), se ajudarem.</li><li><strong>Centro de custo</strong>: opcional ou obrigatório, conforme a configuração da empresa.</li></ol>
+<aside class="caixa dica"><strong>Dica:</strong> no <strong>Solicitar compra para o lote</strong>, marque &quot;Este pedido vale para o lote inteiro&quot; e escreva a quantidade de <strong>um</strong> veículo: o sistema multiplica.</aside>
+<h2 id="acompanhar-o-seu-pedido">Acompanhar o seu pedido</h2>
+<p>Em <strong>Minhas solicitações</strong> (grupo <strong>Geral</strong> do menu) aparece tudo o que você pediu ou de que participa: a situação, os itens, o comprador, o fornecedor e o prazo.</p>
+<figure><img src="img/17-minhas-solicitacoes.jpg" alt="Minhas solicitações" loading="lazy"><figcaption>Minhas solicitações</figcaption></figure>
+<p>Você pode <strong>editar</strong> o pedido até a compra ser feita. Depois que houver a <strong>primeira cotação</strong>, a lista de itens não muda mais por ali.</p>
+<h2 id="quando-o-compras-devolve">Quando o Compras devolve</h2>
+<p>Se falta informação ou algo está errado, o Compras <strong>devolve</strong> o pedido. Ele vai para a aba <strong>Devolvidas</strong>, com o motivo em vermelho.</p>
+<figure><img src="img/18-devolvida.jpg" alt="A devolvida, para corrigir" loading="lazy"><figcaption>A devolvida, para corrigir</figcaption></figure>
+<ol class="passos"><li>Leia o motivo.</li><li>Clique em <strong>Corrigir e devolver ao Compras</strong>.</li><li>O pedido volta para o Compras com a marca <strong>Corrigido pelo solicitante</strong>. As cotações já feitas são mantidas.</li></ol>
+<h2 id="cancelar">Cancelar</h2>
+<p>Quem pediu cancela o pedido, ou um item dele, até a etapa <strong>Aprovado</strong>. Depois disso, fale com o Compras. Cancelar <strong>um item</strong> vale quando o pedido tem dois ou mais.</p>
+<h1 id="a-tela-do-compras"><span class="parte">Parte 2</span>A tela do Compras</h1>
+<h2 id="as-colunas">As colunas</h2>
+<ol class="fluxo"><li>Pendente</li><li>Em Andamento</li><li>Aguardando Aprovação</li><li>Aprovado</li><li>Comprado</li><li>Recebido</li></ol>
+<p>Há ainda <strong>Devolvida</strong> (espera o solicitante) e <strong>Descartada</strong>. Cada pedido tem um número, como <strong>PC-00123</strong>, e ganha a ordem de compra <strong>OC</strong> quando é comprado.</p>
+<figure><img src="img/01-quadro.jpg" alt="O quadro" loading="lazy"><figcaption>O quadro</figcaption></figure>
+<p>O botão de cada cartão é o <strong>próximo passo</strong> dele: <strong>Iniciar</strong>, <strong>Cotações</strong>, <strong>Aprovação</strong> ou <strong>Confirmar</strong>. O menu <strong>⋯</strong> tem o resto.</p>
+<h2 id="achar-o-que-interessa">Achar o que interessa</h2>
+<ul class="lista"><li>A busca procura em qualquer informação do pedido, inclusive nos itens.</li><li><strong>Atrasadas</strong> mostra o que passou do prazo; <strong>OP parada</strong>, a compra que uma OP está esperando.</li><li>A ordem pode ser por data de criação, movimento, entrega prevista, valor ou fornecedor.</li></ul>
+<p>Três jeitos de ver os mesmos pedidos: <strong>Quadro</strong>, <strong>Lista</strong> e <strong>Tabela</strong>.</p>
+<figure><img src="img/02-lista.jpg" alt="Em Lista" loading="lazy"><figcaption>Em Lista</figcaption></figure>
+<figure><img src="img/03-tabela.jpg" alt="Em Tabela" loading="lazy"><figcaption>Em Tabela</figcaption></figure>
+<h2 id="os-selos">Os selos</h2>
+<ul class="lista"><li><strong>Demanda de OP</strong> e <strong>Demanda geral</strong>: de onde o pedido veio.</li><li><strong>Falta para a OP</strong> e <strong>OP parada</strong>: há uma OP esperando.</li><li><strong>Reprocesso</strong>: o pedido voltou uma etapa.</li><li><strong>Corrigido pelo solicitante</strong>: voltou corrigido de uma devolução.</li><li><strong>Atrasada</strong> (vermelho) e <strong>Coleta hoje</strong>: a entrega.</li></ul>
+<h2 id="o-que-o-sistema-cobra">O que o sistema cobra</h2>
+<ul class="lista"><li>Pedido <strong>Pendente</strong> ou <strong>Em Andamento</strong> parado há 48 horas úteis, e <strong>Aprovado</strong> parado há 24, geram alerta para o Compras.</li><li>Entrega que passou da data gera alerta para o <strong>Compras e o Almoxarifado</strong>. Registre a <strong>posição</strong> do fornecedor para calar o alerta por 24 horas úteis.</li></ul>
+<h2 id="demandas-e-histórico">Demandas e histórico</h2>
+<p>A quarta visão junta as <strong>análises</strong> pedidas ao Compras, as <strong>demandas</strong> do setor (com relógio de horas úteis) e os relatórios.</p>
+<figure><img src="img/16-demandas.jpg" alt="Demandas do Compras" loading="lazy"><figcaption>Demandas do Compras</figcaption></figure>
+<h1 id="cotar-e-aprovar"><span class="parte">Parte 3</span>Cotar e aprovar</h1>
+<h2 id="começar">Começar</h2>
+<p>No pedido <strong>Pendente</strong>, clique em <strong>Iniciar</strong> e diga quem é o comprador. O pedido vai para <strong>Em Andamento</strong>.</p>
+<h2 id="a-mesa-de-cotações">A Mesa de Cotações</h2>
+<p>Clique em <strong>Cotações</strong>. À direita fica o que foi pedido; à esquerda, as cotações.</p>
+<figure><img src="img/04-mesa-de-cotacoes.jpg" alt="A Mesa de Cotações" loading="lazy"><figcaption>A Mesa de Cotações</figcaption></figure>
+<ol class="passos"><li>Em <strong>Nova cotação de fornecedor</strong>, escolha um fornecedor <strong>cadastrado</strong>.</li><li>Marque os itens que essa cotação cobre.</li><li>Informe os preços, o frete, outras taxas, o desconto, a condição de pagamento e o prazo.</li><li>Clique em <strong>Adicionar Cotação</strong>.</li></ol>
+<p>O recomendado são <strong>3 cotações</strong>, mas dá para aprovar com menos quando não houver três fornecedores.</p>
+<aside class="caixa atencao"><strong>Atenção:</strong> o campo <strong>Previsão de Recebimento</strong>, no alto da Mesa (e a coluna de prazo da Tabela), <strong>não é gravado</strong>. A data que vale é a que se informa em <strong>Confirmar compra</strong>.</aside>
+<p>O fornecedor que não existe se cadastra ali mesmo, em <strong>Cadastrar fornecedor</strong>.</p>
+<figure><img src="img/06-cadastrar-fornecedor.jpg" alt="Cadastrar fornecedor" loading="lazy"><figcaption>Cadastrar fornecedor</figcaption></figure>
+<h2 id="comparar-preços">Comparar preços</h2>
+<p>Com duas ou mais cotações, <strong>Comparar preços item a item</strong> mostra o menor preço de cada item em verde e o total de cada fornecedor.</p>
+<figure><img src="img/05-comparativo.jpg" alt="O comparativo" loading="lazy"><figcaption>O comparativo</figcaption></figure>
+<h2 id="aprovar">Aprovar</h2>
+<ol class="passos"><li>Na cotação escolhida, clique em <strong>Aprovar esta cotação para os itens dela</strong>.</li><li>Confira os itens que ela vence.</li><li>Digite a <strong>sua senha</strong> (a mesma da entrada) e confirme.</li></ol>
+<figure><img src="img/07-aprovar.jpg" alt="A senha" loading="lazy"><figcaption>A senha</figcaption></figure>
+<p>Daí há dois caminhos:</p>
+<ul class="lista"><li>se o valor não pede alçada, o pedido vai para <strong>Aprovado</strong>;</li><li>se pede alçada por valor ou aprovação do departamento, vai para <strong>Aguardando Aprovação</strong>, e só decide quem está marcado para <strong>aprovar compra</strong>. A faixa <strong>Esperando a sua aprovação</strong>, no alto, reúne o que espera por essa pessoa.</li></ul>
+<h2 id="vários-itens-vários-fornecedores">Vários itens, vários fornecedores</h2>
+<p>Cada item pode ter o <strong>seu</strong> vencedor. Marcar um item que já era de outra cotação <strong>transfere</strong> esse item. A compra só segue quando todos os itens têm vencedor.</p>
+<p>Se sobrarem itens <strong>sem nenhuma cotação</strong>, na coluna Aguardando Aprovação aparece <strong>Aprovar e separar o resto</strong>: os itens sem cotação saem para um pedido novo (PC-00123-B) e o original segue.</p>
+<aside class="caixa atencao"><strong>Atenção:</strong> depois da primeira cotação, a lista de itens não muda pela edição do pedido. Para mudar, remova as cotações ou use <strong>Cancelar um item</strong>.</aside>
+<h1 id="comprar-e-acompanhar"><span class="parte">Parte 4</span>Comprar e acompanhar</h1>
+<h2 id="confirmar-a-compra">Confirmar a compra</h2>
+<p>No pedido <strong>Aprovado</strong>, clique em <strong>Confirmar</strong>.</p>
+<figure><img src="img/08-confirmar-compra.jpg" alt="Confirmar compra" loading="lazy"><figcaption>Confirmar compra</figcaption></figure>
+<ol class="passos"><li><strong>Quantidade comprada</strong> de cada item. Comprar a mais por caixa fechada é normal: é este número que sai na ordem de compra e entra no estoque.</li><li><strong>Empresa que compra</strong>: ACN ou DETECH. É o CNPJ da ordem de compra e da nota.</li><li><strong>Como será pago</strong>, por fornecedor.</li><li><strong>Como a mercadoria chega</strong>: o fornecedor envia ou <strong>coleta pelo Compras</strong>.</li><li>A <strong>data de entrega de cada fornecedor</strong> (ou o dia da coleta).</li><li><strong>Confirmar compra</strong>. Nasce a <strong>ordem de compra (OC)</strong>.</li></ol>
+<aside class="caixa dica"><strong>Dica:</strong> fornecedor marcado com <strong>Enviar o pedido de compra por e-mail</strong> recebe o pedido (só os itens dele) ao confirmar.</aside>
+<h2 id="coletas">Coletas</h2>
+<p>Quando o Compras é quem busca, o pedido fica em <strong>Coletas</strong>, no botão do alto. Registre a coleta do dia; só então a compra aparece para a Logística conferir.</p>
+<h2 id="o-resumo-do-pedido">O Resumo do pedido</h2>
+<p>Clique no número do pedido. Ali estão os dados, a forma de pagamento, as cotações, as aprovações, o histórico e o acompanhamento, e o botão <strong>Imprimir</strong>.</p>
+<figure><img src="img/09-resumo.jpg" alt="O Resumo" loading="lazy"><figcaption>O Resumo</figcaption></figure>
+<h2 id="mudou-a-data">Mudou a data</h2>
+<p>No Resumo, <strong>Alterar a data</strong> (ou no menu <strong>⋯</strong>). Cada fornecedor tem a sua data, e a anterior fica no histórico.</p>
+<figure><img src="img/10-prazo-de-entrega.jpg" alt="Nova data de entrega" loading="lazy"><figcaption>Nova data de entrega</figcaption></figure>
+<h2 id="o-recebimento">O recebimento</h2>
+<p>Quem recebe é a <strong>Logística</strong>, na aba <strong>Aguardando Recebimento</strong>, um fornecedor de cada vez, com a nota e a conferência item a item. O pedido só vira <strong>Recebido</strong> quando todos os fornecedores chegaram.</p>
+<h1 id="devolver-cancelar-e-voltar"><span class="parte">Parte 5</span>Devolver, cancelar e voltar</h1>
+<p>Todos estes ficam no menu <strong>⋯</strong> do pedido. São do Compras, dos gerentes e do Admin.</p>
+<h2 id="devolver-ao-solicitante">Devolver ao solicitante</h2>
+<p>Vale antes da compra. Escreva <strong>o que está errado ou falta</strong>. O pedido vai para a aba <strong>Devolvidas</strong> de quem pediu e volta quando ele corrigir.</p>
+<figure><img src="img/11-devolver.jpg" alt="Devolver" loading="lazy"><figcaption>Devolver</figcaption></figure>
+<p>Se não for preciso esperar, <strong>Retomar sem correção</strong> traz o pedido de volta, com o motivo.</p>
+<h2 id="cancelar-um-item">Cancelar um item</h2>
+<p>Tira um item do pedido e das cotações; o resto segue. Se o pedido já tinha cotação escolhida, a escolha é desfeita e ele volta para <strong>Em Andamento</strong>.</p>
+<figure><img src="img/12-cancelar-item.jpg" alt="Cancelar um item" loading="lazy"><figcaption>Cancelar um item</figcaption></figure>
+<h2 id="descartar">Descartar</h2>
+<p>A compra não é mais necessária. Pede motivo, <strong>não apaga</strong> nada: o pedido fica em <strong>Descartada</strong> e pode ser <strong>reativado</strong>.</p>
+<figure><img src="img/13-descartar.jpg" alt="Descartar" loading="lazy"><figcaption>Descartar</figcaption></figure>
+<h2 id="voltar-uma-etapa">Voltar uma etapa</h2>
+<p><strong>Voltar para…</strong> é o reprocesso: pede o motivo e o que será refeito, mantém cotações e valores e avisa quem pediu.</p>
+<aside class="caixa atencao"><strong>Atenção:</strong> depois que um fornecedor foi recebido, a compra não volta de Comprado nem é descartada, porque o material já entrou.</aside>
+<h1 id="fornecedores-e-as-outras-abas"><span class="parte">Parte 6</span>Fornecedores e as outras abas</h1>
+<h2 id="fornecedores">Fornecedores</h2>
+<p>A cotação só aceita fornecedor <strong>cadastrado</strong>. Na aba <strong>Fornecedores</strong> ficam o contato, o endereço, o CNPJ, a condição de pagamento e o que cada um costuma fornecer.</p>
+<figure><img src="img/14-fornecedores.jpg" alt="Fornecedores" loading="lazy"><figcaption>Fornecedores</figcaption></figure>
+<p>Fornecedor não se apaga: <strong>Desativar</strong> tira das escolhas novas e mantém o histórico.</p>
+<aside class="caixa dica"><strong>Dica:</strong> preencha o <strong>CNPJ</strong>. É por ele que a nota de entrada e a chave lida na Logística acham o fornecedor.</aside>
+<h2 id="estoque-comparado">Estoque comparado</h2>
+<p>Mostra, item a item, o <strong>saldo</strong>, o que está <strong>reservado</strong>, o que <strong>vai chegar</strong> e se <strong>vai faltar</strong>.</p>
+<figure><img src="img/15-estoque-comparado.jpg" alt="Estoque comparado" loading="lazy"><figcaption>Estoque comparado</figcaption></figure>
+<ul class="lista"><li>&quot;Vai chegar&quot; conta só o que já está <strong>comprado</strong>.</li><li>A faixa amarela avisa das linhas de pedido que não dizem qual é o item do cadastro: elas ficam fora da conta.</li><li><strong>Vai faltar</strong> (vermelho) diz quanto pedir.</li></ul>
+<h2 id="notas-de-entrada-e-mercado-livre">Notas de entrada e Mercado Livre</h2>
+<ul class="lista"><li><strong>Notas de entrada</strong>: os XMLs das notas contra a empresa. A visão <strong>Pedidos</strong> confere a nota com o pedido e o recebimento.</li><li><strong>Mercado Livre</strong>: junta o que foi pago numa cobrança só e a nota de cada vendedor. Quem não tem nota fica em vermelho até anexar ou explicar.</li></ul>
+<h1 id="dúvidas-comuns"><span class="parte">Parte 7</span>Dúvidas comuns</h1>
+<h2 id="pedi-uma-compra-onde-vejo">Pedi uma compra. Onde vejo?</h2>
+<p>Em <strong>Minhas solicitações</strong>. A situação é a coluna do quadro do Compras.</p>
+<h2 id="não-consigo-mudar-os-itens-do-meu-pedido">Não consigo mudar os itens do meu pedido</h2>
+<p>Ele já tem cotação. Peça ao Compras para devolver, ou cancele o item e abra outro pedido.</p>
+<h2 id="não-consigo-aprovar">Não consigo aprovar</h2>
+<p>Na etapa <strong>Aguardando Aprovação</strong> só decide quem está marcado para aprovar compra (Admin › Usuários).</p>
+<h2 id="o-fornecedor-não-aparece-na-cotação">O fornecedor não aparece na cotação</h2>
+<p>Só aparece fornecedor <strong>cadastrado e ativo</strong>. Cadastre em <strong>Cadastrar fornecedor</strong>.</p>
+<h2 id="o-pedido-não-chega-na-logística">O pedido não chega na Logística</h2>
+<p>Veja se foi confirmado como <strong>Comprado</strong> e, na coleta, se a coleta foi registrada.</p>
+<h2 id="a-compra-chegou-e-continua-em-comprado">A compra chegou e continua em Comprado</h2>
+<p>Falta algum fornecedor, houve divergência ou o que veio foi só parte (lote parcial). A aba <strong>Aguardando Recebimento</strong> mostra o que falta.</p>
+<h2 id="posso-apagar-um-pedido">Posso apagar um pedido?</h2>
+<p>Não. <strong>Descarte</strong>: sai do fluxo, fica no histórico e pode voltar.</p><h1 id="historico-do-manual"><span class="parte">Fim</span>Histórico deste manual</h1><ul class="lista"><li><strong>27/12/2026</strong> — Manual criado, com 18 fotos de dados inventados: o pedido, o quadro, a Mesa de Cotações, a aprovação, a compra, as devoluções, os fornecedores e o estoque comparado.</li></ul></main>
+</div>
+<script>
+(function(){
+  try{
+    var z=document.createElement('div');z.className='zoom';z.innerHTML='<img alt="">';document.body.appendChild(z);
+    document.addEventListener('click',function(e){
+      var t=e.target;
+      if(t.tagName==='IMG'&&t.closest('main')){z.firstChild.src=t.src;z.classList.add('on');}
+      else if(z.classList.contains('on')){z.classList.remove('on');}
+    });
+    document.addEventListener('keydown',function(e){if(e.key==='Escape')z.classList.remove('on');});
+    var links=[].slice.call(document.querySelectorAll('nav.sum a'));
+    var alvo=links.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));});
+    function marca(){
+      var atual=-1;
+      for(var i=0;i<alvo.length;i++){if(alvo[i]&&alvo[i].getBoundingClientRect().top<120)atual=i;}
+      links.forEach(function(a,i){a.classList.toggle('atual',i===atual);});
+    }
+    window.addEventListener('scroll',marca,{passive:true});marca();
+    var b=document.querySelector('.tema');
+    if(b)b.addEventListener('click',function(){
+      var r=document.documentElement;
+      var escuro=r.getAttribute('data-theme')==='dark'||(!r.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme: dark)').matches);
+      r.setAttribute('data-theme',escuro?'light':'dark');
+    });
+  
+  var im=document.querySelector('.imprimir');if(im)im.addEventListener('click',function(){window.print();});
+  if(window.top!==window.self){document.documentElement.classList.add('embutido');var sm=document.querySelector('nav.sum details');if(sm){if(innerWidth<960)sm.open=false;window.addEventListener('resize',function(){if(innerWidth>=960)sm.open=true;});}}}catch(e){}
+})();
+</script>
+</body></html>
