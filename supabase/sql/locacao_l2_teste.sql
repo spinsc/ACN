@@ -121,7 +121,8 @@ begin
   n := n + 1; if got not like '{%' or (select perdido_em from public.locacao_radios where id = r5) is not null then falhas := falhas + 1; r := r || E'\n 32 achado: ' || got; end if;
 
   got := pg_temp.tenta(z_auth, format($q$select string_agg(x ->> 'texto', ' | ') from jsonb_array_elements(public.locacao_radio_historico('%s')) x$q$, r1));
-  n := n + 1; if got not like '%Foi para o conserto (OS-%' or got not like '%Voltou do conserto%' or got not like '%Saiu para%' or got not like '%Cadastrado' then falhas := falhas + 1; r := r || E'\n 33 historico r1: ' || left(got, 200); end if;
+  -- do mais novo ao mais antigo; o cadastro fica na data dele (aluguel antigo registrado agora aparece antes)
+  n := n + 1; if got not like '%Voltou do conserto%Foi para o conserto (OS-%Voltou de %Saiu para%' or got not like '%Cadastrado%' then falhas := falhas + 1; r := r || E'\n 33 historico r1: ' || left(got, 200); end if;
   got := pg_temp.tenta(z_auth, format($q$select string_agg(x ->> 'texto', ' | ') from jsonb_array_elements(public.locacao_radio_historico('%s')) x$q$, r5));
   n := n + 1; if got not like 'Achado: estava na gaveta | Dado como perdido%' then falhas := falhas + 1; r := r || E'\n 34 historico r5: ' || left(got, 200); end if;
   n := n + 1; if (select historico::text from public.locacao_contratos where id = v_c) not like '%Troca em%' then falhas := falhas + 1; r := r || E'\n 35 historico do contrato'; end if;

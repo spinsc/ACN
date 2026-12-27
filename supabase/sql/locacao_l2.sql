@@ -164,7 +164,8 @@ begin
     select (k.cancelado_em at time zone 'America/Sao_Paulo')::date, k.cancelado_em, 6, 'Envio ao conserto (' || k.os_numero || ') cancelado: ' || coalesce(k.cancelado_motivo, ''), null
       from public.locacao_consertos k where k.radio_id = r.id and k.cancelado_em is not null
     union all
-    select (e ->> 'dia')::date, (e ->> 'em')::timestamptz, 7, e ->> 'texto', e ->> 'por' from jsonb_array_elements(r.eventos) e
+    -- a posição na lista desempata dois fatos do mesmo instante
+    select (e.v ->> 'dia')::date, (e.v ->> 'em')::timestamptz, 7 + e.n, e.v ->> 'texto', e.v ->> 'por' from jsonb_array_elements(r.eventos) with ordinality e(v, n)
   ) h;
   return v;
 end
@@ -241,7 +242,7 @@ begin
     raise exception 'Ação desconhecida.' using errcode = 'LR006';
   end if;
   update public.locacao_radios set eventos = eventos || jsonb_build_array(jsonb_build_object(
-           'dia', coalesce(v_dia, public.locacao_hoje()), 'em', now(), 'por', a ->> 'autor', 'texto', v_evento)) where id = r.id;
+           'dia', coalesce(v_dia, public.locacao_hoje()), 'em', clock_timestamp(), 'por', a ->> 'autor', 'texto', v_evento)) where id = r.id;
   return jsonb_build_object('ok', true);
 end
 $f$;
