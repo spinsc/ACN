@@ -127,7 +127,7 @@ async function abrirComoLinkColado(page, hash) {
     await page.goto(BASE + hash, { waitUntil: 'domcontentloaded' });
   }
 }
-const fecharJanelaOp = (page) => page.evaluate(() => { const x = document.querySelector('.acn-fechar'); if (!x) throw new Error('não achei o X da janela da OP'); x.click(); });
+const fecharJanelaOp = (page) => page.evaluate(() => { const x = (document.querySelector('.acn-opl-overlay .acn-fechar') || document.querySelector('.acn-fechar')); if (!x) throw new Error('não achei o X da janela da OP'); x.click(); });
 /** Digita o número na busca geral e clica no resultado do grupo "OP" cujo número é exatamente esse. */
 async function abrirOpPelaBusca(page, numero) {
   await page.click('input[aria-label="Busca geral"]');

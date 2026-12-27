@@ -351,7 +351,7 @@ const foto = async (page, nome) => { if (process.env.FOTOS) await page.screensho
     // N) o aviso no Calendário abre o contrato
     await ir(page, '#/calendario'); await esperarTexto(page, 'Fim previsto da locação');
     await page.evaluate(() => { const hoje = document.querySelector('.acn-cal-dia.hoje'); hoje && hoje.click(); }); await espera(800);
-    await page.evaluate(() => { const linha = [...document.querySelectorAll('button')].filter(b => b.innerText.trim() === 'Abrir' && b.offsetParent).find(b => /Fim previsto da locação/.test((b.closest('.acn-acoes-linha') || b).parentElement.innerText)); linha && linha.click(); });
+    await page.evaluate(() => { const linha = [...document.querySelectorAll('button')].filter(b => b.innerText.trim() === 'Abrir' && b.offsetParent).find(b => /Fim previsto da locação/.test((b.closest('.acn-cal-item') || b).innerText)); linha && linha.click(); });
     await espera(1500);
     confere('N1: o "Abrir" do Calendário leva ao contrato na aba Locação', /telecom\/locacao/.test(page.url()) && page.url().includes('contrato=' + C5), page.url());
 

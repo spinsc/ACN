@@ -11,7 +11,7 @@ import { Botao, Faixa, Selo, Chips, diaISO, diaBR, type Familia } from './Interf
 import { mostrarAviso, confirmar } from './Feedback';
 import { AbasVn } from './VisualNovo';
 import { JanelaVn } from './VisualNovoJanela';
-import { marcarDetalheGravado, podeDescartarJanela, podeSairDoDetalhe } from './JanelaFecharFora';
+import { avisarAlteracao, marcarDetalheGravado, podeDescartarJanela, podeSairDoDetalhe } from './JanelaFecharFora';
 import {
   situacaoDoSlide, ROTULO_DA_SITUACAO, ordenarSlides, textoDoPeriodo, reordenar, erroDoSlide, erroDaImagem, endereco, MEDIDA_IDEAL_DA_IMAGEM,
   TAMANHO_MAXIMO_DA_IMAGEM, horaCurta, type DataDaEmpresa, type FormDaData, type FormDoSlide, type Slide,
@@ -74,7 +74,7 @@ function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: PropsDoPainel &
     img.onload = () => setDimensao({ l: img.naturalWidth, a: img.naturalHeight });
     img.src = url;
   };
-  const abrirEdicao = async (s: Slide) => { if (!await podeSairDoDetalhe(form.current?.parentElement)) return; setEditando(s); setF(formDoSlide(s)); setArquivo(null); setPrevia(''); setDimensao(null); if (entrada.current) entrada.current.value = ''; };
+  const abrirEdicao = async (s: Slide) => { if (editando?.id === s.id || !await podeSairDoDetalhe(form.current?.parentElement)) return; setEditando(s); setF(formDoSlide(s)); setArquivo(null); setPrevia(''); setDimensao(null); if (entrada.current) entrada.current.value = ''; };
 
   const proporcaoFora = dimensao && Math.abs(dimensao.l / dimensao.a - 8 / 3) / (8 / 3) > 0.15;
   const imagemMostrada = previa || (editando && enderecos[editando.imagem_path]) || '';
@@ -171,7 +171,7 @@ function PainelDosSlides({ currentUser, abasParaLink, aoMudar }: PropsDoPainel &
         <div className={`acn-ini-soltar${sobre ? ' sobre' : ''}`} role="button" tabIndex={0} aria-label="Escolher a imagem do slide"
           onClick={() => entrada.current?.click()} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); entrada.current?.click(); } }}
           onDragOver={e => { e.preventDefault(); setSobre(true); }} onDragLeave={() => setSobre(false)}
-          onDrop={e => { e.preventDefault(); setSobre(false); escolher(e.dataTransfer?.files?.[0]); }}>
+          onDrop={e => { e.preventDefault(); setSobre(false); const solto = e.dataTransfer?.files?.[0]; if (solto && !erroDaImagem(solto)) avisarAlteracao(e.currentTarget, '', solto.name); escolher(solto); }}>
           {imagemMostrada
             ? <div className="acn-ini-previa cheia"><img src={imagemMostrada} alt="Prévia do slide" /></div>
             : <div><Icone path={mdiImagePlusOutline} size={28} /><b>Solte a imagem aqui ou clique para escolher</b><div>JPG, PNG ou WEBP · ideal {MEDIDA_IDEAL_DA_IMAGEM}, com uma margem nas laterais (as setas ficam por cima) · até {TAMANHO_MAXIMO_DA_IMAGEM / 1048576} MB</div></div>}
@@ -231,7 +231,7 @@ function PainelDasDatas({ currentUser, aoMudar }: PropsDoPainel) {
   const [ocupado, setOcupado] = useState(false);
   const set = (k: keyof FormDaData, v: string) => setF(x => ({ ...x, [k]: v }));
   const limpar = () => { setF(DATA_VAZIA); marcarDetalheGravado(form.current?.parentElement); };
-  const editar = async (d: DataDaEmpresa) => { if (await podeSairDoDetalhe(form.current?.parentElement)) setF({ id: d.id, titulo: d.titulo || '', data: String(d.data).slice(0, 10), hora: d.hora || '', local: d.local || '' }); };
+  const editar = async (d: DataDaEmpresa) => { if (f.id !== d.id && await podeSairDoDetalhe(form.current?.parentElement)) setF({ id: d.id, titulo: d.titulo || '', data: String(d.data).slice(0, 10), hora: d.hora || '', local: d.local || '' }); };
   const recarregar = useCallback(async () => {
     const r = await lerTodasAsDatas();
     setDados({ lista: r.lista, carregando: false, erro: r.erro || '' });

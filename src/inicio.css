@@ -68,7 +68,7 @@ html body .acn-vn .acn-ini-contador:hover:not(#acn) { background: #17212b; }
 @media (hover: none) and (pointer: coarse) {
   .acn-ini-carrossel { touch-action: manipulation; }
   /* no dedo, 40 px de altura; na largura os pontos dividem o espaço, para caber um carrossel cheio */
-  html body .acn-vn .acn-ini-ponto:not(#acn) { min-width: 24px; height: 40px; }
+  html body .acn-vn .acn-ini-ponto:not(#acn) { min-width: 24px; height: 40px; margin: 0; box-sizing: border-box; }
   .acn-ini-ponto[aria-current="true"]::before { width: 18px; }
   html body .acn-vn .acn-ini-contador:not(#acn) { min-height: 40px; }
   .acn-ini-base { bottom: 2px; justify-content: flex-start; padding-left: 8px; }

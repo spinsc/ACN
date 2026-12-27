@@ -23,6 +23,9 @@ body.dark .acn-calv { --cal-roxo: #c4b5fd; --cal-roxo-fundo: #35265c; --cal-azul
 .acn-calv .acn-cal-corpo { flex: 1 1 auto; min-height: 0; display: flex; gap: 14px; }
 .acn-calv .acn-cal-area { flex: 1 1 auto; min-width: 0; overflow: auto; border: 1px solid var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
 
+/* sem o dia ao lado, o 📌 e o 💬 ficam por cima do canto da grade: ela rola até sair de baixo deles */
+@media (min-width: 640px) { .acn-calv .acn-cal-area:last-child { padding-bottom: 116px; } }
+
 /* ── o mês ── */
 .acn-calv .acn-cal-mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: 30px repeat(6, minmax(108px, 1fr)); gap: 0; }
 .acn-calv .acn-cal-cab { position: sticky; top: 0; z-index: 1; padding: 0; line-height: 30px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; text-align: center; color: var(--acn-vn-apagado); background: var(--acn-vn-folha-2); }
@@ -108,5 +111,10 @@ html body .acn-calv .acn-cal-form > .acn-quadro-titulo:not(#acn) { margin: 0; le
 @media print {
   .acn-calv .acn-cal-corpo { display: block; }
   .acn-calv .acn-cal-area { overflow: visible; }
-  .acn-calv .acn-cal-lateral { display: none; }
+  /* o papel leva o nome do mês ou da semana, a grade e, embaixo, o dia aberto */
+  .acn-calv .acn-vn-barra { display: flex !important; }
+  .acn-calv .acn-vn-barra > :not(.acn-cal-titulo), .acn-calv .acn-cal-setores, .acn-calv .acn-cal-item-bts, .acn-calv .acn-cal-novo, .acn-calv .acn-fechar { display: none; }
+  .acn-calv .acn-cal-area:last-child { padding-bottom: 0; }
+  .acn-calv .acn-cal-lateral { position: static; width: auto; margin-top: 12px; }
+  .acn-calv .acn-cal-lateral-corpo { overflow: visible; padding-bottom: 12px; }
 }

@@ -11,9 +11,9 @@ import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import { ParticipantesPicker, ListaParticipantes, participantesDe, ehDonoDoItem, filtroDonoOuParticipante, novosParticipantes, notificarParticipantes, type Participante } from './Participantes';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Database } from './banco/tipos.calendario';
-import { TelaVn, BarraVn, VisaoVn } from './VisualNovo';
+import { TelaVn, BarraVn } from './VisualNovo';
 import { comoBotao } from './VisualNovoPaineis';
-import { podeSairDoDetalhe } from './JanelaFecharFora';
+import { avisarAlteracao, podeSairDoDetalhe } from './JanelaFecharFora';
 import { HORAS_GRID, cabeNaGrade, ladoALado } from './CalendarioRegras';
 import './visual-novo-calendario.css';
 import { CampoDeAnexos, AnexosDoCompromisso, enviarAnexosDaAgenda } from './AgendaAnexos';
@@ -201,7 +201,7 @@ function PainelDoDia({ data, horaInicial, eventos, leituraFalhou, foraDoPeriodo,
 
   const iniciarEdicao = async (ev: Evento) => {
     const c = ev.compromisso;
-    if (!c || !await podeSairDoDetalhe(painel.current)) return;   // havia outro compromisso digitado e não salvo
+    if (!c || (criando && editandoId === ev.id) || !await podeSairDoDetalhe(painel.current)) return;   // havia outro compromisso digitado e não salvo
     setEditandoId(ev.id);
     setTitulo(c.titulo);
     setDescricao(c.descricao || '');
@@ -292,7 +292,7 @@ function PainelDoDia({ data, horaInicial, eventos, leituraFalhou, foraDoPeriodo,
               <div className="acn-cal-campo"><span className="acn-label">Descrição</span>
                 <MencaoTextarea value={descricao} onChange={v => setDescricao(v)} placeholder="Opcional — @Nome para mencionar alguém" rows={2} /></div>
               <CampoDeAnexos vn anexos={anexos} novos={novos} onAnexos={setAnexos} onNovos={setNovos} desativado={salvando} />
-              <ParticipantesPicker value={participantes} onChange={setParticipantes} donoEmail={currentUser?.email} />
+              <ParticipantesPicker value={participantes} onChange={l => { avisarAlteracao(formulario.current?.lastElementChild ?? null, emails(participantes), emails(l)); setParticipantes(l); }} donoEmail={currentUser?.email} />
               <div className="acn-cal-item-bts">
                 <Botao variante="primario" data-acn-salvar="" onClick={salvar} disabled={salvando || !titulo.trim() || !hora}>
                   {salvando ? (novos.length ? 'Enviando arquivos...' : 'Salvando...') : 'Salvar'}
@@ -322,7 +322,8 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
   const [diaAberto, setDiaAberto] = useState<{ data: Date; hora?: string } | null>(null);
   const area = useRef<HTMLDivElement>(null);
   // abrir outro dia (ou fechar) com um compromisso digitado e não salvo pergunta antes; antes perdia calado
-  const abrirDia = async (d: { data: Date; hora?: string } | null) => { if (await podeSairDoDetalhe(area.current)) setDiaAberto(d); };
+  const chave = (d: { data: Date; hora?: string } | null) => d ? isoDate(d.data) + '|' + (d.hora || '') : '';
+  const abrirDia = async (d: { data: Date; hora?: string } | null) => { if (chave(d) !== chave(diaAberto) && await podeSairDoDetalhe(area.current)) setDiaAberto(d); };
 
   // O que a tela não conseguiu ler (Etapa 7.39, 04/10/2026): mensagem do banco; vazio = leu.
   const [falha, setFalha] = useState('');
@@ -405,7 +406,8 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
             {verTodos ? 'Todos os usuários' : 'Meus compromissos'}
           </Botao>
         )}
-        <VisaoVn rotulo="Visão" ativo={modo} onChange={setModo as (v: string) => void}
+        {/* o dia aberto continua aberto na outra visão, com o que se digitou: não há o que perguntar */}
+        <Chips className="acn-vn-visao" rotulo="Visão" ativo={modo} onChange={setModo as (v: string) => void}
           itens={[{ id: 'mes', rotulo: 'Mês' }, { id: 'semana', rotulo: 'Semana' }]} />
         <Botao variante="primario" onClick={() => abrirDia({ data: new Date() })}>+ Novo Compromisso</Botao>
       </>}>
@@ -434,7 +436,7 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
         )}
         {diaAberto && (
           <PainelDoDia
-            key={isoDate(diaAberto.data) + '|' + (diaAberto.hora || '')}
+            key={chave(diaAberto)}
             data={diaAberto.data}
             horaInicial={diaAberto.hora}
             eventos={eventosPorDia[isoDate(diaAberto.data)] || []}
@@ -453,6 +455,7 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
 // ─────────────────────────────────────────────────────────────────────────────
 // AS GRADES
 // ─────────────────────────────────────────────────────────────────────────────
+const emails = (l: Participante[]) => l.map(p => p.email).sort().join();
 const quantos = (n: number) => n === 0 ? 'nenhum evento' : n === 1 ? '1 evento' : n + ' eventos';
 
 /** Um evento desenhado na grade: a cor do setor; o que venceu, em vermelho e com o desenho de alerta; o concluído, riscado e com o certo. No celular, no mês, só a cor (os textos estão no dia). */
