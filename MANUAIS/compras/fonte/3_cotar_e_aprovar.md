@@ -17,7 +17,7 @@ Clique em **Cotações**. À direita fica o que foi pedido; à esquerda, as cota
 
 O recomendado são **3 cotações**, mas dá para aprovar com menos quando não houver três fornecedores.
 
-> **Atenção:** o campo **Previsão de Recebimento**, no alto da Mesa (e a coluna de prazo da Tabela), **não é gravado**. A data que vale é a que se informa em **Confirmar compra**.
+A Mesa não pergunta data: a entrega se informa depois, em **Confirmar compra**, uma por fornecedor.
 
 O fornecedor que não existe se cadastra ali mesmo, em **Cadastrar fornecedor**.
 

@@ -980,9 +980,6 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [colunaAlvo, setColunaAlvo] = useState<string | null>(null);
 
-  // Valores inline por pedido: { [id]: { valor, prazo, salvando } }
-  const [inline, setInline] = useState<Record<string,{valor:string,prazo:string,salvando:boolean}>>({});
-
   const canVerValor = ['Admin', 'Gerente', 'Compras'].includes(currentUser?.perfil);
 
   const fmt = (v: unknown) => v
@@ -1204,39 +1201,8 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       const ids = new Set(idsEntregas.map(String));
       setEntregasLinhas(prev => [...prev.filter((l) => !ids.has(String(l.pedido_id))), ...r.linhas]);
     });
-    if (silent) {
-      // Refresh silencioso (polling a cada 30s): não sobrescrever edições em
-      // andamento (ex: campos abertos na Mesa de Cotações) — só adiciona
-      // pedidos novos que ainda não têm entrada em `inline`.
-      setInline((prev) => {
-        const next = { ...prev };
-        (data||[]).forEach((p) => {
-          if (!next[p.id]) {
-            next[p.id] = {
-              valor:    p.valor_compra  ? String(p.valor_compra)  : '',
-              prazo:    p.data_prevista_recebimento || '',
-              salvando: false,
-            };
-          }
-        });
-        return next;
-      });
-    } else {
-      const init: Record<string, { valor: string; prazo: string; salvando: boolean }> = {};
-      (data||[]).forEach((p) => {
-        init[p.id] = {
-          valor:    p.valor_compra  ? String(p.valor_compra)  : '',
-          prazo:    p.data_prevista_recebimento || '',
-          salvando: false,
-        };
-      });
-      setInline(init);
-    }
     setLoading(false);
   };
-
-  const setInlineField = (id: string, field: string, val: string) =>
-    setInline(prev => ({ ...prev, [id]: { ...prev[id], [field]: val } }));
 
   // Pendente → Em Andamento: pede o comprador responsável (ModalIniciarCotacao)
   const avancarStatus = (p: PedidoCompra) => abrirFluxo('iniciar', p);
@@ -2211,7 +2177,6 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   const pedidosConcluidos = agruparPorStatus ? pedidosVista.filter((p) => ['Recebido', DESCARTADA].includes(p.status_compra!)) : [];
 
   const renderPedidoRow = (p: PedidoCompra) => {
-    const row   = inline[p.id] || {valor:'',prazo:'',salvando:false};
     const isEM  = p.status_compra === 'Em Andamento';
     const isAguardandoAprovacao = p.status_compra === 'Aguardando Aprovação';
     const isAprovado = p.status_compra === 'Aprovado';
@@ -2285,14 +2250,9 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
           })()}
         </td>
 
-        {/* PRAZO — editável direto para itens Em Andamento */}
+        {/* PRAZO — a data se informa em Confirmar compra e se ajusta depois de comprado; o campo que havia aqui nunca foi gravado (27/12/2026) */}
         <td className="acn-num">
-          {isEM ? (
-            <input type="date" className="acn-input acn-cmp-prazo"
-              value={row.prazo}
-              onChange={e => setInlineField(p.id,'prazo',e.target.value)}
-            />
-          ) : (
+          {isEM ? fmtData(p.data_prevista_recebimento) : (
             <div className="acn-cmp-chiplinha">
               {temEntrega(p) ? <PrevisaoDoPedido pedido={p} linhas={entregasLinhas} comAno /> : fmtData(p.data_prevista_recebimento)}
               {ehColeta(p) && <Selo familia={p.coletado_em ? 'ok' : 'info'} ponto={false} title={p.coletado_em ? 'Mercadoria já coletada' : 'O Compras coleta no dia marcado'}>{p.coletado_em ? 'Coletado' : 'Coleta'}</Selo>}
@@ -2775,13 +2735,6 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                   Não foi possível ler {erroMesa}. Isso não quer dizer que não haja cotação nem aprovação pendente — a mesa fica travada para lançar cotação e aprovar até a leitura dar certo.
                 </Faixa>
               )}
-              <div className="form-group">
-                <label className="acn-label">Previsão de Recebimento *</label>
-                <input type="date" className="acn-input"
-                  value={inline[modalCotacoes.id]?.prazo || ''}
-                  onChange={e=>setInlineField(modalCotacoes.id,'prazo',e.target.value)} />
-              </div>
-
               {aprovacoesPedido.length > 0 && (() => {
                 const nivelAtivo = aprovacoesPedido.find(a => a.status === 'pendente');
                 const isDepartamento = nivelAtivo?.tipo === 'departamento';

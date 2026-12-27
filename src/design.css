@@ -1344,7 +1344,6 @@ html body .acn-b.acn-cmp-link:not(#acn) { max-width: 100%; white-space: normal; 
 .acn-cmp-chipcel { max-width: 150px; }
 .acn-cmp-chiplinha { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .acn-cmp-chip { display: inline-block; max-width: 110px; padding: 2px 8px; font-size: 11px; font-weight: 700; overflow-wrap: anywhere; border-radius: 10px; background: var(--acn-f-soft); color: var(--acn-f); }
-.acn-cmp-prazo { width: 140px; height: 30px; }
 .acn-cmp-sub { margin-top: 4px; }
 .acn-cmp-motivo { max-width: 180px; }
 .acn-cmp-oc { font-size: 11px; font-weight: 700; color: var(--acn-brand-ink); }
