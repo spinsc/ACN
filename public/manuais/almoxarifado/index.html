@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manual do Almoxarifado</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<style>
+:root{
+  --bg:#f3f4f6; --painel:#ffffff; --fg:#14222b; --suave:#52606b; --linha:#d8e0e5;
+  --cor:#0f5f78; --cor-forte:#0b4c61; --cor-clara:#e7f2f5; --na-cor:#ffffff;
+  --dica-bg:#e7f2f5; --dica-bd:#0f5f78; --atencao-bg:#fbe3e2; --atencao-bd:#b3221f; --nota-bg:#fff4d6; --nota-bd:#c98a0c;
+  --codigo:#e8edf0; --sombra:0 1px 2px rgba(10,24,30,.08);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c1121; --painel:#1e293b; --fg:#f1f5f9; --suave:#9fb0c3; --linha:#334155;
+  --cor:#7ecbe2; --cor-forte:#a9deee; --cor-clara:#17364a; --na-cor:#0c1121;
+  --dica-bg:#17364a; --dica-bd:#7ecbe2; --atencao-bg:#4a1c1f; --atencao-bd:#d9544d; --nota-bg:#3a2d12; --nota-bd:#c98a0c;
+  --codigo:#334155; --sombra:none;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1121; --painel:#1e293b; --fg:#f1f5f9; --suave:#9fb0c3; --linha:#334155;
+  --cor:#7ecbe2; --cor-forte:#a9deee; --cor-clara:#17364a; --na-cor:#0c1121;
+  --dica-bg:#17364a; --dica-bd:#7ecbe2; --atencao-bg:#4a1c1f; --atencao-bd:#d9544d; --nota-bg:#3a2d12; --nota-bd:#c98a0c;
+  --codigo:#334155; --sombra:none;
+  color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;margin:0;
+  padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.pagina{display:grid;grid-template-columns:minmax(0,1fr);gap:32px;max-width:1180px;margin:0 auto;padding-block:24px 64px}
+@media(min-width:960px){.pagina{grid-template-columns:270px minmax(0,1fr);gap:48px}}
+nav.sum{min-width:0}
+@media(min-width:960px){nav.sum{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;padding-right:8px}}
+nav.sum h2{font:700 13px/1.2 "IBM Plex Sans","Segoe UI",sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--suave);margin:0 0 10px}
+nav.sum ul{list-style:none;margin:0;padding:0}
+nav.sum li.parte-sum{margin:0 0 8px}
+nav.sum li.parte-sum>a{display:block;font-weight:700;color:var(--fg);padding:6px 0;text-decoration:none}
+nav.sum li.parte-sum>a span{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--cor)}
+nav.sum li.parte-sum>ul{border-left:2px solid var(--linha);margin-left:2px}
+nav.sum li li a{display:block;font-size:14px;line-height:1.35;color:var(--suave);text-decoration:none;padding:5px 0 5px 12px}
+@media(pointer:coarse){nav.sum li li a{padding-block:10px}}
+nav.sum li li a:hover,nav.sum a.atual{color:var(--cor)}
+nav.sum a.atual{font-weight:700}
+@media(max-width:959px){
+  nav.sum details>summary{cursor:pointer;font-weight:700;padding:10px 14px;background:var(--painel);border:1px solid var(--linha);border-radius:10px}
+  nav.sum .conteudo{padding:12px 4px 0}
+}
+@media(min-width:960px){nav.sum details>summary{display:none}}
+main{min-width:0}
+.capa{padding:28px 0 8px}
+.capa .selo{display:inline-block;font:700 12px/1 "IBM Plex Sans","Segoe UI",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--cor-forte);background:var(--cor-clara);padding:6px 10px;border-radius:6px}
+.capa h1.titulo{font:700 clamp(28px,4.6vw,40px)/1.15 "IBM Plex Sans","Segoe UI",sans-serif;margin:14px 0 10px;padding:0;border:0;text-wrap:balance;letter-spacing:-.02em}
+.capa p{color:var(--suave);max-width:60ch;margin:0}
+.embutido .imprimir{display:none}
+.tema{float:right;margin-left:8px;min-height:40px;background:var(--painel);color:var(--cor);border:2px solid var(--cor);border-radius:8px;padding:0 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+h1,h2,h3,h4{font-family:"IBM Plex Sans","Segoe UI",sans-serif;line-height:1.2;text-wrap:balance}
+main h1{font-size:clamp(24px,3.6vw,32px);font-weight:700;margin:60px 0 18px;padding-top:24px;border-top:4px solid var(--cor);letter-spacing:-.015em}
+main h1 .parte{display:block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--cor);font-weight:700;margin-bottom:6px}
+main h2{font-size:clamp(20px,2.8vw,25px);font-weight:700;margin:52px 0 12px}
+main h3{font-size:20px;font-weight:700;margin:34px 0 8px;color:var(--cor-forte)}
+main h4{font-size:17px;margin:24px 0 6px}
+p{margin:0 0 14px;max-width:72ch}
+a{color:var(--cor);text-underline-offset:2px}
+code{background:var(--codigo);padding:1px 6px;border-radius:5px;font-size:.92em}
+hr{border:0;border-top:1px solid var(--linha);margin:36px 0}
+figure{margin:18px 0 22px;max-width:100%}
+figure img,li>img,p>img{display:block;max-width:100%;height:auto;border:1px solid var(--linha);border-radius:10px;box-shadow:var(--sombra);background:#fff;cursor:zoom-in}
+li>img{margin:10px 0 6px}
+figcaption{font-size:14px;color:var(--suave);margin-top:6px}
+ol.passos,ul.lista{margin:0 0 16px;padding:0;max-width:78ch}
+ul.lista{list-style:none}
+ul.lista>li{position:relative;padding-left:22px;margin:6px 0}
+ul.lista>li::before{content:"";position:absolute;left:4px;top:.7em;width:7px;height:7px;border-radius:50%;background:var(--cor)}
+ol.passos{list-style:none;counter-reset:p}
+ol.passos>li{counter-increment:p;position:relative;padding:2px 0 10px 46px;margin:0}
+ol.passos>li::before{content:counter(p);position:absolute;left:0;top:1px;width:32px;height:32px;border-radius:50%;background:var(--cor);color:var(--na-cor);font:700 15px/32px "IBM Plex Sans","Segoe UI",sans-serif;text-align:center}
+ol.passos ul.lista{margin:6px 0 4px}
+ol.fluxo{list-style:none;counter-reset:f;display:flex;flex-wrap:wrap;gap:8px 0;margin:14px 0 20px;padding:0}
+ol.fluxo li{counter-increment:f;display:flex;align-items:center;background:var(--painel);border:1px solid var(--linha);border-radius:8px;padding:6px 11px;font-size:14.5px;line-height:1.3;box-shadow:var(--sombra);min-width:0}
+ol.fluxo li:not(:last-child)::after{content:"→";color:var(--cor);font-weight:700;margin:0 0 0 11px;position:absolute;transform:translateX(calc(100% + 0px));display:none}
+ol.fluxo li{margin-right:22px;position:relative}
+ol.fluxo li:not(:last-child)::before{content:"›";position:absolute;right:-17px;top:50%;transform:translateY(-52%);color:var(--cor);font-weight:800;font-size:22px}
+.caixa{margin:16px 0 20px;padding:12px 16px 12px 16px;border-left:5px solid var(--nota-bd);background:var(--nota-bg);border-radius:0 10px 10px 0;max-width:78ch}
+.caixa.dica{border-color:var(--dica-bd);background:var(--dica-bg)}
+.caixa.atencao{border-color:var(--atencao-bd);background:var(--atencao-bg)}
+.caixa strong:first-child{display:inline-block;margin-right:2px}
+.tabela{overflow-x:auto;margin:14px 0 22px;border:1px solid var(--linha);border-radius:10px;background:var(--painel)}
+table{border-collapse:collapse;width:100%;font-size:15.5px;line-height:1.45}
+th{text-align:left;background:var(--cor-clara);color:var(--cor-forte);font:700 13px/1.2 "IBM Plex Sans","Segoe UI",sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:10px 14px;white-space:nowrap}
+td{padding:10px 14px;border-top:1px solid var(--linha);vertical-align:top;min-width:120px}
+tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--cor-clara) 28%,transparent)}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;padding:16px;z-index:50;cursor:zoom-out}
+.zoom.on{display:flex}
+.zoom img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
+@media print{
+  :root,:root:not([data-theme="light"]),:root[data-theme="dark"]{--bg:#fff; --painel:#ffffff; --fg:#14222b; --suave:#52606b; --linha:#d8e0e5;--cor:#0f5f78; --cor-forte:#0b4c61; --cor-clara:#e7f2f5; --na-cor:#ffffff;--dica-bg:#e7f2f5; --dica-bd:#0f5f78; --atencao-bg:#fbe3e2; --atencao-bd:#b3221f; --nota-bg:#fff4d6; --nota-bd:#c98a0c;--codigo:#e8edf0; --sombra:none;color-scheme:light}
+  body{font-size:11.5pt;padding:0}
+  .pagina{display:block;padding:0}
+  nav.sum,.tema{display:none}
+  main h1{break-before:page;margin-top:0}
+  main h2,main h3{break-after:avoid}
+  figure,li,.caixa,tr{break-inside:avoid}
+  img{max-height:20cm;box-shadow:none!important}
+  .capa{break-after:page;padding-top:30%}
+}
+@media(max-width:600px){body{font-size:16px}ol.passos>li{padding-left:42px}td{min-width:96px}}
+</style></head><body>
+<div class="pagina">
+<nav class="sum"><details open><summary>Sumário</summary><div class="conteudo"><h2>Sumário</h2><ul><li class="parte-sum"><a href="#a-tela-almoxarifado"><span>Parte 1</span>A tela Almoxarifado</a><ul><li><a href="#para-que-serve">Para que serve</a></li><li><a href="#a-fila">A fila</a></li><li><a href="#os-selos-na-linha-da-op">Os selos na linha da OP</a></li><li><a href="#o-menu-da-op">O menu ⋯ da OP</a></li><li><a href="#lotes">Lotes</a></li></ul></li><li class="parte-sum"><a href="#separar-o-kit"><span>Parte 2</span>Separar o kit</a><ul><li><a href="#passo-a-passo">Passo a passo</a></li><li><a href="#falta-material">Falta material</a></li><li><a href="#liberar-com-pendência">Liberar com pendência</a></li><li><a href="#motivo-da-espera">Motivo da espera</a></li><li><a href="#devolver-a-op">Devolver a OP</a></li><li><a href="#reabrir-um-kit-que-já-fechei">Reabrir um kit que já fechei</a></li></ul></li><li class="parte-sum"><a href="#embalar-e-enviar"><span>Parte 3</span>Embalar e enviar</a><ul><li><a href="#os-quatro-passos">Os quatro passos</a></li><li><a href="#envio-em-remessas-venda-para-envio">Envio em remessas (Venda para Envio)</a></li><li><a href="#ops-que-saem-no-mesmo-dia-saída-conjunta">OPs que saem no mesmo dia (saída conjunta)</a></li><li><a href="#solicitar-serviço-de-terceiro">Solicitar serviço de terceiro</a></li></ul></li><li class="parte-sum"><a href="#a-conferir"><span>Parte 4</span>A conferir</a><ul><li><a href="#três-coisas-que-esperam-você">Três coisas que esperam você</a></li></ul></li><li class="parte-sum"><a href="#o-estoque"><span>Parte 5</span>O estoque</a><ul><li><a href="#a-tela-do-estoque">A tela do estoque</a></li><li><a href="#contar-um-item">Contar um item</a></li><li><a href="#a-contagem-geral-janeiro">A contagem geral (janeiro)</a></li><li><a href="#registrar-retirada-de-balcão">Registrar retirada de balcão</a></li><li><a href="#reservas">Reservas</a></li><li><a href="#comparado-com-o-que-vai-chegar">Comparado com o que vai chegar</a></li></ul></li><li class="parte-sum"><a href="#regras-e-dúvidas"><span>Parte 6</span>Regras e dúvidas</a><ul><li><a href="#regras-que-não-mudam">Regras que não mudam</a></li><li><a href="#dúvidas">Dúvidas</a></li></ul></li><li class="parte-sum"><a href="#historico-do-manual"><span>Fim</span>Histórico deste manual</a></li></ul></div></details></nav>
+<main>
+<header class="capa">
+  <button class="tema" type="button">Claro / escuro</button>
+  <button class="tema imprimir" type="button">Imprimir / salvar em PDF</button>
+  <span class="selo">ACN Sinal Verde · Almoxarifado</span>
+  <h1 class="titulo">Manual do Almoxarifado</h1>
+  <p>Passo a passo da tela Almoxarifado, com fotos: a fila de OPs, separar o kit, falta de material e pendências, embalar e enviar, o que chega para conferir, e o estoque — com o passo a passo da contagem, a carga por planilha e a retirada de balcão. Atualizado em 27/12/2026.</p>
+</header><h1 id="a-tela-almoxarifado"><span class="parte">Parte 1</span>A tela Almoxarifado</h1>
+<h2 id="para-que-serve">Para que serve</h2>
+<p>É onde o Almoxarifado vê <strong>quais OPs esperam material</strong>, separa o kit, embala o que vai por transportadora e cuida do <strong>estoque</strong>.</p>
+<ol class="fluxo"><li>PCP libera a lista</li><li>Almoxarifado separa</li><li>PCP libera a produção (ou a embalagem segue para a Logística)</li></ol>
+<p>A tela tem <strong>cinco abas</strong>:</p>
+<div class="tabela"><table><thead><tr><th>Aba</th><th>Para que serve</th></tr></thead><tbody><tr><td data-rotulo="Aba"><strong>Fila</strong></td><td data-rotulo="Para que serve">As OPs que esperam o Almoxarifado. É a que abre primeiro.</td></tr><tr><td data-rotulo="Aba"><strong>A conferir</strong></td><td data-rotulo="Para que serve">Material que chegou de outro setor ou voltou de OP cancelada, e espera a sua confirmação.</td></tr><tr><td data-rotulo="Aba"><strong>Estoque</strong></td><td data-rotulo="Para que serve">Saldos, contagem, retirada de balcão e o que vai faltar.</td></tr><tr><td data-rotulo="Aba"><strong>Demandas</strong></td><td data-rotulo="Para que serve">O que outros setores pediram ao Almoxarifado.</td></tr><tr><td data-rotulo="Aba"><strong>Histórico</strong></td><td data-rotulo="Para que serve">As OPs que já passaram por aqui.</td></tr></tbody></table></div>
+<p>O número na aba é quanto há esperando.</p>
+<figure><img src="img/01-tela-inicial.jpg" alt="A tela Almoxarifado na aba Fila, com uma OP aberta ao lado" loading="lazy"><figcaption>A tela Almoxarifado na aba Fila, com uma OP aberta ao lado</figcaption></figure>
+<h2 id="a-fila">A fila</h2>
+<p>A fila vem <strong>por prazo</strong>: a atrasada primeiro, a pausada pelo Comercial no fim. <strong>Mais antigas na fila</strong> muda a ordem. Os botões filtram: <strong>Posso fechar agora</strong>, <strong>Esperando material</strong>, <strong>Com falta</strong>, <strong>Envio</strong> e <strong>Adaptação</strong>. A busca acha por OP, chassi, cliente ou projeto.</p>
+<p>Os <strong>números do dia</strong> ficam abaixo dos filtros:</p>
+<figure><img src="img/03-painel-do-dia.jpg" alt="Os números do dia: na fila, atrasadas, espera e em quanto tempo o kit fecha" loading="lazy"><figcaption>Os números do dia: na fila, atrasadas, espera e em quanto tempo o kit fecha</figcaption></figure>
+<p>Três jeitos de ver: <strong>Lista</strong> (a OP aberta ao lado), <strong>Tabela</strong> (as colunas de sempre) e <strong>Já fechei</strong> (os kits que você fechou e dá para reabrir).</p>
+<figure><img src="img/05-tabela.jpg" alt="A fila em Tabela" loading="lazy"><figcaption>A fila em Tabela</figcaption></figure>
+<h2 id="os-selos-na-linha-da-op">Os selos na linha da OP</h2>
+<div class="tabela"><table><thead><tr><th>Selo</th><th>O que quer dizer</th></tr></thead><tbody><tr><td data-rotulo="Selo"><strong>Atrasada / Vence hoje / Vence em…</strong></td><td data-rotulo="O que quer dizer">O prazo de entrega.</td></tr><tr><td data-rotulo="Selo"><strong>recado do PCP</strong></td><td data-rotulo="O que quer dizer">O PCP escreveu algo para a separação. Leia antes de começar.</td></tr><tr><td data-rotulo="Selo"><strong>estoque não cobre</strong></td><td data-rotulo="O que quer dizer">O saldo de algum item controlado não dá para a lista. É aviso: confira a prateleira.</td></tr><tr><td data-rotulo="Selo"><strong>falta chegar</strong></td><td data-rotulo="O que quer dizer">A OP espera peça fabricada ou compra. O botão do kit fica desligado (&quot;1 p/ chegar&quot;).</td></tr><tr><td data-rotulo="Selo"><strong>Aguardando PC-…</strong></td><td data-rotulo="O que quer dizer">O pedido de compra da falta, com a previsão.</td></tr><tr><td data-rotulo="Selo"><strong>PAUSADA</strong></td><td data-rotulo="O que quer dizer">O Comercial pausou a venda. Não separe até retomar.</td></tr></tbody></table></div>
+<p>Quando uma peça que faltava chega, aparece a janela abaixo. Ela volta até você clicar em <strong>Entendi</strong>.</p>
+<figure><img src="img/02-pendencia-sanada.jpg" alt="A janela que avisa que uma pendência foi sanada" loading="lazy"><figcaption>A janela que avisa que uma pendência foi sanada</figcaption></figure>
+<h2 id="o-menu-da-op">O menu ⋯ da OP</h2>
+<p>O botão principal fica à vista (<strong>Kiting 100%</strong> ou <strong>Embalar e enviar</strong>). O resto está no menu <strong>⋯</strong>: <strong>Falta material</strong>, <strong>Liberar com pendência</strong>, <strong>Motivo da espera</strong>, <strong>Devolver</strong>, <strong>Imprimir lista</strong>, <strong>Imprimir etiqueta da caixa</strong> e <strong>Ver detalhes</strong>.</p>
+<figure><img src="img/04-menu-da-op.jpg" alt="O menu ⋯ de uma OP" loading="lazy"><figcaption>O menu ⋯ de uma OP</figcaption></figure>
+<aside class="caixa dica"><strong>Dica:</strong> marque várias OPs na caixinha para <strong>imprimir a lista junta</strong> (o total a pegar e quanto vai em cada OP, na ordem das prateleiras) ou as etiquetas das caixas.</aside>
+<h2 id="lotes">Lotes</h2>
+<p>Um lote aparece numa linha só. Aberto, mostra as unidades; o botão grande faz o kit de todas de uma vez (<strong>Importar seriais em lote</strong>; nas de envio, <strong>Kiting 100% em lote</strong>), e o menu ⋯ faz a <strong>falta</strong>, a <strong>pendência</strong> e o <strong>motivo da espera</strong> do lote inteiro.</p>
+<figure><img src="img/10-lote.jpg" alt="Um lote aberto, com as três unidades" loading="lazy"><figcaption>Um lote aberto, com as três unidades</figcaption></figure>
+<h1 id="separar-o-kit"><span class="parte">Parte 2</span>Separar o kit</h1>
+<ol class="fluxo"><li>Na fila</li><li>Separando</li><li>Kit fechado</li><li>PCP libera a produção</li></ol>
+<h2 id="passo-a-passo">Passo a passo</h2>
+<ol class="passos"><li>Na OP, clique em <strong>Kiting 100%</strong>.</li><li>Pegue cada item e marque a caixinha: a quantidade separada vira a da lista. Separou outra quantidade? Digite a que separou.</li><li>Se separou <strong>menos ou mais</strong> que a lista pede, escreva o <strong>motivo</strong> na coluna Observação.</li><li>Informe o <strong>número de série</strong> onde aparecer &quot;serial obrigatório&quot; (um por unidade). Peça sem número: marque <strong>&quot;sem número de série&quot;</strong> e escreva por quê.</li><li>Clique em <strong>Confirmar</strong> (o botão diz <strong>kit 100%</strong> ou <strong>kit com pendência</strong>, conforme o que foi separado).</li></ol>
+<figure><img src="img/06-janela-do-kit.jpg" alt="A janela do kit, com um item sem saldo e um separado em parte" loading="lazy"><figcaption>A janela do kit, com um item sem saldo e um separado em parte</figcaption></figure>
+<ul class="lista"><li><strong>Salvar separação</strong> guarda o que já foi feito para continuar depois.</li><li><strong>Marcar e desmarcar não mexem no estoque</strong>; a baixa acontece quando você salva a separação ou confirma o kit.</li><li><strong>Contar agora</strong> aparece no item &quot;sem saldo&quot;: conte a prateleira ali mesmo, sem sair do kit.</li><li><strong>Pedir</strong> manda o item que falta para o Compras, já ligado à OP.</li><li><strong>Imprimir lista</strong> tira a folha para separar na prateleira; <strong>marcar tudo que tem saldo</strong> marca de uma vez o que o estoque cobre.</li></ul>
+<aside class="caixa atencao"><strong>Atenção:</strong> o <strong>kit 100%</strong> não fecha enquanto houver peça de fabricação, compra ou desenvolvimento que não chegou, ou que chegou e ainda não foi confirmada em <strong>A conferir</strong>. A Serralheria é a exceção: não trava o kit.</aside>
+<h2 id="falta-material">Falta material</h2>
+<p><strong>Quando usar:</strong> não dá para separar agora.</p>
+<ol class="passos"><li>Menu <strong>⋯</strong> &gt; <strong>Falta material</strong> (ou o botão ao lado do kit).</li><li>Marque <strong>o que falta</strong> e a quantidade.</li><li>Escreva o <strong>motivo</strong> (e, se souber, quando chega).</li><li><strong>Confirmar falta</strong>.</li></ol>
+<figure><img src="img/07-falta-material.jpg" alt="A janela de apontar falta de material" loading="lazy"><figcaption>A janela de apontar falta de material</figcaption></figure>
+<p><strong>O que acontece:</strong> a OP continua na sua fila com o selo; o <strong>PCP e o Compras são avisados</strong> com a lista. O PCP não libera a produção de uma OP com falta.</p>
+<h2 id="liberar-com-pendência">Liberar com pendência</h2>
+<p>Use quando o kit pode seguir mesmo faltando algo. A OP continua na sua fila com o selo <strong>Com pendência</strong>, e o <strong>PCP decide</strong> se a produção começa assim mesmo. Quando a peça chegar, <strong>Sanar pendência</strong> no menu ⋯.</p>
+<h2 id="motivo-da-espera">Motivo da espera</h2>
+<p>Para dizer por que um kit está parado (sem marcar falta): menu ⋯ &gt; <strong>Motivo da espera</strong>, escolha na lista e escreva o detalhe.</p>
+<figure><img src="img/08-motivo-da-espera.jpg" alt="A janela do motivo da espera" loading="lazy"><figcaption>A janela do motivo da espera</figcaption></figure>
+<h2 id="devolver-a-op">Devolver a OP</h2>
+<p>Menu ⋯ &gt; <strong>Devolver</strong>:</p>
+<ul class="lista"><li><strong>Almoxarifado — refazer o kiting</strong> (só aparece se já houve kit): kit errado, serial trocado ou item faltando. A OP volta para a sua fila com o kit zerado.</li><li><strong>PCP — rever a BOM:</strong> problema na lista de material. A OP volta para a triagem do PCP, que é avisado com a categoria e o motivo.</li></ul>
+<figure><img src="img/09-devolver.jpg" alt="A janela de devolver" loading="lazy"><figcaption>A janela de devolver</figcaption></figure>
+<h2 id="reabrir-um-kit-que-já-fechei">Reabrir um kit que já fechei</h2>
+<p>Em <strong>Já fechei</strong>, o botão <strong>Reabrir meu kit</strong> devolve a OP para a fila, com a separação como estava, e avisa o PCP; pede o motivo. Vale enquanto o PCP e a Produção ainda não pegaram a OP. Aparecem os dos últimos 7 dias (<strong>Mostrar todos</strong> traz os antigos).</p>
+<figure><img src="img/12-ja-fechei.jpg" alt="Os kits fechados, com o botão de reabrir" loading="lazy"><figcaption>Os kits fechados, com o botão de reabrir</figcaption></figure>
+<h1 id="embalar-e-enviar"><span class="parte">Parte 3</span>Embalar e enviar</h1>
+<ol class="fluxo"><li>Separar</li><li>Embalar</li><li>Fotos</li><li>Destino e frete</li><li>Logística cota o frete</li></ol>
+<h2 id="os-quatro-passos">Os quatro passos</h2>
+<p>Na OP de envio, o botão é <strong>Embalar e enviar</strong>. A janela tem quatro passos, no alto, e a linha <strong>Falta: …</strong> no pé diz o que ainda impede de finalizar (clicar no item leva ao campo).</p>
+<figure><img src="img/11-embalar.jpg" alt="A janela de embalar e enviar" loading="lazy"><figcaption>A janela de embalar e enviar</figcaption></figure>
+<ol class="passos"><li><strong>Separar:</strong> igual ao kit, com os seriais.</li><li><strong>Embalar:</strong> <strong>peso e medidas de cada volume</strong> (<strong>Adicionar volume</strong> para mais de um). Na unidade seguinte do mesmo lote aparece <strong>Repetir a embalagem</strong> da anterior.</li><li><strong>Fotos</strong> (opcional): até 10. Também dá para incluir depois, abrindo a OP.</li><li><strong>Destino e frete:</strong> <strong>CIF</strong> (a empresa paga, e o sistema abre o pedido de frete na Logística) ou <strong>FOB</strong> (o cliente retira; dá para anotar o dia e quem retira).</li></ol>
+<aside class="caixa atencao"><strong>Atenção:</strong> o <strong>endereço é do Comercial</strong>. Se falta algo, use <strong>Avisar o Comercial</strong>; depois que ele corrigir, feche e abra a janela de novo.</aside>
+<h2 id="envio-em-remessas-venda-para-envio">Envio em remessas (Venda para Envio)</h2>
+<p>Quando sai em partes, informe <strong>quantos kits saem agora</strong>, o <strong>dia do envio</strong>, o rastreio e o que <strong>faltou em cada kit</strong>. A OP fica na fila com o que falta; o botão passa a <strong>Embalar próxima remessa</strong> e, quando só restam itens, a <strong>Registrar complemento</strong>. A OP só sai da fila com <strong>tudo</strong> enviado.</p>
+<aside class="caixa atencao"><strong>Atenção:</strong> remessa com data passada é registrada <strong>sem</strong> pedido de frete (a carga já saiu).</aside>
+<h2 id="ops-que-saem-no-mesmo-dia-saída-conjunta">OPs que saem no mesmo dia (saída conjunta)</h2>
+<p>Quando o Comercial pede que duas ou mais OPs saiam juntas, cada uma embala a sua, mas <strong>ninguém sai antes das outras</strong>: a saída é registrada pela Logística quando todas estão prontas.</p>
+<h2 id="solicitar-serviço-de-terceiro">Solicitar serviço de terceiro</h2>
+<p>Na fila, o botão <strong>Solicitar serviço de terceiro</strong> abre o pedido (película, plotagem, pintura e outros). Em <strong>Ligado a</strong>, escolha a OP.</p>
+<h1 id="a-conferir"><span class="parte">Parte 4</span>A conferir</h1>
+<h2 id="três-coisas-que-esperam-você">Três coisas que esperam você</h2>
+<figure><img src="img/13-a-conferir.jpg" alt="A aba A conferir, com os três assuntos" loading="lazy"><figcaption>A aba A conferir, com os três assuntos</figcaption></figure>
+<h3 id="material-de-pendência-aguardando-recebimento">Material de pendência aguardando recebimento</h3>
+<p>O setor (Chicotes, Serralheria) concluiu o item e falta você confirmar que ele chegou: <strong>Confirmar: material recebido</strong>. Sem isso, o kit 100% não fecha (a Serralheria é a exceção).</p>
+<h3 id="fabricação-pronta-para-conferir">Fabricação pronta para conferir</h3>
+<p>O setor informou quanto produziu. Confira na prateleira e clique em <strong>Conferir e dar entrada</strong>: <strong>é a sua confirmação que faz o saldo subir</strong>. Se chegou menos, corrija a quantidade.</p>
+<figure><img src="img/14-dar-entrada.jpg" alt="A janela de dar entrada no estoque" loading="lazy"><figcaption>A janela de dar entrada no estoque</figcaption></figure>
+<h3 id="material-de-op-cancelada-ou-devolvida">Material de OP cancelada ou devolvida</h3>
+<p>O estoque já tinha baixado o material. Diga o que <strong>voltou mesmo</strong> para a prateleira: <strong>Devolver ao estoque</strong> com a quantidade, <strong>Nada voltou</strong> (OP cancelada) ou <strong>Fica guardado com a OP</strong> (OP devolvida).</p>
+<figure><img src="img/15-sobra.jpg" alt="A janela do que voltou" loading="lazy"><figcaption>A janela do que voltou</figcaption></figure>
+<h1 id="o-estoque"><span class="parte">Parte 5</span>O estoque</h1>
+<p>Só quem é do <strong>Almoxarifado</strong> (e os gerentes) conta, retira e carrega saldo. Os outros veem.</p>
+<h2 id="a-tela-do-estoque">A tela do estoque</h2>
+<figure><img src="img/16-estoque.jpg" alt="A aba Estoque, com um item aberto" loading="lazy"><figcaption>A aba Estoque, com um item aberto</figcaption></figure>
+<p>Cada item sob controle mostra: <strong>Saldo</strong> (o que está na prateleira), <strong>Reservado</strong> (o que as OPs já pediram), <strong>Disponível</strong> (saldo menos reservado), <strong>Mínimo</strong> e <strong>Ideal</strong>. No alto, <strong>Precisam de reposição</strong> filtra o que está no mínimo ou abaixo. No item aberto:</p>
+<ul class="lista"><li><strong>Contar</strong> — a contagem de um item.</li><li><strong>Definir mínimo e ideal</strong> — quando uma saída leva o item ao mínimo, o sistema pede a reposição (compra ou fabricação).</li><li><strong>Endereço na prateleira</strong> e <strong>Categoria</strong> — gravam na hora. O endereço ordena a lista impressa e a contagem.</li><li>Menu ⋯ — <strong>Tirar do controle de estoque</strong>.</li></ul>
+<p>Item que ainda não tem controle: <strong>Colocar item sob controle</strong>.</p>
+<h2 id="contar-um-item">Contar um item</h2>
+<p>A contagem é <strong>cega</strong>: a janela não mostra o saldo. Digite o que contou; se for diferente do sistema, ele pergunta antes de gravar. A diferença fica no extrato; nada é apagado.</p>
+<figure><img src="img/17-contar.jpg" alt="A janela de contagem" loading="lazy"><figcaption>A janela de contagem</figcaption></figure>
+<h2 id="a-contagem-geral-janeiro">A contagem geral (janeiro)</h2>
+<ol class="fluxo"><li>Imprimir a lista</li><li>Contar na prateleira</li><li>Preencher a planilha</li><li>Carregar e conferir</li><li>Gravar</li></ol>
+<p><strong>1. Imprimir a lista.</strong> <strong>Lista de contagem</strong>: os itens sob controle (por grupo ou por começo do endereço), ou <strong>Códigos que eu colar</strong> para os que ainda não estão sob controle.</p>
+<figure><img src="img/18-lista-de-contagem.jpg" alt="A janela da lista de contagem" loading="lazy"><figcaption>A janela da lista de contagem</figcaption></figure>
+<p><strong>2. Contar na prateleira.</strong> A folha <strong>não mostra o saldo</strong>, de propósito, vem na ordem das prateleiras e tem espaço para o que for achado fora da lista.</p>
+<figure><img src="img/19-folha-de-contagem.jpg" alt="A folha impressa da contagem" loading="lazy"><figcaption>A folha impressa da contagem</figcaption></figure>
+<p><strong>3. Preencher a planilha.</strong> Em <strong>Carregar planilha</strong>, <strong>Baixar o modelo</strong> (ou <strong>Baixar planilha</strong> na lista de contagem). Preencha a coluna <strong>Quantidade contada</strong> e, se quiser, o <strong>Local</strong>.</p>
+<figure><img src="img/20-carregar-planilha.jpg" alt="A janela de carregar a planilha" loading="lazy"><figcaption>A janela de carregar a planilha</figcaption></figure>
+<p><strong>4. Carregar e conferir.</strong> Escolha o arquivo, ou copie do Excel e cole, e clique em <strong>Conferir</strong>. O sistema mostra o que vai gravar, a diferença de cada item e <strong>o que tem problema</strong> (código que não existe, item repetido, unidade diferente).</p>
+<figure><img src="img/21-conferencia-da-planilha.jpg" alt="A conferência da planilha, com uma linha com problema" loading="lazy"><figcaption>A conferência da planilha, com uma linha com problema</figcaption></figure>
+<p><strong>5. Gravar.</strong> <strong>Gravar</strong>, e baixe o relatório para guardar.</p>
+<aside class="caixa atencao"><strong>Atenção:</strong> a quantidade contada <strong>substitui</strong> o saldo. Grave <strong>logo depois de contar</strong>: o que sair ou entrar entre a contagem e a gravação não é descontado. Se o saldo mudar depois da conferência, o sistema recusa e é só conferir de novo. <strong>Linha em branco não muda nada</strong> (branco não é zero). Item fora do controle <strong>entra</strong> ao ser gravado.</aside>
+<aside class="caixa dica"><strong>Dica:</strong> depois da contagem, clique em <strong>Conferir mínimos</strong>: a carga por planilha <strong>não pede compra sozinha</strong>.</aside>
+<h2 id="registrar-retirada-de-balcão">Registrar retirada de balcão</h2>
+<p><strong>Registrar retirada</strong> quando alguém vem buscar material: <strong>quem retirou</strong> (da lista do RH ou &quot;outra pessoa&quot;), <strong>para onde foi</strong> (centro de custo, sugerido pelo setor, ou uma OP) e <strong>o que saiu</strong>. Confira e confirme.</p>
+<figure><img src="img/23-retirada.jpg" alt="A janela de retirada" loading="lazy"><figcaption>A janela de retirada</figcaption></figure>
+<p><strong>Retiradas por setor</strong> soma o que saiu no balcão por centro de custo e por item.</p>
+<h2 id="reservas">Reservas</h2>
+<p>A reserva separa material para uma OP sem tirar do saldo. <strong>Fecha sozinha</strong> quando o kit fecha, a OP é faturada ou cancelada, ou a lista muda. Em <strong>Reservas</strong> dá para ver todas e soltar a que ficou presa.</p>
+<figure><img src="img/22-reservas.jpg" alt="A janela das reservas" loading="lazy"><figcaption>A janela das reservas</figcaption></figure>
+<h2 id="comparado-com-o-que-vai-chegar">Comparado com o que vai chegar</h2>
+<p>Mostra, por item, o que há, o reservado, o que <strong>vai chegar</strong> (só pedido <strong>comprado</strong> e fabricação em aberto ou pronta) e se <strong>vai faltar</strong>.</p>
+<figure><img src="img/24-comparado.jpg" alt="O estoque comparado" loading="lazy"><figcaption>O estoque comparado</figcaption></figure>
+<h1 id="regras-e-dúvidas"><span class="parte">Parte 6</span>Regras e dúvidas</h1>
+<h2 id="regras-que-não-mudam">Regras que não mudam</h2>
+<ul class="lista"><li>A separação junta os <strong>itens iguais</strong> da lista numa linha só, com a quantidade somada.</li><li>O <strong>número de série</strong> só é obrigatório nos itens que o PCP marcou; quando o item pede, um por unidade.</li><li>A OP de <strong>garantia</strong> não exige serial.</li><li><strong>Rádio</strong> é separado pelo <strong>Telecom</strong>, não por aqui (veja o Manual do Telecom).</li></ul>
+<h2 id="dúvidas">Dúvidas</h2>
+<div class="tabela"><table><thead><tr><th>Dúvida</th><th>Resposta</th></tr></thead><tbody><tr><td data-rotulo="Dúvida">O botão do kit está desligado.</td><td data-rotulo="Resposta">Falta chegar uma peça de fabricação, compra ou desenvolvimento. A linha diz qual.</td></tr><tr><td data-rotulo="Dúvida">O sistema não deixa separar nem embalar.</td><td data-rotulo="Resposta">A OP está pausada pelo Comercial (selo <strong>PAUSADA</strong>). Espere retomarem.</td></tr><tr><td data-rotulo="Dúvida">&quot;Estoque não cobre&quot;, mas a peça está na prateleira.</td><td data-rotulo="Resposta">O saldo do sistema está desatualizado: <strong>Contar agora</strong> no item.</td></tr><tr><td data-rotulo="Dúvida">Fechei o kit errado.</td><td data-rotulo="Resposta"><strong>Já fechei</strong> &gt; <strong>Reabrir meu kit</strong>, enquanto o PCP não pegou. Depois disso, peça ao PCP para devolver ao Almoxarifado.</td></tr><tr><td data-rotulo="Dúvida">A OP sumiu da fila.</td><td data-rotulo="Resposta">Pode ter seguido (kit fechado), sido devolvida ou ser do Telecom. Procure em <strong>Histórico</strong> ou pela busca do alto da tela.</td></tr><tr><td data-rotulo="Dúvida">A tela avisa que outra pessoa mudou a OP.</td><td data-rotulo="Resposta">Alguém gravou antes. Leia de novo e confira antes de repetir.</td></tr><tr><td data-rotulo="Dúvida">A lista não apareceu (&quot;não foi possível ler&quot;).</td><td data-rotulo="Resposta">É falha de leitura, <strong>não</strong> quer dizer que está vazio. Atualize; se continuar, avise.</td></tr></tbody></table></div><h1 id="historico-do-manual"><span class="parte">Fim</span>Histórico deste manual</h1><ul class="lista"><li><strong>27/12/2026</strong> — Manual criado, com 24 fotos de dados inventados: a fila, o kit, a embalagem, o que chega para conferir e o estoque, com o passo a passo da contagem de janeiro.</li></ul></main>
+</div>
+<script>
+(function(){
+  try{
+    var z=document.createElement('div');z.className='zoom';z.innerHTML='<img alt="">';document.body.appendChild(z);
+    document.addEventListener('click',function(e){
+      var t=e.target;
+      if(t.tagName==='IMG'&&t.closest('main')){z.firstChild.src=t.src;z.classList.add('on');}
+      else if(z.classList.contains('on')){z.classList.remove('on');}
+    });
+    document.addEventListener('keydown',function(e){if(e.key==='Escape')z.classList.remove('on');});
+    var links=[].slice.call(document.querySelectorAll('nav.sum a'));
+    var alvo=links.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));});
+    function marca(){
+      var atual=-1;
+      for(var i=0;i<alvo.length;i++){if(alvo[i]&&alvo[i].getBoundingClientRect().top<120)atual=i;}
+      links.forEach(function(a,i){a.classList.toggle('atual',i===atual);});
+    }
+    window.addEventListener('scroll',marca,{passive:true});marca();
+    var b=document.querySelector('.tema');
+    if(b)b.addEventListener('click',function(){
+      var r=document.documentElement;
+      var escuro=r.getAttribute('data-theme')==='dark'||(!r.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme: dark)').matches);
+      r.setAttribute('data-theme',escuro?'light':'dark');
+    });
+  
+  var im=document.querySelector('.imprimir');if(im)im.addEventListener('click',function(){window.print();});
+  if(window.top!==window.self){document.documentElement.classList.add('embutido');var sm=document.querySelector('nav.sum details');if(sm){if(innerWidth<960)sm.open=false;window.addEventListener('resize',function(){if(innerWidth>=960)sm.open=true;});}}}catch(e){}
+})();
+</script>
+</body></html>

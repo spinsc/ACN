@@ -1,0 +1,11 @@
+{
+  "id": "almoxarifado",
+  "setor": "Almoxarifado",
+  "titulo": "Manual do Almoxarifado",
+  "descricao": "Passo a passo da tela Almoxarifado, com fotos: a fila de OPs, separar o kit, falta de material e pendências, embalar e enviar, o que chega para conferir, e o estoque — com o passo a passo da contagem, a carga por planilha e a retirada de balcão.",
+  "ordem": 9,
+  "atualizadoEm": "2026-12-27",
+  "mudancas": [
+    { "data": "2026-12-27", "texto": "Manual criado, com 24 fotos de dados inventados: a fila, o kit, a embalagem, o que chega para conferir e o estoque, com o passo a passo da contagem de janeiro." }
+  ]
+}
