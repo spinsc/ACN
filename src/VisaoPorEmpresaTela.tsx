@@ -83,7 +83,7 @@ export default function VisaoPorEmpresaTela({ currentUser }: { currentUser?: Usu
       {!!visao && visao.semData > 0 && <Faixa tom="atencao">{visao.semData} lançamento(s) sem data ficaram de fora.</Faixa>}
       </>}>
       <div className="acn-cap acn-vpe-corpo">
-      <div className="acn-ajuda">Faturamento e gastos de cada CNPJ, mês a mês, <strong>lado a lado</strong>. O faturamento conta no dia da nota; o gasto, no mês da nota ou no mês de referência da conta. <strong>Salários não estão no sistema</strong>, e antes de {nomeDoMes(PRIMEIRO_MES_COMPLETO)} os gastos estão incompletos, por isso não há conta de "sobra".</div>
+      <div className="acn-ajuda">Faturamento e gastos de cada CNPJ, mês a mês, <strong>lado a lado</strong>. O faturamento conta no dia da nota (o aluguel de rádios, sem nota, no mês em que o rádio esteve alugado); o gasto, no mês da nota ou no mês de referência da conta. <strong>Salários não estão no sistema</strong>, e antes de {nomeDoMes(PRIMEIRO_MES_COMPLETO)} os gastos estão incompletos, por isso não há conta de "sobra".</div>
       <div className="acn-kpis">
         {([
           ['faturado', `Faturado em ${atual ? nomeDoMes(atual.mes) : 'o mês'}`, atual ? atual.fat : null],

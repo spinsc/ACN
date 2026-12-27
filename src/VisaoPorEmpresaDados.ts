@@ -4,10 +4,11 @@ import { lerTitulosDoBanco } from './ContasAPagarDados';
 import { lerPerfisDasEmpresas } from './EmpresasDados';
 import { hojeISO, diaISO } from './Interface';
 import { lerTudo } from './LerPaginado';
+import { lerCobrancasDaLocacao } from './LocacaoDados';
 import { divisorPorBaseDeLote } from './OpLotes';
 import { anexarValoresDasOps } from './OpValores';
 import {
-  abertoPorEmpresa, lancamentosDasDespesas, lancamentosDasOps, lancamentosDasOs, lancamentosDosTitulos, montarVisao,
+  abertoPorEmpresa, lancamentosDaLocacao, lancamentosDasDespesas, lancamentosDasOps, lancamentosDasOs, lancamentosDosTitulos, montarVisao,
   type Celula, type OpDaVisao, type OsDaVisao, type Visao,
 } from './VisaoPorEmpresa';
 
@@ -33,6 +34,16 @@ export async function lerVisaoPorEmpresa(): Promise<{ lida?: VisaoLida; erro?: s
   const despesasR = await lerTudo(() => supabase.from('centro_custo_despesas').select('valor,competencia,data,empresa,titulo_id,parcelado').order('id'));
   if (despesasR.error) return falhou('não foi possível ler as despesas dos centros de custo', despesasR.error.message);
 
+  // o aluguel de rádios: o valor é o da conta a receber (o Financeiro pode ter corrigido); o mês é o que o rádio esteve alugado
+  const alugueis = await lerTudo(() => supabase.from('financeiro_receber').select('id,empresa,valor,situacao,entre_empresas,emissao_dia').eq('origem', 'locacao').order('id'));
+  if (alugueis.error) return falhou('não foi possível ler a locação de rádios', alugueis.error.message);
+  const mesDaConta = new Map<string, string>();
+  if ((alugueis.data || []).length) {
+    const cobrancas = await lerCobrancasDaLocacao();
+    if (cobrancas.erro) return falhou('não foi possível ler a locação de rádios', cobrancas.erro);
+    cobrancas.cobrancas.forEach(c => mesDaConta.set(c.receber_id, c.competencia));
+  }
+
   const perfis = await lerPerfisDasEmpresas();
   if (perfis.erro) return falhou('não foi possível ler o cadastro das empresas', perfis.erro);
   const cnpjs = new Set(perfis.perfis.map(p => String(p.cnpj ?? '').replace(/\D/g, '')).filter(c => c.length === 14));
@@ -42,6 +53,7 @@ export async function lerVisaoPorEmpresa(): Promise<{ lida?: VisaoLida; erro?: s
   const lancamentos = [
     ...lancamentosDasOps(ops, divisorPorBaseDeLote(comValor.ops), cnpjs),
     ...lancamentosDasOs(os, cnpjs),
+    ...lancamentosDaLocacao((alugueis.data || []).map(a => ({ ...a, competencia: mesDaConta.get(a.id) ?? null }))),
     ...lancamentosDosTitulos(titulos.lidos.titulos),
     ...lancamentosDasDespesas(despesasR.data || []),
   ];

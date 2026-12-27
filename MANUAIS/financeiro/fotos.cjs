@@ -151,6 +151,9 @@ const OPS_FATURADAS = [{ id: 'op-1', opl: 'A0000.2612', cliente_nome: 'CLIENTE E
 const opE = (id, empresa, dia, valor) => ({ id, opl: 'A' + id, status_geral: 'Faturado', tipo_projeto: 'Sinalização', fluxo_entrega: null, faturamento_empresa: empresa, data_emissao_nf: dia + 'T12:00:00Z', cliente_documento: null, _valor: valor });
 const OPS_POR_EMPRESA = [opE('e1', 'ACN', '2026-12-04', 48500), opE('e2', 'ACN', '2026-12-11', 27300), opE('e3', 'DETECH', '2026-12-09', 12800), opE('e4', 'ACN', '2026-11-12', 39900), opE('e5', 'DETECH', '2026-11-20', 8700)];
 const OS_POR_EMPRESA = [{ status: 'Entregue', empresa: 'DETECH', valor_total: 950, data_faturamento: '2026-12-08', cpf_cnpj: null, cnpj_faturamento: null }];
+// a locação de rádios entra no mês alugado (27/12/2026)
+const ALUGUEIS_POR_EMPRESA = [{ id: 'al-1', empresa: 'ACN', valor: 1200, situacao: 'aberto', entre_empresas: false, emissao_dia: '2026-12-01' }];
+const COBRANCAS_POR_EMPRESA = [{ id: 'kal1', receber_id: 'al-1', contrato_id: 'c', contrato: 'LC-0001', competencia: '2026-11-01', valor: 1200, valor_de_hoje: 1200, conferir: false, detalhe: { dias_no_mes: 30, radios: [], precos: [] } }];
 
 // vencimentos contados de hoje: tarefa vencida abre a janela obrigatória por cima da foto
 const emDias = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
@@ -194,7 +197,7 @@ const simular = (url, req) => {
       if (c.p_ids && c.p_ids.length) return certo({ hoje: HOJE, inicio: '2026-12-01', prazos: REC_PRAZOS, medias: [], sem_xml: { total: 0, linhas: [] }, titulos: [CONTA_LOC, ...RECEBER].filter(t => c.p_ids.includes(t.id)).map(t => ({ ...t, historico: REC_HIST, baixas: t.recebido ? REC_BAIXAS : [] })) });
       return certo({ hoje: HOJE, inicio: '2026-12-01', titulos: COM_LOCACAO ? [CONTA_LOC, ...RECEBER.slice(0, 3)] : RECEBER, prazos: REC_PRAZOS, medias: REC_MEDIAS, sem_xml: COM_LOCACAO ? { total: 0, linhas: [] } : REC_SEM_XML });
     }
-    if (/rpc\/locacao_financeiro_ler/.test(url)) return certo(COM_LOCACAO ? { cobrancas: [COBRANCA_LOC], pendencias: SEM_PRECO_LOC } : { cobrancas: [], pendencias: [] });
+    if (/rpc\/locacao_financeiro_ler/.test(url)) return certo(COM_LOCACAO ? { cobrancas: [COBRANCA_LOC], pendencias: SEM_PRECO_LOC } : { cobrancas: COBRANCAS_POR_EMPRESA, pendencias: [] });
     if (/rpc\/financeiro_fluxo_ler/.test(url)) return certo(FLUXO);
     if (/rpc\/financeiro_folha_prevista/.test(url)) return certo({ pode: false });
     if (/rpc\/financeiro_bordero_ler/.test(url)) {
@@ -240,6 +243,7 @@ const simular = (url, req) => {
     case 'conciliacao_extratos': return lista([{ conta: 'Banco do Exemplo ACN' }]);
     case 'oples': return lista(/faturamento_empresa/.test(url) ? OPS_POR_EMPRESA : OPS_FATURADAS);
     case 'oples_valores': return lista([{ opl_id: 'op-1', valor_total: 18500 }, ...OPS_POR_EMPRESA.map(o => ({ op_id: o.id, valor_total: o._valor }))]);
+    case 'financeiro_receber': return lista(/origem=eq\.locacao/.test(url) ? ALUGUEIS_POR_EMPRESA : []);
     case 'sac_ordens_servico': return lista(/data_faturamento/.test(url) ? OS_POR_EMPRESA : []);
     case 'financeiro_tarefas': return lista(TAREFAS);
     case 'financeiro_tipos_tarefa': return lista(TIPOS);
@@ -494,7 +498,7 @@ const LISTA_DOS_TITULOS = '.acn-cap-aba .acn-vn-item';
       await ir(page, '#/financeiro/por-empresa');
       await page.waitForSelector('[data-visao-por-empresa] tr[data-mes-vpe]', { timeout: 30000 }); await espera(900);
       await page.setViewport({ width: 1366, height: 1200 }); await espera(400);
-      await page.evaluate(() => document.querySelector('[data-visao-por-empresa] button.acn-vpe-abrir').click()); await espera(600);
+      await page.evaluate(() => [...document.querySelectorAll('[data-visao-por-empresa] button.acn-vpe-abrir')].slice(0, 2).forEach(b => b.click())); await espera(600);
       await salvar(page, '36-por-empresa', { el: '[data-visao-por-empresa]' });
       await page.setViewport({ width: 1366, height: 900 }); await espera(300);
     }

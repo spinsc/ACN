@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  abertoPorEmpresa, lancamentosDasDespesas, lancamentosDasOps, lancamentosDasOs, lancamentosDosTitulos, montarVisao, temSemEmpresa, totalDaCelula,
+  abertoPorEmpresa, lancamentosDasDespesas, lancamentosDasOps, lancamentosDasOs, lancamentosDaLocacao, lancamentosDosTitulos, montarVisao, temSemEmpresa, totalDaCelula,
   type Lancamento, type OpDaVisao, type TituloDaVisao,
 } from '../../VisaoPorEmpresa';
 
@@ -22,6 +22,16 @@ describe('faturamento', () => {
   it('venda para a outra empresa é marcada como entre as duas', () => {
     expect(lancamentosDasOps([op({ cliente_doc: '22.222.222/0001-22' })], {}, NOSSOS)[0].entre).toBe(true);
     expect(lancamentosDasOs([{ status: 'Entregue', empresa: 'ACN', valor_total: 50, dia: '2026-12-01', cliente_doc: '11111111000111' }], NOSSOS)[0].entre).toBe(true);
+  });
+  it('o aluguel de rádios entra no mês alugado, com a empresa; o cancelado não; entre as duas fica marcado', () => {
+    const c = { situacao: 'aberto', empresa: 'ACN', valor: 154.84, entre_empresas: false, competencia: '2026-12-01', emissao_dia: '2027-01-01' };
+    const r = lancamentosDaLocacao([c, { ...c, situacao: 'cancelado' }, { ...c, empresa: 'DETECH', entre_empresas: true, competencia: null }, { ...c, valor: 0 }]);
+    expect(r).toEqual([
+      { tipo: 'faturamento', origem: 'locacao', dia: '2026-12-01', empresa: 'ACN', centavos: 15484, entre: false },
+      { tipo: 'faturamento', origem: 'locacao', dia: '2027-01-01', empresa: 'DETECH', centavos: 15484, entre: true },
+    ]);
+    const m = montarVisao(r.slice(0, 1), '2026-12').meses[0];
+    expect([m.fat.ACN, m.origens.map(o => o.origem)]).toEqual([15484, ['locacao']]);
   });
   it('a OS entra pelo valor, menos a cancelada', () => {
     const r = lancamentosDasOs([{ status: 'Entregue', empresa: 'DETECH', valor_total: 50.5, dia: '2026-12-01', cliente_doc: null }, { status: 'Cancelado', empresa: 'ACN', valor_total: 70, dia: '2026-12-01', cliente_doc: null }], NOSSOS);
