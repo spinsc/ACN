@@ -33,7 +33,6 @@ summary.acn-garv-cab:focus-visible { outline: none; border-radius: 6px; box-shad
 html body .acn-vn .acn-garv-secao .acn-dev-form .acn-input:not(#acn) { box-sizing: border-box; max-width: 100%; }
 html body .acn-vn .acn-garv-secao .acn-gar-grade .acn-input:not(#acn), html body .acn-vn .acn-garv-secao .acn-dev-form > div > .acn-input:not(#acn) { width: 100%; }
 .acn-vn .acn-garv-secao .acn-gar-tabela { overflow-x: auto; }
-.acn-garv-lista-os { gap: 6px; }
 .acn-garv-secao .acn-gar-lista-os > li { padding: 2px 0; }
 .acn-garv-historico { margin-top: 12px; }
 .acn-garv-historico > ul { margin: 0; padding: 0; list-style: none; }

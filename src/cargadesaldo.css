@@ -8,7 +8,6 @@ html body .modal-box.acn-modal-cadastro.acn-carga-jan { width: min(980px, 96vw);
 .acn-carga-ruim { color: var(--acn-bad); font-weight: 700; }
 html body .acn-carga-jan table.acn-tabela td.acn-carga-ruim, html body .acn-carga-jan table.acn-tabela td.acn-carga-ruim * { color: var(--acn-bad) !important; }
 .acn-carga-resultado { white-space: pre-line; }
-.acn-carga-rodape { flex-wrap: wrap; }
 /* lista de contagem (5.4) */
 html body .modal-box.acn-modal-cadastro.acn-carga-jan.acn-contagem-jan { width: min(640px, 96vw); max-width: 640px; }
 .acn-contagem-filtros { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -25,7 +24,6 @@ html body .modal-box.acn-modal-cadastro.acn-carga-jan.acn-contagem-jan { width: 
 .acn-ret-destino { border: 1px solid var(--acn-line); border-radius: var(--acn-r2); }
 .acn-ret-destino.sem { border-color: var(--acn-bad); }
 html body .acn-ret-cab:not(#acn) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; width: 100%; padding: 10px 12px; border: 0; background: transparent; color: var(--acn-text); font: 600 13px var(--acn-font); text-align: left; white-space: normal; cursor: pointer; }
-.acn-ret-seta { width: 12px; }
 .acn-ret-rotulo { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
 .acn-ret-conta { font-weight: 400; font-size: 12px; color: var(--acn-muted); }
 .acn-ret-destino .acn-rolagem, .acn-ret-pessoas { margin: 0 12px 10px; }

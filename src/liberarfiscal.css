@@ -2,7 +2,6 @@
    A JANELA DO "LIBERAR FISCAL" (09/12/2026, LiberarFiscalModal.tsx) e a pergunta do frete cobrado (FreteCobradoTela.tsx).
    Arquivo próprio: o design.css compartilhado não é tocado. Só aparência.
    ───────────────────────────────────────────────────────────────────────────── */
-html body .modal-box.acn-modal-cadastro.acn-lfi-jan { width: min(920px, 96vw); max-width: 920px; max-height: 92vh; }
 .acn-lfi-op { border: 1px solid var(--acn-line); border-radius: var(--acn-r3); background: var(--acn-surface, #fff); min-width: 0; }
 .acn-lfi-op.aberta { border-color: var(--acn-brand, #0f766e); }
 .acn-lfi-linha { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; }

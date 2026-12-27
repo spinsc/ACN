@@ -80,7 +80,6 @@ html body .acn-cap button.acn-kpi.acn-cap-ligado:not(#acn) { border-color: var(-
 .acn-cap button.acn-kpi.acn-cap-alerta .val { color: var(--acn-bad); }
 html body .acn-cap .acn-cap-menores button.acn-kpi:not(#acn) { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 6px 12px; }
 .acn-cap .acn-cap-menores .acn-kpi .val { font-size: 14px; }
-.acn-cap-filtros select.acn-input { width: auto; max-width: 100%; height: 32px; }
 .acn-cap-rodape { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px; }
 html body .acn-main table.acn-tabela tr.acn-cap-vencido > td:first-child { box-shadow: inset 3px 0 0 var(--acn-bad); }
 @media (max-width: 900px) { .acn-cap-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); } .acn-cap-acoes { margin-left: 0; } }

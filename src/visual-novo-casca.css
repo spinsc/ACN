@@ -184,9 +184,5 @@ html body .acn-senha-jan .acn-senha-campo input:not(#acn) { width: 100%; min-wid
 }
 
 /* Com os 92 px do trilho, a coluna do quadro do SAC no tablet deitado ficou menor que o texto do cartão (a mesma correção que o cartão de lote já tem no design.css) */
-html body .acn-kb-card.abrivel { grid-template-columns: minmax(0, 1fr); }
-html body .acn-kb-card.abrivel > * { min-width: 0; max-width: 100%; overflow-wrap: break-word; }
-html body .acn-kb-card.abrivel > .acn-kb-topo { flex-wrap: wrap; }
-html body .acn-kb-card.abrivel > .acn-acoes-linha .acn-b:not(#acn) { max-width: 100%; height: auto; white-space: normal; text-align: left; }
 
 @media print { .acn-vn.acn-vn-trilho, .acn-vn.acn-vn-pe, .acn-vn.acn-sidebar, .acn-mob-overlay { display: none !important; } html body .acn-vn.acn-header:not(#acn) { display: none !important; } }

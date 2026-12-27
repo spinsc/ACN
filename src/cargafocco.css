@@ -14,4 +14,3 @@ html body .acn-cfoc-jan table.acn-tabela td .acn-cfoc-ruim { color: var(--acn-ba
 .acn-cfoc-anteriores li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; font-size: 13px; }
 .acn-cfoc-anteriores li > span { min-width: 0; overflow-wrap: anywhere; }
 .acn-cfoc-desfeita { color: var(--acn-muted); }
-.acn-cfoc-rodape { flex-wrap: wrap; }

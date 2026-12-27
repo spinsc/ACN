@@ -50,7 +50,6 @@
 .acn-pcp-caixa :is(.acn-pcp-bom, .acn-pcp-estrutura, .acn-pcp-obs, .acn-pcp-devolucao-motivo, .acn-pcp-voltou-motivo, .acn-pcp-carro) { font-size: 13px; }
 .acn-pcp-vazio { margin: 0; color: var(--acn-vn-apagado); }
 .acn-pcp-unidades { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.acn-pcp .acn-vn-detalhe .acn-alm-pend-corpo { background: transparent; }
 html body .acn-vn .acn-vn-titulo h1 .acn-pcp-numero:not(#acn) { min-height: 32px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .acn-pcp .acn-vn-titulo h1 .acn-ats-link { color: inherit; font-weight: 700; }
 .acn-pcp .acn-ats-link { color: var(--acn-vn-link); }

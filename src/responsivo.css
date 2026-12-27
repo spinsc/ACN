@@ -14,7 +14,6 @@
 
 /* Controles que só existem no celular/tablet */
 /* (o menu do usuário — iniciais no topo — existe em todas as telas desde o cabeçalho novo) */
-.acn-busca-btn { display: none; }
 
 @media (hover: none) and (pointer: coarse) and (max-width: 1023.98px) {
 
@@ -126,11 +125,6 @@
   html body .acn-aba-selo > span:not(:last-child) { display: none !important; }
 
   /* Busca: vira botão; abre uma faixa inteira abaixo do cabeçalho */
-  html body .acn-busca-btn {
-    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-    width: 40px; height: 40px; border-radius: 8px; border: 1px solid #ffffff2b;
-    background: #ffffff14; color: #dbe6ea; font-size: 18px; padding: 0; cursor: pointer;
-  }
   html body .acn-busca { display: none !important; }
   html body .acn-header.acn-busca-aberta .acn-busca {
     display: block !important; position: fixed !important; top: 52px; left: 0; right: 0;
@@ -149,22 +143,10 @@
   html body .sec-hdr { flex-wrap: wrap; }
   html body .form-group { flex: 1 1 140px; }
   html body .form-row { gap: 8px 10px; }
-
-  /* Faixas de abas/filtros: rolam para o lado em vez de estourar a tela */
-  html body .acn-faixa-rolavel { overflow-x: auto; flex-wrap: nowrap !important; max-width: 100%; -webkit-overflow-scrolling: touch; }
-  html body .acn-faixa-rolavel > * { flex-shrink: 0; white-space: nowrap; }
   /* Botões lado a lado quebram de linha em vez de sair da tela */
   html body .acn-main div:has(> button ~ button) { flex-wrap: wrap; }
   /* O corpo de janela é uma coluna: com "quebrar" ele se partia em colunas lado a lado, fora da tela (17/12/2026, Configurar OP com dois botões soltos) */
   html body .acn-main .acn-modal-corpo { flex-wrap: nowrap; }
-  /* Linha flexível que pode quebrar em várias linhas */
-  html body .acn-quebra { flex-wrap: wrap !important; }
-  /* Item flexível que precisa poder encolher (senão o conteúdo empurra a linha para fora da tela) */
-  html body .acn-min0 { min-width: 0 !important; }
-  /* Barra de navegação que pode ir para 2 linhas (espaçador flex:1 some) */
-  html body .acn-nav-quebra { flex-wrap: wrap; }
-  html body .acn-nav-quebra > [style*="flex: 1"] { display: none; }
-  html body .acn-nav-quebra > .acn-faixa-rolavel { width: 100%; }
 
   /* Janelas em tela cheia */
   html body :is(.modal-overlay, .acn-chat-ov, .acn-ctt-ov, .acn-nop-ov, .acn-cit-fundo, .acn-nfc-fundo, .acn-cp-fundo, [style*="position: fixed"][style*="inset: 0px"]) {
@@ -271,12 +253,8 @@
   html body .acn-b.acn-b-p:not(#acn) { min-height: 32px; }
   html body .acn-busca-campo input { height: 34px; }
   html body .sidebar-section { min-height: 32px; }
-  html body .acn-crm-temp-btn:not(#acn) { min-width: 32px; min-height: 32px; }
   html body .acn-cet-perg-cab > button:not(#acn), html body .acn-cet-perg-cab .acn-cet-mini:not(#acn) { min-height: 32px; }
-  html body .acn-cal-nav-esq .acn-b:not(#acn) { min-width: 40px; }
-  html body .acn-man-mudancas > summary { padding: 10px 0; }
   html body .acn-b.acn-cet-mini:not(#acn) { min-height: 32px; padding: 4px 10px; }
-  html body .acn-nfc-tel { min-height: 36px; padding: 8px 0; }
   html body .acn-b.acn-b-icone:not(#acn), html body .acn-b[aria-label="Fechar"]:not(#acn) { min-width: 36px; }
   /* BotaoLink (12e105): o link do desenho tem ~19 px de altura; a área de toque fica de ~35 px por padding, e a margem negativa devolve o espaço (a linha não cresce) */
   html body .acn-link-b:not(#acn) { display: inline-block; vertical-align: baseline; padding: 8px 0; margin: -8px 0; }

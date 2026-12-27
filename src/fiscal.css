@@ -23,7 +23,6 @@ html body .modal-box.acn-modal-cadastro.acn-fcad-box-p { width: min(520px, 95vw)
 .acn-fcad-acoes { display: flex; justify-content: flex-end; gap: 4px; }
 .acn-fcad-barra { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .acn-fcad-barra-lote { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; padding: 8px 10px; border: 1px solid var(--acn-line); border-radius: var(--acn-r2); background: var(--acn-surface-2); }
-.acn-fcad-escopo { display: grid; gap: 6px; margin-bottom: 12px; }
 
 /* Conferidor de XML */
 .acn-fcad-soltar { display: grid; justify-items: center; gap: 8px; padding: 22px 16px; border: 2px dashed var(--acn-line); border-radius: var(--acn-r2); background: var(--acn-surface-2); text-align: center; }
@@ -33,7 +32,6 @@ html body .modal-box.acn-modal-cadastro.acn-fcad-box-p { width: min(520px, 95vw)
 .acn-fcad-achado { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.4; }
 .acn-fcad-achado-b { color: var(--acn-bad); font-weight: 600; }
 .acn-fcad-achado-a { color: var(--acn-text); }
-.acn-fcad-lote { display: grid; gap: 6px; }
 .acn-fcad-prog { width: 100%; max-width: 360px; }
 .acn-fcad-barra-prog {height: 6px; border-radius: 3px; background: var(--acn-line); overflow: hidden; }
 .acn-fcad-barra-prog > i { display: block; height: 100%; background: var(--acn-brand); }
@@ -140,8 +138,6 @@ html body .acn-fcus-selos .acn-selo:not(#acn), html body .acn-fcus-avisos .acn-s
 html body .acn-fveic-kpi { text-align: left; font: inherit; white-space: normal; height: auto; }
 html body .acn-fveic-kpi.acn-fveic-alerta:not(#acn) { border-color: var(--acn-bad); background: var(--acn-bad-soft); }
 html body .acn-fveic-alerta .val { color: var(--acn-bad); }
-.acn-fveic-busca { flex: 1 1 220px; min-width: 0; }
-.acn-fveic-sel { width: auto; max-width: 100%; }
 html body button.acn-fveic-op:not(#acn) { background: none; border: 0; padding: 0; min-height: 0; color: var(--acn-brand); font-weight: 600; cursor: pointer; text-decoration: underline; }
 .acn-fveic-ops { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; max-height: 320px; overflow: auto; }
 .acn-fveic-ops li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px solid var(--acn-line); border-radius: var(--acn-r2); }

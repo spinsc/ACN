@@ -22,7 +22,7 @@ html body .acn-vn.acn-sol .acn-selo { height: auto; padding-block: 3px; line-hei
 .acn-sol-andamentos > li { min-width: 0; overflow-wrap: anywhere; color: var(--acn-vn-tinta); }
 .acn-sol-andamentos small { font-size: 12px; color: var(--acn-vn-apagado); }
 .acn-sol-anexar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px; border: 2px dashed var(--acn-vn-borda); border-radius: 8px; }
-.acn-sol-itens + .acn-sol-anexar, .acn-sol-ficha .acn-arq-grupo + .acn-sol-anexar { margin-top: 10px; }
+.acn-sol-itens + .acn-sol-anexar { margin-top: 10px; }
 .acn-sol-anexar.arrastando { border-color: var(--acn-vn-link); background: var(--acn-vn-escolhido); }
 .acn-sol-anexar .acn-faixa { flex: 1 1 100%; margin: 0; }
 .acn-sol-anexar > label { cursor: pointer; }
