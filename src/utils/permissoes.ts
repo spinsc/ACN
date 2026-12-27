@@ -246,6 +246,8 @@ const temAlgumaAba = (usuarioAtual: UsuarioParcial, ids: string[]): boolean => {
 export const podeAbrirFrete = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['logistica']);
 /** Roteiro de montagem (R1, 27/12/2026, decisão do Matheus): quem escreve é a aba Engenharia e o Admin (o banco confere em roteiro_ator). */
 export const podeEscreverRoteiro = (usuarioAtual: UsuarioParcial): boolean => usuarioAtual?.perfil === 'Admin' || temAlgumaAba(usuarioAtual, ['engenharia']);
+/** R2 (27/12/2026, D2): quem marca o roteiro na OP é a Adaptação, o Telecom e o Admin (o banco confere em roteiro_marcar). */
+export const podeMarcarRoteiro = (usuarioAtual: UsuarioParcial): boolean => usuarioAtual?.perfil === 'Admin' || temAlgumaAba(usuarioAtual, ['producao', 'telecom']);
 /** L3 (26/12/2026): quem abre o contrato a partir da cobrança (a locação é uma aba do Telecom). */
 export const podeAbrirLocacao = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['telecom']);
 export const podeLerEntradaDeNotas = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras', 'logistica']);

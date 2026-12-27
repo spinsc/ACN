@@ -57,9 +57,9 @@ async function visoes() {
     confere('cartão: a viagem abre daqui', /Viagem · Provisionamento/.test(q('A8008.2612')));
     confere('cartão: o recado sempre à vista', (await p.$$('[data-teste=cartao-op] [aria-label="Dar um recado sobre esta OP"]')).length === (await p.$$('[data-teste=cartao-op]')).length);
     confere('próximo passo de cada situação', OPS.map(c => doQuadro[c].b.join()).join('|') === 'Iniciar|Concluir|Retomar|Concluir|Iniciar retrabalho|Concluir|Iniciar|Iniciar', OPS.map(c => doQuadro[c].b));
-    confere('menu: em produção', doQuadro['A8002.2612'].m.join('|') === 'Ver detalhes|Acompanhamento|Anexos|Prioridade no dia|BOX do carro|Pausar|Editar responsável|Equipe|Devolver ao PCP', doQuadro['A8002.2612'].m);
+    confere('menu: em produção', doQuadro['A8002.2612'].m.join('|') === 'Ver detalhes|Acompanhamento|Roteiro de montagem|Anexos|Prioridade no dia|BOX do carro|Pausar|Editar responsável|Equipe|Devolver ao PCP', doQuadro['A8002.2612'].m);
     confere('menu: pausada deixa concluir', doQuadro['A8003.2612'].m.includes('Concluir') && !doQuadro['A8003.2612'].m.includes('Pausar'), doQuadro['A8003.2612'].m);
-    confere('menu: aguardando não tem BOX, equipe nem pausa', doQuadro['A8001.2612'].m.join('|') === 'Ver detalhes|Acompanhamento|Anexos (1)|Prioridade no dia|Devolver ao PCP', doQuadro['A8001.2612'].m);
+    confere('menu: aguardando não tem BOX, equipe nem pausa', doQuadro['A8001.2612'].m.join('|') === 'Ver detalhes|Acompanhamento|Roteiro de montagem|Anexos (1)|Prioridade no dia|Devolver ao PCP', doQuadro['A8001.2612'].m);
     confere('menu: a viagem só na OP que tem viagem', doQuadro['A8008.2612'].m.includes('Viagem desta OP') && !doQuadro['A8007.2612'].m.includes('Viagem desta OP'));
     await clicar(p, VISAO, 'Lista', 700); await foto(p, 'lista');
     confere('a Lista vai ao endereço', /ver=lista/.test(await hash(p)), await hash(p));

@@ -17,7 +17,17 @@ const emDias = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
 const emHoras = (n) => new Date(Date.now() + n * 3600000).toISOString();
 
 // ───────────────────────── dados inventados ─────────────────────────
-const op = (o) => ({ quantidade: 1, tipo_projeto: 'Transformação Veicular', fluxo_entrega: 'adaptacao_matriz', modo_execucao: null, responsavel_producao: null, equipe_nome: null, equipe_id: null,
+// roteiro de montagem (R2, 27/12/2026): o carro e os itens vendidos das fotos, todos inventados
+const VENDIDOS = [{ item_id: 'item-sirene', nome: 'SIRENE ELETRÔNICA 100W', quantidade: 1 }, { item_id: 'item-led', nome: 'INTERLED VERMELHO', quantidade: 2 }, { item_id: 'item-barra', nome: 'BARRA DE TETO', quantidade: 1 }];
+const passo = (id, item_id, ordem, texto, extra = {}) => ({ id, veiculo_id: 'veic-01', item_id, ordem, texto, foto: null, materiais: [], tempo_min: null, atualizado_em: '2026-12-20T10:00:00Z', ...extra });
+const PASSOS = [
+  passo('p1', 'item-sirene', 1, 'Passar o chicote da sirene pelo painel até o cofre do motor', { tempo_min: 25, materiais: [{ item_id: 'm1', codigo: '79', nome: 'CHICOTE DA SIRENE', unidade: 'un' }] }),
+  passo('p2', 'item-sirene', 2, 'Fixar a sirene atrás do para-choque, com a boca para baixo', { tempo_min: 35 }),
+  passo('p3', 'item-sirene', 3, 'Testar todos os tons antes de fechar o para-choque', { tempo_min: 10 }),
+  passo('p4', 'item-led', 1, 'Furar a grade dianteira conforme o gabarito e prender os dois Interled', { tempo_min: 30 }),
+];
+const MARCAS = [{ etapa_id: 'p1', em: emHoras(-20), por: 'Carlos Lima' }, { etapa_id: 'p2', em: emHoras(-18), por: 'Carlos Lima' }];
+const op = (o) => ({ veiculo_id: 'veic-01', itens_vendidos: VENDIDOS, quantidade: 1, tipo_projeto: 'Transformação Veicular', fluxo_entrega: 'adaptacao_matriz', modo_execucao: null, responsavel_producao: null, equipe_nome: null, equipe_id: null,
   tecnico_producao_2_nome: null, boxes: [], boxes_historico: [], pausado: false, data_pausa: null, tempo_pausado_horas: 0, liberado_divulgacao: false, serralheria_status: null,
   prioridade_dia: null, placa: null, origem_venda: 'licitacao', data_entrada: '2026-11-10T12:00:00Z', ...o });
 const OPS = [
@@ -101,6 +111,7 @@ const simular = (urlOriginal, r) => {
       if (/[?&]id=eq\./.test(url) || /[?&]opl=eq\./.test(url)) { const m = /[?&](?:id|opl)=eq\.([^&]+)/.exec(url); return um(OPS.filter(o => o.id === m[1] || o.opl === m[1])); }
       if (/status_geral=in/.test(url)) return lista(OPS);
       return lista([]);
+    case 'roteiro_etapas': return lista(PASSOS);
     case 'demandas_setoriais': return lista(/opl_id=eq.op-02/.test(url) ? DEMANDAS_OP02 : []);
     case 'viagens': return lista(VIAGENS);
     case 'producao_equipes': return lista(EQUIPES);
@@ -160,7 +171,7 @@ const fecha = async (page) => {
   }
 };
 // 24/12/2026: a janela da OP passou a ler a nota de remessa do carro (função do banco, só leitura): nas fotos ela responde vazia
-const escritaOuLeitura = (url, ...resto) => (/\/rest\/v1\/rpc\/fiscal_veiculos_ler/.test(url) ? { body: { entradas: [], emitidas: [], registros: [], ops: [] } } : escritaSimulada(url, ...resto));
+const escritaOuLeitura = (url, ...resto) => (/\/rest\/v1\/rpc\/roteiro_marcas_da_op/.test(url) ? { body: MARCAS } : /\/rest\/v1\/rpc\/fiscal_veiculos_ler/.test(url) ? { body: { entradas: [], emitidas: [], registros: [], ops: [] } } : escritaSimulada(url, ...resto));
 const preparar = async (opcoes = {}) => {
   const ctx = await abrir({ largura: opcoes.largura || 1500, altura: opcoes.altura || 900, simular, escritaSimulada: escritaOuLeitura });
   // o nome que aparece no topo e nos registros é inventado; as chamadas ao banco seguem com o crachá de teste (todas simuladas ou vazias)

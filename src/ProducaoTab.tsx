@@ -26,6 +26,8 @@ import { useCelular } from './Celular';
 import { pausarOpl, retomarOpl } from './PausaWidget';
 import { logChange, useUnreadMap } from './AuditSystem';
 import { ModalBoxDaOp, SeletorDeBoxes } from './BoxesDaOp';
+import { JanelaDoRoteiro } from './RoteiroDaOpTela';
+import { situacaoDoRoteiro } from './RoteiroDaOpDados';
 import { boxesDaOp, textoDosBoxes, erroDosBoxes, ocupacaoDosBoxes, planejarTrocaDeBox } from './ProducaoBoxes';
 import { confirmar, pedirTexto } from './Feedback';
 import { SeriaisDaOp } from './SeriaisDaOp';
@@ -211,6 +213,7 @@ export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: 
   const [modalDevolver, setModalDevolver] = useState<Opl | null>(null);
   const [modalVerOpl, setModalVerOpl]     = useState<Opl | null>(null);
   const [modalViagem, setModalViagem]     = useState<Opl | null>(null);   // a viagem da OP de Adaptação externa (fatia 2 das Viagens, 04/11/2026)
+  const [modalRoteiro, setModalRoteiro]   = useState<Opl | null>(null);   // roteiro de montagem da OP (R2, 27/12/2026)
   const [esperandoViagem, setEsperandoViagem] = useState<Opl[]>([]);   // OPs que o PCP já liberou mas cuja viagem ainda não foi aprovada
   const [modalAcomp,  setModalAcomp]      = useState<Opl | null>(null);
   const [modalIniciar, setModalIniciar] = useState<Opl | null>(null);
@@ -452,7 +455,9 @@ export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: 
   const liberarChecklistEmLote = async () => {
     const alvos = opls.filter((o) => selecionados.has(o.id) && o.status_geral === 'Em Producao');
     if (alvos.length === 0) { alert('Nenhuma das OPs selecionadas está "Em Produção".'); return; }
-    if (!await confirmar(`Concluir a produção de ${alvos.length} OP(s) selecionada(s)?`)) return;
+    const comRoteiroAberto: string[] = [];
+    for (const o of alvos) { const { aviso } = await situacaoDoRoteiro(o, setorDaTela); if (aviso) comRoteiroAberto.push(`OP ${o.opl}: ${aviso}`); }
+    if (!await confirmar(`Concluir a produção de ${alvos.length} OP(s) selecionada(s)?${comRoteiroAberto.length ? `\n\n${comRoteiroAberto.slice(0, 8).join('\n')}${comRoteiroAberto.length > 8 ? `\n… e mais ${comRoteiroAberto.length - 8}` : ''}` : ''}`)) return;
     setAplicandoIniciarLote(true);
     let liberadas = 0;
     for (const opl of alvos) {
@@ -525,6 +530,8 @@ ${frasePendenciasNaoLidas(falhas)}`);
       return false;
     }
     const agora = new Date().toISOString();
+    const { historico: roteiroNoHistorico } = await situacaoDoRoteiro(opl, setorDaTela);   // R2: quantas etapas ficaram marcadas entra no histórico
+    const comRoteiro = (texto: string) => (roteiroNoHistorico ? `${texto} ${roteiroNoHistorico}` : texto);
     // OP mista (adaptação + rádio, 03/12/2026): cada setor conclui a SUA parte; só a última leva a OP adiante. A parte é gravada pela função do banco (a linha é travada: os dois podem concluir ao
     // mesmo tempo sem um apagar a parte do outro) e é a resposta dela que diz quem é o último.
     let tempoDasPartes: number | null = null;   // a OP mista fecha com a soma do tempo das duas partes
@@ -537,7 +544,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
       if (!instalacao[outro]?.concluida_em) {
         await supabase.from('logs_movimentacao_opl').insert([{
           opl_id: opl.id, numero_opl: opl.opl, setor: 'Producao',
-          evento: `Parte do ${setorDaTela} concluída (OP mista). A OP espera a parte do ${outro} para seguir.`,
+          evento: comRoteiro(`Parte do ${setorDaTela} concluída (OP mista). A OP espera a parte do ${outro} para seguir.`),
           status_anterior: opl.status_geral, status_novo: opl.status_geral,
           usuario_nome: currentUser?.nome, data_hora: agora,
         }]);
@@ -565,7 +572,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
     if (!gravada?.length) { alert(`Não foi possível concluir a OP ${opl.opl}: ela mudou de etapa desde que a lista foi lida. Nada foi gravado.`); fetchAll(); return false; }
     await supabase.from('logs_movimentacao_opl').insert([{
       opl_id: opl.id, numero_opl: opl.opl, setor: 'Producao',
-      evento: `Producao concluida; ${oQueVemDepoisDaProducao(statusNovo)}. Tempo: ${tempo ? tempo.toFixed(1) + 'h' : '—'}`,
+      evento: comRoteiro(`Producao concluida; ${oQueVemDepoisDaProducao(statusNovo)}. Tempo: ${tempo ? tempo.toFixed(1) + 'h' : '—'}.`),
       status_anterior: opl.status_geral, status_novo: statusNovo,
       usuario_nome: currentUser?.nome, data_hora: agora,
     }]);
@@ -623,7 +630,12 @@ ${frasePendenciasNaoLidas(falhas)}`);
       setModoExecucao('individual'); setRespNome2(''); setRespId2(null); setEquipeSel(null); setBoxesIniciar(boxesDaOp(opl));
     }
     // 23/12/2026: concluir não tem volta pela Adaptação (sem CQ), então pergunta antes; o lote já perguntava
-    if (tipo === 'checklist')          void confirmar(`Concluir a produção da OP ${opl.opl}? Ela segue para a próxima etapa e não volta por esta tela. Confira o carro antes.`).then((sim) => { if (sim) liberarChecklist(opl); });
+    // R2 (27/12/2026, D2): o roteiro com etapa sem marcar aparece na pergunta, mas não trava; a trava de clique duplo cobre a leitura antes da pergunta
+    if (tipo === 'checklist')          void umaVez('chk-conf-' + opl.id, async () => {
+      const { aviso } = await situacaoDoRoteiro(opl, setorDaTela);
+      if (await confirmar(`Concluir a produção da OP ${opl.opl}? Ela segue para a próxima etapa e não volta por esta tela. Confira o carro antes.${aviso ? '\n\n' + aviso : ''}`)) await liberarChecklist(opl);
+    })();
+    if (tipo === 'roteiro')            setModalRoteiro(opl);
     if (tipo === 'pausar')             pausarOuRetomar(opl, true);
     if (tipo === 'retomar')            pausarOuRetomar(opl, false);
     if (tipo === 'prioridade')         void definirPrioridade(opl);
@@ -777,7 +789,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
 
   // ── Visual novo (etapa 5, 25/12/2026): Quadro (a de partida), Lista, Tabela e Demandas e histórico olham a MESMA lista já filtrada ──
   const hoje = hojeISO();
-  const ctx: ContextoDaProducao = { onAction: handleAction, onSerralheria: setSerralheria, currentUser, lendo: loading };
+  const ctx: ContextoDaProducao = { onAction: handleAction, onSerralheria: setSerralheria, currentUser, lendo: loading, setor: setorDaTela };
   const semOps = erroLeitura && !opls.length ? 'Não foi possível ler: veja o aviso no alto.' : opls.length === 0 ? 'Nenhuma OP em produção no momento.' : 'Nenhuma OP encontrada para os filtros aplicados.';
   const alternarLote = (id: string) => setLotesExpandidos(p => ({ ...p, [id]: !p[id] }));
   const marcarTodas = (irmaos: Opl[]) => setSelecionados(prev => {
@@ -1036,6 +1048,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
 
       {/* MODAL VER OPL */}
       {modalVerOpl && <OplDetalheModal opl={modalVerOpl} onClose={()=>setModalVerOpl(null)} currentUser={currentUser} />}
+      {modalRoteiro && <JanelaDoRoteiro opl={modalRoteiro} setor={setorDaTela} currentUser={currentUser} onClose={() => setModalRoteiro(null)} />}
 
       {modalImportarLoteProducao && (
         <ModalImportarTecnicosEquipe

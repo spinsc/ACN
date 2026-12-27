@@ -1,7 +1,7 @@
 // Adaptação no visual novo (etapa 5 do PLANO_VISUAL_NOVO.md, 25/12/2026): as peças que o Quadro, a Lista e a Tabela dividem. O botão do próximo passo e o menu ⋯ saem de UM lugar só (`useAcoesDaOp`),
 // então as três visões oferecem sempre a mesma coisa, na mesma condição. Quem grava é a ProducaoTab (`onAction`).
 import React, { useState } from 'react';
-import { mdiAccountMultipleOutline, mdiArrowULeftTop, mdiCameraOutline, mdiCarWrench, mdiCheck, mdiEyeOutline, mdiHammerWrench, mdiMapMarkerOutline, mdiMessageTextOutline, mdiOpenInNew, mdiPaperclip,
+import { mdiAccountMultipleOutline, mdiArrowULeftTop, mdiCameraOutline, mdiCarWrench, mdiCheck, mdiEyeOutline, mdiFormatListChecks, mdiHammerWrench, mdiMapMarkerOutline, mdiMessageTextOutline, mdiOpenInNew, mdiPaperclip,
   mdiPause, mdiPencilOutline, mdiPlay, mdiSwapVertical, mdiTrayArrowDown } from '@mdi/js';
 import { VeiculoOuEnvio } from './AcnTabShared';
 import { ModalAnexos, useContagemAnexos } from './OplAnexosWidget';
@@ -18,6 +18,7 @@ import { textoDoCarro } from './PcpFila';
 import { boxesDaOp, textoDosBoxes } from './ProducaoBoxes';
 import { colunaDe, contarLote, diasAteAEntrega, etapaDe, nomeDeQuemExecuta } from './ProducaoLista';
 import { passosDaOp } from './OpPassos';
+import { RoteiroNoDetalhe } from './RoteiroDaOpTela';
 import type { Opl } from './OpTipo';
 import type { UsuarioLogado } from './UsuarioLogado';
 
@@ -33,6 +34,8 @@ export type ContextoDaProducao = {
   onSerralheria?: (o: Opl, status: string) => void;
   currentUser: UsuarioLogado;
   lendo: boolean;
+  /** quem instala nesta tela: 'Adaptação' ou 'Telecom' (o roteiro da OP mista mostra só a parte dele) */
+  setor: string;
 };
 
 /** Cronômetro em horas úteis (seg a sex, 8h às 17h45): já desconta a pausa e não anda fora do expediente. `null` = não está contando nem pausada. */
@@ -67,6 +70,7 @@ export function useAcoesDaOp(o: Opl, { onAction, onSerralheria, currentUser }: C
       { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => onAction('ver', o) },
       { rotulo: 'Acompanhamento', icone: mdiMessageTextOutline, onClick: () => onAction('acomp', o) },
       { rotulo: 'Viagem desta OP', icone: mdiCarWrench, onClick: () => onAction('viagem', o), oculto: !o._viagem },
+      { rotulo: 'Roteiro de montagem', icone: mdiFormatListChecks, onClick: () => onAction('roteiro', o), oculto: !o.veiculo_id },
       { rotulo: qtdAnexos ? `Anexos (${qtdAnexos})` : 'Anexos', icone: mdiPaperclip, onClick: () => setAnexosAberto(true) },
       { rotulo: 'Prioridade no dia', icone: mdiSwapVertical, onClick: () => onAction('prioridade', o), titulo: 'Só muda a ordem entre OPs que vencem no mesmo dia' },
       { rotulo: 'BOX do carro', icone: mdiMapMarkerOutline, onClick: () => onAction('box', o), oculto: !trabalhando, titulo: 'Informar ou trocar o BOX em que o carro está; os BOX anteriores ficam guardados' },
@@ -169,6 +173,7 @@ export function DetalheDaProducao({ o, ctx, hoje, naFila, naoLida, aoVoltarAoLot
         {naFila && <Trava lendo={ctx.lendo}>{principal}</Trava>}
         <Botao icone={mdiMessageTextOutline} title="Dar um recado sobre esta OP (1 clique)" onClick={() => ctx.onAction('acomp', o)}>Dar um recado</Botao>
       </AcoesVn>
+      <RoteiroNoDetalhe key={o.id} opl={o} setor={ctx.setor} onAbrir={() => ctx.onAction('roteiro', o)} />
       <Material titulo="Lista de material" itens={o.bom_itens} teste="detalhe-bom" vazio="Esta OP não tem lista de material." />
       <Material titulo="Itens vendidos" itens={o.itens_vendidos} teste="detalhe-vendidos" vazio="Nenhum item vendido lançado nesta OP." />
       {anexos}

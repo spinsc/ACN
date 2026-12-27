@@ -162,6 +162,24 @@ Nas OPs de **Adaptação externa** (o serviço é feito no local do cliente), o 
 
 Na fila, a OP tem o botão **Viagem · \<etapa\>** (por exemplo, "Viagem · Provisionamento") e, no menu ⋯, o item **Viagem desta OP**. Os dois abrem a viagem, onde a Adaptação preenche **a equipe, o veículo da frota e o km de saída**. Quem preenche o resto é o Financeiro e o Comercial; o passo a passo completo está no **Manual das Viagens**.
 
+## Roteiro de montagem
+
+**Quando usar:** para ver como se monta cada item naquele carro, na ordem, e marcar o que já foi feito. Quem escreve o roteiro é a Engenharia.
+
+**Quem faz:** quem tem a aba Adaptação.
+
+1. Na OP, abra o menu **⋯** > **Roteiro de montagem** (ou, na **Lista**, o botão **Abrir o roteiro**, no quadro "Roteiro de montagem" do lado da OP).
+2. Leia as etapas de cada item: o que fazer, o material, o tempo previsto e a foto (toque na foto para abri-la).
+3. Marque a caixa de cada etapa feita. Fica guardado **quem marcou e quando**; marcou errado, desmarque.
+
+![O roteiro de montagem de uma OP, com duas etapas marcadas](img/56-roteiro-da-op.jpg)
+
+- Só dá para marcar com a **produção iniciada**; antes disso o roteiro serve para consulta.
+- **"Sem roteiro neste carro"** lista os itens vendidos que a Engenharia ainda não escreveu. A OP segue como sempre.
+- OP sem veículo do catálogo não tem roteiro.
+
+> **Dica:** marcar **não trava nada**. Se ficar etapa sem marcar, o sistema diz quantas na hora de concluir e guarda isso no histórico da OP.
+
 ## Concluir a produção
 
 **Quando usar:** o trabalho de adaptação terminou.
@@ -171,7 +189,7 @@ Na fila, a OP tem o botão **Viagem · \<etapa\>** (por exemplo, "Viagem · Prov
 ### Passo a passo
 
 1. Clique em **Concluir** na linha (ou no cartão). Se a OP está pausada, use **Concluir** no menu ⋯.
-2. Confirme na pergunta que aparece.
+2. Confirme na pergunta que aparece. Se o **roteiro de montagem** tem etapas sem marcar, ela diz quantas (não impede concluir).
 3. O sistema confere as **pendências** da OP antes de deixar passar.
 
 **Se está tudo certo:** a OP vai **direto para a etapa seguinte** e o tempo de produção fica gravado (horas úteis, sem as pausas): **Aguardando Liberação Comercial** (o caso comum), **Aguardando Embalagem** (fabricação serralheria com envio) ou o **Fiscal** (faturamento antecipado e garantia). O Acompanhamento registra "Produção concluída. A OP segue para…".

@@ -58,8 +58,9 @@ export default function RoteiroMontagemTela({ veiculoId, veiculoNome, itens, ite
   const nomeDoItem = nomes.get(itemId);
   const comRoteiro = lista.filter(i => i.etapas > 0).length;
 
-  const feito = useCallback(async (r: ResultadoDaGravacao, sucesso?: string): Promise<boolean> => {
-    if (r.erro) { mostrarAviso(r.erro, 'erro'); if (r.reler) { setJanela(null); await ler(); } return false; }
+  const feito = useCallback(async (r: ResultadoDaGravacao, sucesso?: string, manterAberta?: boolean): Promise<boolean> => {
+    // manterAberta: a janela de uma etapa não fecha no conflito, para o texto digitado não se perder (achado da revisão da R1)
+    if (r.erro) { mostrarAviso(r.erro, 'erro'); if (r.reler) { if (!manterAberta) setJanela(null); await ler(); } return false; }
     if (sucesso) mostrarAviso(sucesso, 'ok');
     setJanela(null); await ler(); return true;
   }, [ler]);
@@ -144,17 +145,17 @@ export default function RoteiroMontagemTela({ veiculoId, veiculoNome, itens, ite
         </section>
       </div>
 
-      {janela?.tipo === 'etapa' && <JanelaDaEtapa etapa={janela.etapa} veiculoId={veiculoId} itemId={itemId} itemNome={nomeDoItem ? rotulo(nomeDoItem) : 'item'} itens={itens} fechar={() => setJanela(null)} feito={feito} />}
+      {janela?.tipo === 'etapa' && <JanelaDaEtapa etapa={janela.etapa} etapaDeAgora={etapas.find(x => x.id === janela.etapa?.id)} veiculoId={veiculoId} itemId={itemId} itemNome={nomeDoItem ? rotulo(nomeDoItem) : 'item'} itens={itens} fechar={() => setJanela(null)} feito={feito} />}
       {janela?.tipo === 'colar' && <JanelaDeColar veiculoId={veiculoId} itemId={itemId} fechar={() => setJanela(null)} feito={feito} />}
       {janela?.tipo === 'copiar' && <JanelaDeCopiar veiculoId={veiculoId} itemId={itemId} jaTem={doItem.length} nomes={nomes} fechar={() => setJanela(null)} feito={feito} />}
     </div>
   );
 }
 
-type Feito = (r: ResultadoDaGravacao, sucesso?: string) => Promise<boolean>;
+type Feito = (r: ResultadoDaGravacao, sucesso?: string, manterAberta?: boolean) => Promise<boolean>;
 
-function JanelaDaEtapa({ etapa, veiculoId, itemId, itemNome, itens, fechar, feito }: {
-  etapa: EtapaDoRoteiro | null; veiculoId: string; itemId: string; itemNome: string; itens: ItemE[]; fechar: () => void; feito: Feito;
+function JanelaDaEtapa({ etapa, etapaDeAgora, veiculoId, itemId, itemNome, itens, fechar, feito }: {
+  etapa: EtapaDoRoteiro | null; etapaDeAgora?: EtapaDoRoteiro; veiculoId: string; itemId: string; itemNome: string; itens: ItemE[]; fechar: () => void; feito: Feito;
 }) {
   const [texto, setTexto] = useState(etapa?.texto || '');
   const [tempo, setTempo] = useState(etapa?.tempo_min ? String(etapa.tempo_min).replace('.', ',') : '');
@@ -164,6 +165,7 @@ function JanelaDaEtapa({ etapa, veiculoId, itemId, itemNome, itens, fechar, feit
   const [doCarro, setDoCarro] = useState<MaterialDaEtapa[] | null>(null);
   const [falhaMat, setFalhaMat] = useState('');
   const [gravando, setGravando] = useState(false);
+  const [conflito, setConflito] = useState(false);   // outra pessoa mudou ou tirou a etapa enquanto se escrevia
   const campoDaFoto = useRef<HTMLInputElement>(null);
   const enviado = useRef<{ arquivo: File; valor: string } | null>(null);   // se o banco recusar, a foto já enviada é reaproveitada
 
@@ -206,10 +208,14 @@ function JanelaDaEtapa({ etapa, veiculoId, itemId, itemNome, itens, fechar, feit
       }
       valorDaFoto = enviado.current.valor;
     }
-    const ok = await feito(await gravarRoteiro({
-      acao: 'salvar', id: etapa?.id, atualizado_em: etapa?.atualizado_em, veiculo_id: veiculoId, item_id: itemId,
+    // depois do conflito grava por cima da versão que está lá agora; se ela foi tirada, entra como etapa nova
+    const alvo = conflito ? etapaDeAgora : etapa;
+    const r = await gravarRoteiro({
+      acao: 'salvar', id: alvo?.id, atualizado_em: alvo?.atualizado_em, veiculo_id: veiculoId, item_id: itemId,
       texto: texto.trim(), tempo_min: t.valor, foto: valorDaFoto, materiais: materiais.map(m => m.item_id),
-    }), etapa ? 'Etapa salva.' : 'Etapa incluída.');
+    });
+    if (r.erro && r.reler) setConflito(true);
+    const ok = await feito(r, alvo ? 'Etapa salva.' : 'Etapa incluída.', true);
     if (!ok) setGravando(false);
   };
 
@@ -218,6 +224,9 @@ function JanelaDaEtapa({ etapa, veiculoId, itemId, itemNome, itens, fechar, feit
     <JanelaVn titulo={etapa ? `Etapa ${etapa.ordem}` : 'Nova etapa'} sub={itemNome} tamanho="media" onFechar={fechar} teste="roteiro-janela-etapa"
       rodape={<><Botao onClick={fechar}>Cancelar</Botao><Botao variante="primario" disabled={gravando} onClick={salvar}>{gravando ? 'Salvando…' : 'Salvar etapa'}</Botao></>}>
       <div className="acn-rot-form">
+        {conflito && <Faixa tom="erro">{etapaDeAgora
+          ? <>Outra pessoa mudou esta etapa enquanto você escrevia. O texto dela agora é: “{etapaDeAgora.texto}”. Se salvar, o seu substitui o dela.</>
+          : <>Outra pessoa tirou esta etapa enquanto você escrevia. Se salvar, ela volta como etapa nova no fim.</>}</Faixa>}
         <label className="acn-label">O que fazer<textarea className="acn-input" rows={3} maxLength={LIMITE_DO_TEXTO} value={texto} onChange={e => setTexto(e.target.value)} placeholder="Ex.: passar o chicote pela coluna A até o teto" /></label>
         <label className="acn-label acn-rot-tempo">Tempo previsto (minutos)<input className="acn-input" inputMode="decimal" value={tempo} onChange={e => setTempo(e.target.value)} placeholder="opcional" /></label>
         <div className="acn-rot-campo">
