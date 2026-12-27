@@ -3,6 +3,7 @@
 // Os dados voltam vazios: o que só aparece com um registro aberto é dos testes de cada tela.
 if (!process.env.SEM_BANCO) { console.error('rode com SEM_BANCO=1'); process.exit(2); }
 const { abrir, espera, esperarSistema, BASE, USUARIO_ADMIN } = require('../teste_enderecos/lib_enderecos.cjs');
+// o Painel TV tem desenho próprio (visual-novo-tv.css), sem a classe `acn-vn`: quem o confere é o teste_painel_tv.cjs
 const lista = require('./telas_do_sistema.cjs')(process.argv.slice(2));
 const PARTES = Math.min(5, lista.length);
 let vez = Promise.resolve();
@@ -34,7 +35,7 @@ async function parte(minhas) {
   const r = (await Promise.all(Array.from({ length: PARTES }, (_, k) => parte(lista.filter((_, i) => i % PARTES === k))))).flat();
   let ruins = 0;
   for (const a of r.sort((p, q) => p.x.localeCompare(q.x))) {
-    const f = Object.entries(a.fora), caiu = !a.hash.startsWith('#/' + a.x.split('/')[0]); if (!f.length && a.vn && !caiu) continue;
+    const f = Object.entries(a.fora), caiu = !a.hash.startsWith('#/' + a.x.split('/')[0]); if ((!f.length && a.vn || a.x === 'painel-tv') && !caiu) continue;
     ruins++; console.log(`${a.x} (${a.hash})${a.vn ? '' : ' SEM NADA NOVO'}${caiu ? ' ABRIU OUTRA TELA' : ''}: ${f.map(([k, v]) => `${k} "${v}"`).join(' · ')}`.slice(0, 500));
   }
   console.log(`${r.length} telas e abas, ${ruins} com algo no visual antigo`);

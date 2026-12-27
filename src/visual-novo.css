@@ -124,7 +124,7 @@ html body .acn-vn .acn-vn-acoes-fim > .acn-b-secundario:not(#acn) { border-color
 .acn-vn-faixa-texto > b { font-weight: 700; }
 /* 27/12/2026: sem lugar para o texto e o botão na mesma linha, o botão desce; antes o texto virava uma tira de uma palavra por linha no celular */
 .acn-vn-faixa, .acn-vn .acn-faixa { flex-wrap: wrap; }
-.acn-vn .acn-vn-faixa-texto, .acn-vn .acn-faixa-texto { flex: 1 1 min(200px, calc(100% - 32px)); overflow-wrap: anywhere; }
+.acn-vn .acn-vn-faixa-texto, .acn-vn .acn-faixa-texto { flex: 1 1 min(200px, calc(100% - 36px)); overflow-wrap: anywhere; }
 .acn-vn-faixa[data-tom=ruim] { border-color: var(--acn-vn-ruim-borda); background: var(--acn-vn-ruim-fundo); color: var(--acn-vn-ruim); }
 .acn-vn-faixa[data-tom=atencao] { border-color: var(--acn-vn-atencao-borda); background: var(--acn-vn-atencao-claro); color: var(--acn-vn-atencao); }
 .acn-vn-faixa[data-tom=bom] { border-color: var(--acn-vn-bom-borda); background: var(--acn-vn-bom-fundo); color: var(--acn-vn-bom); }
@@ -216,7 +216,7 @@ html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela) > :is(thead, tbody, tfoo
 html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela) > :is(thead, tbody, tfoot) > tr[data-tom=bom] > td:not(#acn) { background: var(--acn-vn-bom-linha) !important; }
 
 /* a tabela que vira cartões no celular (TabelaCartoes.ts): o rótulo legível e a borda da tela, também no escuro */
-html body .acn-vn table.acn-tab-cartoes > tbody > tr.acn-linha-inteira > td:not(#acn) { padding: 8px 0 !important; }
+html body .acn-vn table.acn-tab-cartoes > tbody > tr.acn-linha-inteira > td:not(#acn) { padding: 8px !important; }
 html body .acn-vn table.acn-tab-cartoes > tbody > tr:not(.acn-linha-inteira) { border-color: var(--acn-vn-linha); }
 html body .acn-vn table.acn-tab-cartoes > tbody > tr > td::before { font-size: 12px; color: var(--acn-vn-apagado); }
 

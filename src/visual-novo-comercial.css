@@ -411,4 +411,4 @@ html body .acn-vn .acn-lot { --acn-lot-cor: var(--acn-vn-acao); --acn-lot-cor-es
 html body .acn-vn .acn-lot-selo { color: #fff; }
 
 /* rolado até o fim, o "+ Adicionar" da última coluna sai de baixo do 📌 e do 💬 */
-@media (max-width: 1919px) { .acn-crm-vn .acn-vn-quadro { padding-right: 84px; } }
+@media (max-width: 1919px) { .acn-crm-vn .acn-vn-quadro:not(.acn-adp-celular *) { padding-right: 84px; } }
