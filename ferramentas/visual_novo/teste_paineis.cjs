@@ -119,7 +119,7 @@ async function analises() {
     await p.type('.acn-ain-obs textarea', 'Viável'); await clicar(p, '.acn-ain-obs button', 'Concluir este setor'); confere('Análises: concluir pergunta', /Concluir a análise do setor Engenharia/.test(await p.evaluate(() => document.body.innerText)));
     await p.evaluate(() => [...document.querySelectorAll('.acn-dialogo button, .acn-dialogo-fundo button')].find(b => !/Cancelar|Não/.test(b.innerText) && b.innerText.trim()).click()); await espera(700);
     confere('Análises: concluir grava a observação', gravou(t, '/analise_setores', /Viável/), t.gravacoes.map(g => g.url.slice(-60)));
-    await clicar(p, '.acn-ain-reabrir'); await espera(400); confere('Análises: reabrir grava', t.gravacoes.some(g => g.url.includes('id=eq.' + uuid(43))));
+    await clicar(p, '.acn-ain-reabrir'); confere('Análises: reabrir o parecer de outra pessoa pergunta', /Reabrir apaga o parecer de/.test((await textos(p, '.acn-dialogo')).join())); await p.evaluate(() => [...document.querySelectorAll('.acn-dialogo button')].pop().click()); await espera(700); confere('Análises: reabrir grava', t.gravacoes.some(g => g.url.includes('id=eq.' + uuid(43))));
     await clicar(p, '.acn-gav-filtros button', 'Todas'); await espera(500); confere('Análises: a cancelada diz quem, quando e por quê', /Cancelada por Marina Exemplo em .+ — o edital foi suspenso/.test((await textos(p, '.acn-ain-canc')).join()), await textos(p, '.acn-ain-canc'));
     await clicar(p, '.acn-gav-filtros button', 'Concluídas'); await espera(500); confere('Análises: concluídas vazias', /Nenhuma análise concluída ainda/.test((await textos(p, '.acn-gav-lista')).join()));
     await clicar(p, '.acn-gav-filtros button', 'Pendentes'); await espera(500); await p.select('.acn-gav-sel', 'Telecom'); await espera(300); confere('Análises: filtro de setor', /Nenhuma análise de Téc\. Telecom aqui/.test((await textos(p, '.acn-gav-lista')).join()), await textos(p, '.acn-gav-lista'));
@@ -139,7 +139,7 @@ async function analises() {
 
 async function compras() {
   const usuario = { ...USUARIO_ADMIN, perfil: 'Almoxarifado', abas_permitidas: ['almoxarifado', 'compras', 'marketing'] };
-  const t = await sistema({ usuario, dados: { usuario } }), p = t.page;
+  const t = await sistema({ usuario, dados: { usuario }, escritaSimulada: (url, metodo) => (metodo === 'POST' && /pcp_pedidos_compra_historico/.test(url) ? { status: 201, body: [{ id: 'h1' }] } : ['PATCH', 'DELETE'].includes(metodo) ? { body: [{ id: 'ok' }] } : null) }), p = t.page;
   try {
     await abrirPainel(p, 'Avisos'); await foto(p, 'compras-avisos');
     confere('Compras: o Almoxarifado vê a entrega atrasada, não a parada', /1 requisição\(ões\) precisam de resposta/.test((await textos(p, '.acn-gav-sub')).join()) && (await textos(p, '.acn-flx-alerta.entrega')).length === 1 && !await ver(p, '.acn-flx-alerta.parada'), await textos(p, '.acn-gav-sub'));
@@ -214,6 +214,97 @@ async function mencoesSair() {
     await abrirPainel(p, 'Menções'); await cartao(p, 'Vale Azul'); await clicar(p, '[data-prova] button', 'Responder'); await p.type('.acn-men-resposta textarea', 'Indo');
     segurar = true; await clicar(p, '.acn-men-resposta button', 'Enviar resposta'); await clicar(p, '.acn-gav .acn-fechar'); confere('Menções, sair: com a resposta indo, diz isso em vez de falar em descartar', /ainda está sendo enviada/.test(await dialogo()) && !/descartar/.test(await dialogo()), await dialogo()); await nao(); confere('Menções, sair: e esperar mantém o painel', await ver(p, '.acn-gav-mencao') && !await dialogo()); await espera(3500); segurar = false; confere('Menções, sair: e ela foi', gravou(t, '/crm_historico', /Indo/)); await clicar(p, '.acn-gav .acn-fechar'); confere('Menções, sair: enviada, o ✕ fecha direto', !await ver(p, '.acn-gav') && !await dialogo(), await dialogo());
     await abrirPainel(p, 'Menções'); await cartao(p, 'Vale Azul'); await clicar(p, '[data-prova] button', 'Responder'); await p.type('.acn-men-resposta textarea', 'Outra'); await clicar(p, '[data-prova] button', 'CRM'); await p.evaluate(() => [...document.querySelectorAll('.acn-dialogo button')].pop().click()); confere('Menções, sair: confirmar leva ao registro', await avisou(p, /abrir o card: não o encontrei/) && !await ver(p, '.acn-gav-mencao'), [await dialogo(), await lerAlertas(p)]);
+  } finally { await t.browser.close(); }
+}
+
+/** Análises e avisos de Compras que guardam o que a tela grava. v.recusar = o banco recusa; v.demora = ms até responder a uma gravação. */
+function vivos(usuario) {
+  const base = banco({ usuario }), ler = u => JSON.parse(JSON.stringify(base(u, null).body)), v = { sols: ler('/analise_solicitacoes?'), pedidos: ler('/pcp_pedidos_compra?status_compra=in.'), recusar: false, demora: 0 };
+  Object.assign(v.sols[0].analise_setores[1], { analisado_por: 'ZZTESTE' });   // o parecer dos Chicotes é da própria pessoa: ela pode editar
+  const adiar = (r, ms) => (ms ? new Promise(ok => setTimeout(() => ok(r), ms)) : r);
+  const depois = r => (v.demora ? new Promise(ok => setTimeout(() => ok(r), v.demora)) : r);
+  return { v, usuario, ...(usuario ? { usuario } : {}), simular: (u, r) => {
+    if (/\/analise_solicitacoes\?/.test(u)) { const st = (u.match(/status=eq\.(\w+)/) || [])[1], so = (u.match(/[?&]id=eq\.([\w-]+)/) || [])[1]; return adiar({ body: v.sols.filter(s => (!st || s.status === st) && (!so || s.id === so)) }, st ? 0 : v.lenta); }
+    if (/\/analise_setores\?/.test(u)) { const sol = (u.match(/solicitacao_id=eq\.([\w-]+)/) || [])[1], so = (u.match(/[?&]id=eq\.([\w-]+)/) || [])[1]; return { body: v.sols.filter(s => !sol || s.id === sol).flatMap(s => s.analise_setores).filter(s => !so || s.id === so) }; }
+    if (/\/pcp_pedidos_compra\?/.test(u) && /status_compra=in\./.test(u)) return { body: v.pedidos };
+    return base(u, r);
+  }, escritaSimulada: (url, metodo, corpo) => {
+    if (v.recusar) return { status: 500, body: { message: 'recusado de propósito' } };
+    const filtros = [...new URL(url).searchParams].filter(([k]) => !['select', 'order', 'columns'].includes(k)), serve = x => filtros.every(([k, f]) => { const [, op, val] = f.match(/^(\w+)\.(.*)$/); return op === 'eq' ? String(x[k]) === val : op === 'neq' ? String(x[k]) !== val : op === 'is' ? x[k] == null : true; });
+    if (metodo === 'PATCH' && /analise_(setores|solicitacoes)/.test(url)) { const l = (/analise_setores/.test(url) ? v.sols.flatMap(s => s.analise_setores) : v.sols).filter(serve); l.forEach(x => Object.assign(x, JSON.parse(corpo))); if (v.perderResposta) { v.perderResposta = false; return { status: 500, body: { message: 'a resposta se perdeu' } }; } return depois({ body: l }); }
+    if (metodo === 'POST' && /pcp_pedidos_compra_historico/.test(url)) { v.pedidos = []; return depois({ status: 201, body: [{ id: 'h1' }] }); }   // respondida, a requisição sai dos avisos
+    return metodo === 'POST' ? { status: 201, body: [] } : { body: [{ id: 'ok' }] };
+  } };
+}
+/** 27/12/2026: o ✕ e o "Abrir no CRM" fechavam o painel Análises com a observação ou o parecer escrito dentro; e, gravada a observação, o clique fora dizia que ela não tinha sido gravada. */
+async function analisesSair() {
+  const o = vivos(), { v } = o, t = await sistema(o), p = t.page, OBS = '.acn-ain-obs textarea', ED = '.acn-ana-edicao textarea', X = '.acn-gav .acn-fechar';
+  const dialogo = async () => (await textos(p, '.acn-dialogo')).join(), nao = () => clicar(p, '.acn-dialogo button.secundario'), sim = async (ms = 700) => { await p.evaluate(() => [...document.querySelectorAll('.acn-dialogo button')].pop().click()); await espera(ms); }, valor = s => p.evaluate(x => document.querySelector(x)?.value, s), digitar = async (s, x) => { await p.click(s); await p.keyboard.down('Control'); await p.keyboard.press('End'); await p.keyboard.up('Control'); await p.keyboard.type(x); };
+  try {
+    await abrirPainel(p, 'Análise'); await clicar(p, X); confere('Análises, sair: sem nada escrito o ✕ fecha direto', !await ver(p, '.acn-gav') && !await dialogo());
+    await abrirPainel(p, 'Análise'); await p.type(OBS, 'Viável com ressalva'); await clicar(p, X); confere('Análises, sair: o ✕ pergunta', /Há um texto escrito e não gravado.*descartar/.test(await dialogo()), await dialogo()); await nao(); confere('Análises, sair: desistir mantém o texto', await valor(OBS) === 'Viável com ressalva');
+    const antes = await hash(p); await clicar(p, '.acn-ain-sol-acoes button', 'Abrir no CRM'); confere('Análises, sair: abrir no CRM pergunta', /descartar/.test(await dialogo()) && await hash(p) === antes, await dialogo()); await nao();
+    await clicar(p, '.acn-ain-sol-tit'); await clicar(p, X); confere('Análises, sair: recolhida, ainda pergunta', /descartar/.test(await dialogo()), await dialogo()); await nao(); await clicar(p, '.acn-ain-sol-tit'); confere('Análises, sair: recolher não perde o texto', await valor(OBS) === 'Viável com ressalva');
+    // o parecer em edição
+    await clicar(p, '.acn-ain-setor.feito button', 'Editar parecer'); await clicar(p, X); confere('Análises, sair: abrir a edição sem mudar nada não conta', /Há um texto escrito/.test(await dialogo()), await dialogo()); await nao();
+    await digitar(ED, ' Revisto.'); await clicar(p, '.acn-gav-filtros button', 'Todas'); await espera(500); confere('Análises, sair: trocar o filtro não perde o parecer em edição', /Revisto\.$/.test(await valor(ED) || ''), await valor(ED)); await clicar(p, X); confere('Análises, sair: conta os dois textos', /Há 2 textos escritos/.test(await dialogo()), await dialogo()); await nao();
+    await clicar(p, '.acn-ana-edicao button', 'Salvar'); await espera(500); confere('Análises, sair: o parecer grava', v.sols[0].analise_setores[1].notas.endsWith('Revisto.') && !await ver(p, ED)); await clicar(p, X); confere('Análises, sair: gravado o parecer, só a observação conta', /Há um texto escrito/.test(await dialogo()), await dialogo()); await nao();
+    await fora(p); confere('Análises, sair: clicar fora pergunta uma vez só', await p.evaluate(() => document.querySelectorAll('.acn-dialogo').length) === 1); await clicar(p, '.acn-dialogo-saida button', 'Continuar na janela');
+    // recusada pelo banco: o texto fica
+    v.recusar = true; await p.evaluate(() => sessionStorage.removeItem('__alertas')); await clicar(p, '.acn-ain-obs button', 'Concluir este setor'); await sim(900); confere('Análises: concluir recusado avisa e o texto fica', await avisou(p, /Não foi possível concluir a análise/) && await valor(OBS) === 'Viável com ressalva', [await lerAlertas(p), await valor(OBS)]); await clicar(p, X); confere('Análises: e o ✕ ainda pergunta', /descartar/.test(await dialogo()), await dialogo()); await nao(); v.recusar = false;
+    // outra pessoa concluiu antes
+    const eng = v.sols[0].analise_setores[0]; Object.assign(eng, { status: 'analisado', analisado_por: 'Lia Exemplo', notas: 'da Lia' }); await clicar(p, '.acn-ain-obs button', 'Concluir este setor'); await sim(900); confere('Análises: não passa por cima do parecer de outra pessoa, e devolve o texto no aviso', eng.notas === 'da Lia' && await avisou(p, /Lia Exemplo já concluiu esta análise[^]*Viável com ressalva/), [eng, await lerAlertas(p)]);
+    // a caixa saiu da tela: o texto fica à vista. Reabrir o parecer de outra pessoa pergunta, e não o põe na boca de quem reabriu
+    confere('Análises: sem a caixa, o texto fica numa faixa', /saiu da lista antes[^]*Viável com ressalva/.test((await textos(p, '.acn-gav .acn-faixa')).join()), await textos(p, '.acn-gav .acn-faixa'));
+    await clicar(p, '.acn-ain-reabrir'); confere('Análises: reabrir o parecer de outra pessoa pergunta', /apaga o parecer de Lia Exemplo/.test(await dialogo()) && eng.status === 'analisado', await dialogo()); await sim(900); confere('Análises: reaberta, a caixa volta só com o que a pessoa escreveu', eng.status === 'pendente' && await valor(OBS) === 'Viável com ressalva' && !/saiu da lista/.test((await textos(p, '.acn-gav')).join()), [eng.status, await valor(OBS)]);
+    // em andamento e, depois, gravado
+    v.demora = 2500; await clicar(p, '.acn-ain-obs button', 'Concluir este setor'); await sim(300); await clicar(p, X); confere('Análises, sair: gravando, diz isso', /ainda está sendo gravado/.test(await dialogo()) && !/descartar/.test(await dialogo()), await dialogo()); await nao(); await espera(6500); v.demora = 0;
+    confere('Análises: gravou', eng.status === 'analisado' && /Viável com ressalva/.test(eng.notas), eng); await fora(p); confere('Análises: gravada, o clique fora fecha sem perguntar', !await dialogo() && !await ver(p, '.acn-gav'), await dialogo());
+    await abrirPainel(p, 'Análise'); await clicar(p, '.acn-gav-filtros button', 'Todas'); await espera(500); await clicar(p, '.acn-ain-setor.feito button', 'Editar parecer'); await digitar(ED, ' x'); await clicar(p, X); await sim(); confere('Análises, sair: confirmar fecha', !await ver(p, '.acn-gav') && !await dialogo(), await dialogo());
+    confere('Análises, sair: sem erro na página', !t.falhasDePagina.length, t.falhasDePagina);
+  } finally { await t.browser.close(); }
+}
+/** 27/12/2026 (revisão): outra pessoa mexe na análise enquanto o painel está aberto com texto escrito. O texto nunca fica escondido, nem volta por cima do que foi gravado depois. */
+async function analisesMudou() {
+  const o = vivos(), { v } = o, t = await sistema(o), p = t.page, ED = '.acn-ana-edicao textarea', X = '.acn-gav .acn-fechar', [eng, chi] = v.sols[0].analise_setores;
+  const dialogo = async () => (await textos(p, '.acn-dialogo')).join(), nao = () => clicar(p, '.acn-dialogo button.secundario'), sim = async (ms = 900) => { await p.evaluate(() => [...document.querySelectorAll('.acn-dialogo button')].pop().click()); await espera(ms); };
+  const caixas = () => p.evaluate(() => [...document.querySelectorAll('.acn-ain-obs textarea')].map(x => x.value)), atualizar = async () => { await clicar(p, '.acn-gav button', 'Atualizar'); await espera(600); }, faixas = async () => (await textos(p, '.acn-gav .acn-faixa')).join();
+  const digitar = async (s, x) => { await p.click(s); await p.keyboard.down('Control'); await p.keyboard.press('End'); await p.keyboard.up('Control'); await p.keyboard.type(x); };
+  try {
+    // o parecer em edição e outra pessoa reabre: o texto passa para a caixa da observação
+    await abrirPainel(p, 'Análise'); await clicar(p, '.acn-gav-filtros button', 'Todas'); await espera(500); await clicar(p, '.acn-ain-setor.feito button', 'Editar parecer'); await digitar(ED, ' Revisto.');
+    await digitar('.acn-ain-obs textarea', 'Da Engenharia'); await fora(p); const s = (await textos(p, '.acn-dialogo-saida button')).join(); confere('Análises, mudou: dois textos, o clique fora não oferece "Salvar e fechar"', s.length > 0 && !/Salvar/.test(s), s); await clicar(p, '.acn-dialogo-saida button', 'Continuar na janela');
+    Object.assign(chi, { status: 'pendente', notas: null, analisado_por: null, analisado_em: null }); await atualizar(); confere('Análises, mudou: reaberta por outra pessoa, a edição vai para a caixa', !await ver(p, ED) && (await caixas()).some(x => /Revisto\.$/.test(x)) && (await caixas()).includes('Da Engenharia'), await caixas());
+    await clicar(p, X); confere('Análises, mudou: e conta uma vez só cada texto', /Há 2 textos/.test(await dialogo()), await dialogo()); await nao();
+    // a gravação valeu, mas a resposta se perdeu: tentar de novo reconhece o que é dela e fecha a solicitação
+    await p.evaluate(() => [...document.querySelectorAll('.acn-ain-obs button')].pop().click()); await espera(300); await sim(); confere('Análises, mudou: concluído, a edição velha não volta', chi.status === 'analisado' && !await ver(p, ED) && (await caixas()).length === 1, [chi, await caixas()]);
+    v.perderResposta = true; await clicar(p, '.acn-ain-obs button', 'Concluir este setor'); await sim(1200); confere('Análises, mudou: gravou e a resposta se perdeu: o banco confirma, sem aviso falso, e a solicitação fecha', eng.status === 'analisado' && v.sols[0].status === 'finalizada' && !await avisou(p, /Não foi possível/) && !await faixas(), [eng, v.sols[0].status, await lerAlertas(p)]);
+    // reabrir pelas Concluídas: a lista vai para onde a caixa está
+    await clicar(p, '.acn-gav-filtros button', 'Todas'); await clicar(p, '.acn-gav-filtros button', 'Concluídas'); await espera(600); v.demora = 500; const r = await p.evaluate(() => { const b = [...document.querySelectorAll('.acn-ain-setor.feito')].pop().querySelector('.acn-ain-reabrir'); b.scrollIntoView({ block: 'center' }); const c = b.getBoundingClientRect(); return [c.x + c.width / 2, c.y + c.height / 2]; }); await espera(300); await p.mouse.click(...r); await espera(60); await p.mouse.click(...r); await espera(3000); v.demora = 0;
+    confere('Análises, mudou: dois cliques em Reabrir não avisam à toa', !await avisou(p, /Não foi possível/), await lerAlertas(p)); confere('Análises, mudou: reabrir pelas Concluídas mostra a caixa com o parecer', chi.status === 'pendente' && (await caixas()).some(x => /Revisto\.$/.test(x)), [chi.status, await caixas()]);
+    // o parecer mudou depois de a tela ser lida: não reabre
+    Object.assign(eng, { analisado_por: 'ZZTESTE', notas: 'versão nova', notas_editado_em: '2026-12-27T12:00:00+00:00' }); await clicar(p, '.acn-ain-reabrir'); await espera(900); if (await dialogo()) await sim(); confere('Análises, mudou: parecer que mudou não é apagado às cegas', eng.status === 'analisado' && eng.notas === 'versão nova' && await avisou(p, /o parecer mudou depois/), [eng, await lerAlertas(p)]);
+    // a resposta atrasada de um filtro não cai sob o outro
+    v.lenta = 1200; await clicar(p, '.acn-gav-filtros button', 'Todas'); await clicar(p, '.acn-gav-filtros button', 'Concluídas'); await espera(2200); v.lenta = 0; confere('Análises, mudou: a leitura atrasada de Todas não aparece em Concluídas', !(await textos(p, '.acn-ain-setor')).length, await textos(p, '.acn-ain-setor')); await clicar(p, '.acn-gav-filtros button', 'Pendentes'); await espera(500);
+    // cancelada por outra pessoa: o texto fica à vista, e o ✕ pergunta por ele
+    v.sols[0].status = 'cancelada'; chi.status = 'cancelado'; await atualizar(); confere('Análises, mudou: cancelada, o texto fica na faixa', !(await caixas()).length && /Revisto\./.test(await faixas()), [await caixas(), await faixas()]); await foto(p, 'analises-sem-caixa');
+    await clicar(p, X); confere('Análises, mudou: o ✕ pergunta', /Há um texto escrito/.test(await dialogo()), await dialogo()); await nao();
+    await clicar(p, '.acn-gav .acn-faixa button', 'Descartar'); await sim(); confere('Análises, mudou: descartar tira a faixa', !await faixas(), await faixas()); await clicar(p, X); confere('Análises, mudou: e o ✕ fecha sem perguntar', !await ver(p, '.acn-gav') && !await dialogo(), await dialogo());
+    confere('Análises, mudou: sem erro na página', !t.falhasDePagina.length, t.falhasDePagina);
+  } finally { await t.browser.close(); }
+}
+/** 27/12/2026: o mesmo nos Avisos de Compras: a posição da entrega sumia no ✕ e nos dois atalhos. */
+async function comprasSair() {
+  const usuario = { ...USUARIO_ADMIN, perfil: 'Almoxarifado', abas_permitidas: ['almoxarifado', 'compras', 'marketing'] }, o = vivos(usuario), { v } = o, t = await sistema(o), p = t.page, CX = '.acn-flx-alerta textarea', X = '.acn-gav .acn-fechar';
+  const dialogo = async () => (await textos(p, '.acn-dialogo')).join(), nao = () => clicar(p, '.acn-dialogo button.secundario'), pergunta = async (nome, fazer) => { await fazer(); const d = await dialogo(); confere('Compras, sair: ' + nome, /Há um texto escrito e não gravado.*descartar/.test(d) && (await textos(p, '.acn-gav-tit')).join() === 'Avisos de Compras', d); await nao(); };
+  try {
+    await abrirPainel(p, 'Avisos'); await clicar(p, X); confere('Compras, sair: sem nada escrito o ✕ fecha direto', !await ver(p, '.acn-gav') && !await dialogo()); await abrirPainel(p, 'Avisos'); await p.type(CX, 'Chega amanhã');
+    await pergunta('o ✕ pergunta', () => clicar(p, X)); await pergunta('Datas e avisos de OP pergunta', () => clicar(p, '.acn-gav-massa button', 'Datas e avisos de OP')); await pergunta('Abrir Compras pergunta', () => clicar(p, '.acn-gav-massa button', 'Abrir Compras'));
+    confere('Compras, sair: desistir mantém o texto', await p.evaluate(s => document.querySelector(s).value, CX) === 'Chega amanhã'); await fora(p); confere('Compras, sair: clicar fora pergunta uma vez só', await p.evaluate(() => document.querySelectorAll('.acn-dialogo').length) === 1); await clicar(p, '.acn-dialogo-saida button', 'Continuar na janela');
+    v.recusar = true; await clicar(p, '.acn-flx-alerta button', 'Registrar posição'); await espera(600); confere('Compras: recusada, avisa e o texto fica', await avisou(p, /Não foi possível registrar/) && await p.evaluate(s => document.querySelector(s).value, CX) === 'Chega amanhã'); v.recusar = false;
+    v.demora = 2000; await clicar(p, '.acn-flx-alerta button', 'Registrar posição'); await clicar(p, X); confere('Compras, sair: gravando, diz isso', /ainda está sendo gravado/.test(await dialogo()), await dialogo()); await nao(); await espera(3500); v.demora = 0;
+    confere('Compras: registrada, a requisição sai da lista', !await ver(p, '.acn-flx-alerta') && gravou(t, '/pcp_pedidos_compra_historico', /Chega amanhã/), await textos(p, '.acn-flx-alerta')); await fora(p); confere('Compras: registrada, o clique fora fecha sem perguntar', !await dialogo() && !await ver(p, '.acn-gav'), await dialogo());
+    confere('Compras, sair: sem erro na página', !t.falhasDePagina.length, t.falhasDePagina);
   } finally { await t.browser.close(); }
 }
 
@@ -406,7 +497,7 @@ async function janelas(nome, largura, altura, toque, usuario) {
 }
 
 (async () => {
-  const partes = { mencoes, 'mencoes-enviada': mencoesEnviada, 'mencoes-resolvida': mencoesResolvida, avisos, analises, compras, chat, 'chat-ao-entrar': chatAoEntrar, 'chat-novas': chatNovas, 'mencoes-irmas': mencoesIrmas, 'mencoes-sair': mencoesSair, recados, contatos, falhas };
+  const partes = { mencoes, 'mencoes-enviada': mencoesEnviada, 'mencoes-resolvida': mencoesResolvida, avisos, analises, compras, chat, 'chat-ao-entrar': chatAoEntrar, 'chat-novas': chatNovas, 'mencoes-irmas': mencoesIrmas, 'mencoes-sair': mencoesSair, 'analises-sair': analisesSair, 'analises-mudou': analisesMudou, 'compras-sair': comprasSair, recados, contatos, falhas };
   for (const n of Object.keys(PERFIS)) for (const x of ['gavetas', 'chat', 'janelas']) partes[`layout-${n}-${x}`] = () => layout(n, x);
   const so = (process.env.SO || '').split(',').filter(Boolean);
   const quais = Object.keys(partes).filter(k => !so.length || so.includes(k) || so.includes(k.split('-')[0]));

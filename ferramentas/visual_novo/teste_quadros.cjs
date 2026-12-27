@@ -151,6 +151,42 @@ async function card() {
     semErro(t, 'card');
   } finally { await t.browser.close(); }
 }
+// 27/12/2026: na aba Análise do card (e no quadro do setor), a conclusão recusada passava calada, e no card o texto era apagado
+async function recusada() {
+  const P = '.acn-van-painel ', CX = P + '.acn-van-obs textarea';
+  const caso = async (tela, sel, o, f) => { const t = await sistema(tela, sel, o); try { await f(t.p, t.b, t); semErro(t, 'recusada'); } finally { await t.browser.close(); } };
+  await caso('crm/card/' + CARD, '[role=dialog], .acn-crm-ab-fundo, .modal-box', { falhaGravar: /analise_setores/ }, async (p, b, t) => {
+    await espera(1200); await abrirAnalise(p); await por(p, CX, 'Quase pronto'); await clicar(p, P + '.acn-van-obs button', 'Análise Finalizada'); await responder(p); await espera(900);
+    confere('card: conclusão recusada avisa e o texto fica', (await lerAlertas(p)).some(x => /Não foi possível concluir a análise/.test(x)) && await p.evaluate(s => document.querySelector(s).value, CX) === 'Quase pronto' && b.setores[0].status === 'pendente' && !gravou(t, /POST .*\/analise_logs/), await lerAlertas(p));
+  });
+  await caso('crm/card/' + CARD, '[role=dialog], .acn-crm-ab-fundo, .modal-box', {}, async (p, b) => {
+    await espera(1200); await abrirAnalise(p); await por(p, CX, 'Texto que não entrou'); Object.assign(b.setores[0], { status: 'analisado', notas: 'da Lia' }); await clicar(p, P + '.acn-van-obs button', 'Análise Finalizada'); await responder(p); await espera(900);
+    confere('card: outra pessoa concluiu antes: não passa por cima e devolve o texto no aviso', b.setores[0].notas === 'da Lia' && (await lerAlertas(p)).some(x => /já concluiu esta análise[^]*Texto que não entrou/.test(x)), await lerAlertas(p));
+  });
+  // o parecer em edição não se perde ao concluir outro setor, e o setor cancelado não tem caixa nem botão
+  await caso('crm/card/' + CARD, '[role=dialog], .acn-crm-ab-fundo, .modal-box', {}, async (p, b) => {
+    await espera(1200); await abrirAnalise(p); const n = (await textos(p, CX)).length; await clicar(p, P + 'button', 'Editar parecer'); await por(p, '.acn-ana-edicao textarea', 'Em edição'); await por(p, CX, 'Tudo certo'); await clicar(p, P + '.acn-van-obs button', 'Análise Finalizada'); await responder(p); await espera(1200);
+    confere('card: concluir outro setor não apaga o parecer em edição', b.setores[0].status === 'analisado' && await p.evaluate(() => document.querySelector('.acn-ana-edicao textarea')?.value) === 'Em edição');
+    const s = b.setores.find(x => x.solicitacao_id === b.setores[0].solicitacao_id && x.status === 'pendente'); s.status = 'cancelado'; await por(p, '.acn-ana-edicao textarea', 'Revisto de novo'); await clicar(p, '.acn-ana-edicao button', 'Salvar', 1200);
+    confere('card: setor cancelado diz isso, sem caixa', /Cancelado/.test(await texto(p, P.trim() + ' .acn-van-setor:has(.acn-van-setor-cab):not(:has(.acn-van-obs)):not(:has(.acn-van-parecer))')) && (await textos(p, CX)).length === n - 2, [n, (await textos(p, CX)).length, await texto(p, P.trim())]);
+  });
+  // outra pessoa reabriu com o parecer em edição aqui: o texto passa para a caixa e não volta por cima do parecer novo
+  await caso('crm/card/' + CARD, '[role=dialog], .acn-crm-ab-fundo, .modal-box', {}, async (p, b) => {
+    await espera(1200); await abrirAnalise(p); const meu = b.setores.find(s => s.solicitacao_id === b.setores[0].solicitacao_id && s.status === 'analisado' && /Dá para usar o suporte/.test(s.notas || '')); await clicar(p, P + 'button', 'Editar parecer'); await por(p, '.acn-ana-edicao textarea', 'Em edição');
+    Object.assign(meu, { status: 'pendente', notas: null }); await por(p, CX, 'Tudo certo'); await clicar(p, P + '.acn-van-obs button', 'Análise Finalizada'); await responder(p); await espera(1200); const caixas = () => p.evaluate(s => [...document.querySelectorAll(s)].map(x => x.value), CX), n = (await caixas()).indexOf('Em edição');
+    confere('card: reaberta por outra pessoa, a edição vai para a caixa', !await ver(p, '.acn-ana-edicao') && n >= 0, await caixas());
+    await p.evaluate(i => document.querySelectorAll('.acn-van-painel .acn-van-obs button')[i].click(), n); await espera(400); await responder(p); await espera(1200); confere('card: concluída, a edição velha não volta por cima', meu.status === 'analisado' && meu.notas === 'Em edição' && !await ver(p, '.acn-ana-edicao') && !(await caixas()).includes('Em edição'), [meu, await caixas()]);
+  });
+  // pedir: os setores não foram gravados
+  await caso('crm/card/' + CARD, '[role=dialog], .acn-crm-ab-fundo, .modal-box', { falhaGravar: /analise_setores/ }, async (p, b) => {
+    await espera(1200); await abrirAnalise(p); await clicar(p, P + 'button', 'Solicitar'); const J = '.acn-van-ov '; await p.waitForSelector(J); await espera(700); await clicar(p, J + '.acn-van-op', 'Comercial / ADM'); await clicar(p, J + '.acn-modal-rodape button', 'Solicitar Análise', 1200);
+    confere('pedir recusado nos setores: avisa, desfaz o pedido e a janela fica', (await lerAlertas(p)).some(x => /Não foi possível pedir a análise/.test(x)) && await ver(p, J.trim()) && b.sols[b.sols.length - 1].status === 'cancelada', [await lerAlertas(p), b.sols[b.sols.length - 1]]);
+  });
+  await caso('serralheria', '.acn-van-item', { falhaGravar: /analise_setores/ }, async p => {
+    await clicar(p, '.acn-van-item button', 'Fazer a análise'); await por(p, '.acn-van-item-corpo textarea', 'Dá para dobrar'); await clicar(p, '.acn-van-item-corpo > button', 'Marcar como Analisado', 1500);
+    confere('quadro do setor: recusada avisa e o texto fica', (await lerAlertas(p)).some(x => /Não foi possível concluir a análise/.test(x)) && await p.evaluate(() => document.querySelector('.acn-van-item-corpo textarea').value) === 'Dá para dobrar', await lerAlertas(p));
+  });
+}
 async function falhas() {
   const abre = async (n, tela, sel, o, f) => { const t = await sistema(tela, sel, o); try { await f(t.p, t); } catch (e) { erros.push(n + ' parou: ' + String(e.message).slice(0, 300)); } finally { await t.browser.close(); } };
   await Promise.all([
@@ -178,7 +214,7 @@ async function layout(nome, qual) {
 }
 
 (async () => {
-  const partes = { card, agenda, quadro, telecom, adaptacao, agendaOperador, agendaVazia, falhas };
+  const partes = { card, recusada, agenda, quadro, telecom, adaptacao, agendaOperador, agendaVazia, falhas };
   for (const q of ['card', 'agenda', 'quadro']) for (const n of Object.keys(PERFIS)) partes[`layout-${n}-${q}`] = () => layout(n, q);
   const so = (process.env.SO || '').split(',').filter(Boolean);
   const fila = Object.keys(partes).filter(k => !so.length || so.includes(k) || so.includes(k.split('-')[0]));
