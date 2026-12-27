@@ -132,6 +132,7 @@ export default function AdminTab() {
   useEffect(() => { setEscolhendo(false); painel.current?.scrollTo?.({ top: 0 }); lista.current?.querySelector('button.on')?.scrollIntoView?.({ block: 'nearest' }); }, [abaAtiva]);
   // R15: com algo digitado e não salvo no painel, trocar pergunta antes
   const trocar = (id: string) => {
+    if (escolhendo) lista.current?.parentElement?.querySelector<HTMLElement>('.acn-relv-trocar')?.focus();   // a lista some: o teclado continua no botão dela
     setEscolhendo(false);
     if (id !== abaAtiva) void podeSairDoDetalhe(painel.current).then(pode => { if (pode) setAbaAtiva(id); });
   };

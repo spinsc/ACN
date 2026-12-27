@@ -147,7 +147,7 @@ export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, stri
       if (!await confirmar(`Excluir o perfil "${p.nome}"?\n\n${frasePessoas(pessoas)} As telas e permissões que elas já têm NÃO mudam (o modelo só é copiado para a pessoa ao aplicá-lo).\n${semModelo}`)) return;
       const { error, data } = await supabase.from(TABELA).delete().eq('id', p.id).select('id');
       if (error || (data || []).length === 0) mostrarAviso(`Não foi possível excluir o perfil "${p.nome}": ${error ? explicarErroDoBanco(error) : 'o banco não aplicou a exclusão (você não tem permissão ou o perfil já não existe)'}.`, 'erro');
-      else mostrarAviso(`Perfil "${p.nome}" excluído.`, 'ok');
+      else { setEscolhido(null); mostrarAviso(`Perfil "${p.nome}" excluído.`, 'ok'); }
     } catch (e: unknown) {
       mostrarAviso('Não foi possível concluir: ' + explicarErroDoBanco(e), 'erro');
     } finally {

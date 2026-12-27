@@ -23,8 +23,8 @@ export default function PermissoesDoUsuario({ valor, onChange, modelo }: { valor
             <div className="acn-perm-sub">{marcadas} de {IDS_DAS_ABAS.length} liberadas</div>
           </div>
           <div className="acn-perm-botoes">
-            <Botao pequeno onClick={() => grava(IDS_DAS_ABAS)}>Marcar todas</Botao>
-            <Botao pequeno onClick={() => grava([])}>Só o básico</Botao>
+            <Botao pequeno data-acn-altera="" onClick={() => grava(IDS_DAS_ABAS)}>Marcar todas</Botao>
+            <Botao pequeno data-acn-altera="" onClick={() => grava([])}>Só o básico</Botao>
           </div>
         </div>
         <div className="acn-perm-grupos">
@@ -42,8 +42,8 @@ export default function PermissoesDoUsuario({ valor, onChange, modelo }: { valor
                 ))}
                 {ids.length > 1 && (
                   <div className="acn-perm-grupo-botoes">
-                    <BotaoLink pequeno onClick={() => grupoTodos(ids, true)}>todas</BotaoLink>
-                    <BotaoLink pequeno onClick={() => grupoTodos(ids, false)}>nenhuma</BotaoLink>
+                    <BotaoLink pequeno data-acn-altera="" onClick={() => grupoTodos(ids, true)}>todas</BotaoLink>
+                    <BotaoLink pequeno data-acn-altera="" onClick={() => grupoTodos(ids, false)}>nenhuma</BotaoLink>
                   </div>
                 )}
               </fieldset>

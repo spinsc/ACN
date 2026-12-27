@@ -326,6 +326,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
       mostrarAviso(`"${u.nome}" tem histórico no sistema (registros de auditoria, responsabilidades ou pessoas que ela gerencia) e não pode ser excluída. Deixe-a inativa: ela deixa de entrar e o histórico se mantém.`, 'erro'); return;
     }
     if (r.error || (r.data || []).length === 0) { mostrarAviso(`Não foi possível excluir "${u.nome}": ${r.error ? explicarErroDoBanco(r.error) : 'o banco não aplicou a exclusão (você não tem permissão ou o usuário já não existe)'}.`, 'erro'); return; }
+    setEscolhido(null);   // a ficha dela não fica aberta
     mostrarAviso(`Usuário "${u.nome}" excluído.`, 'ok');
   });
 

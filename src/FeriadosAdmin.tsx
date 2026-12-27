@@ -10,6 +10,7 @@ import { bancoGeral as supabase } from './banco';
 import { confirmar } from './Feedback';
 import { definirFeriadosDoRelogio } from './utils/horasUteis';
 import { Botao, Chips, Tag } from './Interface';
+import { marcarDetalheGravado } from './JanelaFecharFora';
 import { PainelDoAdmin } from './AdminPecas';   // visual novo (etapa 27, 27/12/2026)
 import type { UsuarioLogado } from './UsuarioLogado';
 import {
@@ -48,7 +49,7 @@ export default function PainelFeriados({ currentUser }: { currentUser?: UsuarioL
 
   const dentro = form.data && form.data_fim ? feriadosDentroDoPeriodo(form, feriados.filter(f => f.id !== editando)) : [];
 
-  const limpar = () => { setEditando(null); setForm(f => ({ ...FORM_VAZIO, abrangencia: f.abrangencia })); };
+  const limpar = () => { marcarDetalheGravado(); setEditando(null); setForm(f => ({ ...FORM_VAZIO, abrangencia: f.abrangencia })); };
 
   const salvar = async () => {
     const erro = erroDoFeriado(form, feriados.filter(f => f.id !== editando));
@@ -101,7 +102,7 @@ export default function PainelFeriados({ currentUser }: { currentUser?: UsuarioL
           <select className="acn-input" value={form.abrangencia} onChange={e => setForm(f => ({ ...f, abrangencia: e.target.value }))}>
             {Object.entries(ABRANGENCIAS).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
           </select></div>
-        <Botao variante="primario" disabled={salvando} onClick={salvar}>
+        <Botao variante="primario" data-acn-salvar="" disabled={salvando} onClick={salvar}>
           {salvando ? 'Salvando…' : editando ? 'Salvar alteração' : form.data_fim ? 'Adicionar período' : 'Adicionar feriado'}
         </Botao>
         {editando && <Botao variante="secundario" disabled={salvando} onClick={limpar}>Cancelar</Botao>}
@@ -111,11 +112,11 @@ export default function PainelFeriados({ currentUser }: { currentUser?: UsuarioL
           Este período passa por: {dentro.map(o => `${o.nome} (${textoDoPeriodo(o)})`).join("; ")}. Eles continuam cadastrados.
         </div>
       )}
-      <div className="acn-fer-anos">
+      <div className="acn-fer-anos" data-acn-nao-suja="">
         <Chips rotulo="Ano" ativo={ano} onChange={setAno}
           itens={anos.map(a => ({ id: a, rotulo: a, contagem: feriados.filter(f => tocaOAno(f, a)).length }))} />
       </div>
-      <div className="acn-rolagem acn-fer-tabela">
+      <div className="acn-rolagem acn-fer-tabela" data-acn-imediato="">
         {carregando ? <div className="acn-empty">Carregando…</div> : doAno.length === 0 ? (
           <div className="acn-empty">Nenhum feriado cadastrado em {ano}.</div>
         ) : (

@@ -10,7 +10,7 @@ html body .acn-vn.acn-admv .acn-relv-lista > button:not(#acn) { gap: 9px; text-a
 .acn-admv .acn-adm-pag.acn-vn-detalhe { padding: 0; }
 .acn-adm-pag + .acn-adm-pag, .acn-fip + .acn-adm-pag { margin-top: 30px; }
 .acn-adm-pag .acn-relv-cabeca .acn-vn-titulo > p { max-width: 92ch; line-height: 1.45; }
-.acn-admv .acn-faixa { margin: 0 0 12px; }
+.acn-adm-pag .acn-faixa { margin: 0 0 12px; }
 
 /* Usuários e Perfis: a altura toda; a lista e a ficha rolam cada uma por dentro */
 .acn-admv .acn-relv-painel[data-cheio] { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
@@ -81,7 +81,7 @@ html body .acn-vn.acn-admv .acn-tag:not(#acn) { font-size: 12px !important; }
 .acn-admv .acn-adm-mk-rot { min-height: 40px; font-size: 14px; color: var(--acn-vn-texto); }
 .acn-admv .acn-adm-mk-rot input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acn-vn-acao); }
 .acn-admv .acn-adm-cfg-rodape { margin-top: 16px; }
-.acn-admv .acn-fraco { color: var(--acn-vn-apagado); }
+.acn-adm-pag .acn-fraco { color: var(--acn-vn-apagado); }
 
 /* responsáveis, veículo por venda, feriados, FIPE */
 .acn-admv .acn-resp-lista { margin: 0 0 16px; }
@@ -117,9 +117,11 @@ html body .acn-vn.acn-admv .acn-tag:not(#acn) { font-size: 12px !important; }
 .acn-admv :is(.acn-lix-filtro, .acn-ctr-barra) { margin-bottom: 12px; }
 .acn-admv .acn-txt-ok { color: var(--acn-vn-bom); }
 
-@media (max-width: 899.98px) {
+@media (max-width: 859.98px) {   /* a mesma largura em que a peça mostra um de cada vez (VisualNovoLista.tsx) */
   /* com a ficha aberta, a tela é dela: a busca e os filtros voltam com "Voltar à lista" */
   .acn-adm-cheio[data-ficha] > .acn-adm-topo { display: none; }
+}
+@media (max-width: 899.98px) {
   .acn-admv .acn-relv-corpo { grid-template-columns: minmax(0, 1fr); }
   .acn-adm-topo { padding: 12px 14px 10px; }
   .acn-adm-rola { padding: 12px 14px var(--acn-folga-flutuantes); }

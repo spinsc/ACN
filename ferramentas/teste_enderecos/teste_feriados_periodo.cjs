@@ -38,7 +38,7 @@ const PERIODO = { id: 'aaaaaaaa-0000-0000-0000-000000000001', data: '2026-12-21'
 
     const ler = () => page.evaluate(() => ({
       linhas: [...document.querySelectorAll('.acn-fer-tabela tbody tr')].map(tr => [...tr.children].slice(0, 3).map(td => td.innerText.replace(/\s+/g, ' ').trim()).join(' | ')),
-      chips: [...document.querySelectorAll('.acn-filtros button')].map(b => b.innerText.replace(/\s+/g, ' ').trim()).filter(t => /^20\d\d/.test(t)),
+      chips: [...document.querySelectorAll('.acn-fer-anos button')].map(b => b.innerText.replace(/\s+/g, ' ').trim()).filter(t => /^20\d\d/.test(t)),
       botao: [...document.querySelectorAll('.acn-fer-form button')].map(b => b.innerText.trim()),
       rotuloData: document.querySelector('.acn-fer-form label').innerText,
     }));

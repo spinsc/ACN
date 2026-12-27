@@ -26,6 +26,7 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { confirmar } from './Feedback';
 import { Botao, Chips } from './Interface';
 import { CartaoVn, SeloVn } from './VisualNovo';   // visual novo (etapa 27, 27/12/2026)
+import { marcarDetalheGravado } from './JanelaFecharFora';
 import { FaixaNaoLido, PainelDoAdmin } from './AdminPecas';   // visual novo (etapa 27, 27/12/2026)
 import Linkify from './Linkify';
 import { podeMexerNoAviso, podePublicarAviso } from './utils/permissoes';
@@ -69,7 +70,7 @@ export function PainelAvisos() {
 
   const { comTrava, ocupado, trava } = useGravacaoTravada(carregar);   // a trava vale desde o primeiro clique; a lista é relida no fim, aconteça o que acontecer
   const sujo = !mesmoFormAviso(form, original);
-  const zerarForm = () => { setEditId(null); setForm({ ...VAZIO }); setOriginal({ ...VAZIO }); };
+  const zerarForm = () => { marcarDetalheGravado(); setEditId(null); setForm({ ...VAZIO }); setOriginal({ ...VAZIO }); };
 
   const salvar = () => comTrava(async () => { if (await salvarAviso({ form, editId, avisos, usuario: currentUser })) zerarForm(); });   // falhou: o formulário fica como está, com o que foi digitado
 
@@ -82,6 +83,7 @@ export function PainelAvisos() {
   const iniciarEdicao = async (av: Aviso) => {
     if (trava.current || !podeMexerNoAviso(currentUser, av) || editId === av.id) return;
     if (sujo && !await confirmar(perguntaDescartarAoAbrir(!!editId))) return;
+    marcarDetalheGravado();   // o que havia já foi descartado (ou não havia nada)
     const f = formDoAviso(av);
     setEditId(av.id); setForm(f); setOriginal(f);
     cartaoForm.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });   // no celular a lista fica abaixo do formulário
@@ -100,7 +102,7 @@ export function PainelAvisos() {
   const set = (patch: Livre) => setForm((f: Livre) => ({ ...f, ...patch }));
 
   return (
-    <PainelDoAdmin className={'acn-avsa-pag'} titulo="Avisos" sub="O que você publica aqui aparece para todo mundo no painel de recados.">
+    <PainelDoAdmin className={'acn-avsa-pag'} titulo="Avisos" sub={podeGerenciar ? 'O que você publica aqui aparece para todo mundo no painel de recados.' : undefined}>
     <div className={'acn-avsa' + (podeGerenciar ? '' : ' so-lista')}>
       {/* ── FORMULÁRIO ── */}
       {podeGerenciar && (
@@ -185,7 +187,7 @@ export function PainelAvisos() {
                         <span className="acn-avs-tag">{av.tipo === 'diretoria' ? 'Diretoria' : 'Admin'}</span>
                         <SeloVn tom={crit === 'alta' ? 'ruim' : crit === 'media' ? 'atencao' : 'neutro'}>{crit === 'media' ? 'média' : crit}</SeloVn>
                         {!av.ativo && <SeloVn>inativo</SeloVn>}
-                        {venceu && <SeloVn>expirado</SeloVn>}
+                        {venceu && <SeloVn tom="ruim">expirado</SeloVn>}
                       </div>
                     </div>
                     <div className="acn-avs-msg"><Linkify text={av.mensagem} /></div>

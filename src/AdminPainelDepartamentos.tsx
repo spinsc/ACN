@@ -23,6 +23,7 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { normalizarBusca } from './SearchUtils';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Faixa, Selo } from './Interface';
+import { marcarDetalheGravado } from './JanelaFecharFora';
 import { FaixaNaoLido, PainelDoAdmin } from './AdminPecas';   // visual novo (etapa 27, 27/12/2026)
 import type { Database } from './banco/tipos.compras';
 
@@ -60,8 +61,8 @@ export function PainelDepartamentosCompras() {
   const gestorAtivo = (id: unknown) => usuarios.some((u) => String(u.id) === String(id));
 
   const abrirNovo = () => { setForm({ ...VAZIO }); setEditando(null); setShowForm(true); };
-  const abrirEdicao = (d: Departamento) => { setForm({ nome: d.nome, gestor_id: d.gestor_id, gestor_nome: d.gestor_nome }); setEditando(d); setShowForm(true); };
-  const fechar = () => { setForm({ ...VAZIO }); setEditando(null); setShowForm(false); };
+  const abrirEdicao = (d: Departamento) => { marcarDetalheGravado(); setForm({ nome: d.nome, gestor_id: d.gestor_id, gestor_nome: d.gestor_nome }); setEditando(d); setShowForm(true); };
+  const fechar = () => { marcarDetalheGravado(); setForm({ ...VAZIO }); setEditando(null); setShowForm(false); };
 
   const salvar = async () => {
     if (trava.current || erro || !lido) return;

@@ -107,7 +107,7 @@ export function PainelNotificacoes({ perfis = [] }: { perfis?: string[] }) {
         {!lido ? <div className="acn-empty">Carregando…</div> : erro ? null : responsaveis.length === 0 ? (
           <div className="acn-empty">Nenhum responsável definido.</div>
         ) : (
-          <ul className="acn-resp-lista">
+          <ul className="acn-resp-lista" data-acn-imediato="">
             {responsaveis.map((r) => (
               <li key={r.id} className="acn-resp-chip">
                 <strong className="acn-resp-perfil">{r.perfil}</strong>
