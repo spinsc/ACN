@@ -102,7 +102,7 @@ export default function LoginTab() {
               <input id="login-senha" type={mostrarSenha ? 'text' : 'password'} name="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}
                 disabled={loading} placeholder="••••••" className="acn-input" />
               <Botao variante="discreto" icone={mostrarSenha ? mdiEyeOffOutline : mdiEyeOutline} aria-label={mostrarSenha ? 'Esconder a senha' : 'Mostrar a senha'}
-                title={mostrarSenha ? 'Esconder a senha' : 'Mostrar a senha'} aria-pressed={mostrarSenha} disabled={loading} onClick={() => setMostrarSenha(v => !v)} />
+                title={mostrarSenha ? 'Esconder a senha' : 'Mostrar a senha'} disabled={loading} onClick={() => setMostrarSenha(v => !v)} />
             </div>
             <Botao type="submit" variante={loading ? 'secundario' : 'primario'} className="acn-login-btn" disabled={loading}>
               {loading ? 'Entrando…' : 'Entrar'}

@@ -12,7 +12,7 @@ Feito sobre `origin/main` c315c173. Testes de antes: endereços C9 e C15, 11 de 
 | tipo | função | arquivo:linha | condição em que aparece ou fica ligada | destino novo |
 |---|---|---|---|---|
 | imagem | logo da ACN | LoginTab.tsx:71 | sempre | LoginTab.tsx:82 |
-| texto | "Entrar" e "Sistema Operacional Unificado" | LoginTab.tsx:75 | sempre | LoginTab.tsx:87 |
+| texto | "Entrar" e "Sistema Operacional Unificado" | LoginTab.tsx:75 | sempre | LoginTab.tsx:83 e 87 |
 | faixa | `<FaixaDeConexao onde="login" />`: sem internet, sistema sem responder (com Tentar agora), conexão voltou | LoginTab.tsx:82 | a peça decide (`estado === 'ok'` não mostra) | LoginTab.tsx:90 |
 | aviso | recado deixado pelo App ("Por segurança, entre de novo."), lido uma vez e apagado do navegador | LoginTab.tsx:14 e 87 | `aviso && !error` | LoginTab.tsx:92 |
 | erro | "Usuário inativo", "E-mail ou senha incorretos", "Não foi possível concluir a entrada com segurança…", "Erro: …" | LoginTab.tsx:91 | `error` | LoginTab.tsx:93 |
@@ -36,6 +36,7 @@ Todas as linhas ficam com a mesma condição de antes.
 | Sempre claro | abre no claro ou no escuro que a pessoa escolheu neste computador (só lê a escolha) |
 | ❌, ⏳ e ✓ escritos | faixas e botão do visual novo |
 | Senha sempre escondida | botão do olho mostra e esconde; ao enviar, esconde de novo |
+| No toque, tela baixa cortava o fim do cartão | a entrada rola |
 
 ## Consultas, gravações e permissões
 

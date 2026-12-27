@@ -92,6 +92,8 @@ html body .acn-vn .acn-chips.acn-vn-visao > button.on:not(#acn) { background: va
 
 /* ── Botões ──────────────────────────────────────────────────────────────────────────────────────────────────── */
 html body .acn-vn .acn-b:not(#acn) { height: auto; min-height: var(--acn-vn-alvo); padding: 0 16px; border-width: 2px; border-radius: 8px; font-size: 14px; font-weight: 700; box-shadow: none; }
+/* o anel de quem anda pelo teclado: a regra de cima tira a sombra, e é com ela que o design.css desenha o foco (27/12/2026) */
+html body .acn-vn .acn-b:focus-visible:not(#acn) { box-shadow: var(--acn-focus); }
 html body .acn-vn .acn-b.acn-b-p:not(#acn) { min-height: 32px; padding: 0 11px; font-size: 13px; }
 html body .acn-vn .acn-b.acn-b-icone:not(#acn) { width: auto; min-width: var(--acn-vn-alvo); padding: 0; }
 html body .acn-vn .acn-b.acn-b-p.acn-b-icone:not(#acn) { min-width: 32px; }

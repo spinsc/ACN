@@ -42,6 +42,15 @@ const SEGURANCA = 'Não foi possível concluir a entrada com segurança. Tente d
   await p.click('.acn-entrada-senha button'); confere('o olho esconde de novo', JSON.stringify(await olho()) === '["button","Mostrar a senha","password","inventada"]', await olho());
   confere('o olho não envia o formulário', pedidos.length === 0);
 
+  // ── teclado: o foco aparece no olho e no Entrar ──
+  await p.focus('#login-senha');
+  for (const nome of ['olho', 'Entrar']) { await p.keyboard.press('Tab'); await espera(250); confere('foco à vista: ' + nome, await p.evaluate(() => document.activeElement.matches('.acn-b') && getComputedStyle(document.activeElement).boxShadow !== 'none')); }
+  // ── tela baixa no toque: uma coluna só, e o Entrar se alcança rolando ──
+  await p.setViewport({ width: 360, height: 300, isMobile: true, hasTouch: true }); await ir();
+  confere('celular em pé com o teclado aberto: a marca fica em cima', await p.evaluate(() => document.querySelector('.acn-entrada-marca').offsetWidth === innerWidth));
+  confere('tela baixa: rola até o fim', await p.evaluate(() => { const e = document.querySelector('.acn-entrada'); e.scrollTop = 9999; return e.scrollTop > 0 && document.querySelector('.acn-entrada-rodape').getBoundingClientRect().bottom <= innerHeight + 1; }));
+  await p.setViewport({ width: 1500, height: 900 }); await ir();
+
   // ── recusas ──
   confere('senha errada', (await tentar({ body: { ok: false, erro: 'senha' } })) === 'E-mail ou senha incorretos', await alerta());
   confere('o que foi digitado continua na tela', JSON.stringify(await p.evaluate(() => [document.getElementById('login-email').value, document.getElementById('login-senha').value])) === '["exemplo@teste.local","inventada"]');

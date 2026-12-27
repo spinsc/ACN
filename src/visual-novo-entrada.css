@@ -1,5 +1,7 @@
 /* Tela de entrada no visual novo (etapa 28, 27/12/2026): LoginTab.tsx. O `:not(#acn)` empata o peso com as regras antigas de `.acn-login*` do design.css, que só saem na etapa 31. */
 .acn-vn.acn-login.acn-entrada { display: grid; grid-template-columns: minmax(300px, 5fr) 7fr; justify-content: normal; align-items: stretch; gap: 0; min-height: 100vh; min-height: 100dvh; padding: 0; background: var(--acn-vn-fundo); overflow: visible; }
+/* a senha que o navegador preenche sai com as cores do escuro */
+body.dark .acn-vn.acn-entrada { color-scheme: dark; }
 .acn-entrada-marca { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 32px; background: var(--acn-vn-trilho); }
 .acn-entrada-marca img { width: min(300px, 80%); height: auto; }
 .acn-entrada-marca p { margin: 0; font-size: 15px; font-weight: 600; text-align: center; color: #d5e4df; }
@@ -36,8 +38,10 @@ html body .acn-vn.acn-entrada .acn-b.acn-login-btn:disabled:not(#acn) { cursor: 
   .acn-entrada-lado { align-items: flex-start; padding: 28px 20px; }
   html body .acn-entrada-caixa h1:not(#acn) { font-size: 26px; }
 }
-/* celular deitado: a marca não pode empurrar os campos para fora da vista */
-@media (max-width: 1000px) and (max-height: 480px) {
+/* no toque o body não rola (responsivo.css): quem rola é a própria entrada */
+@media (pointer: coarse) { .acn-vn.acn-login.acn-entrada { height: 100vh; height: 100dvh; min-height: 0; overflow-y: auto; } }
+/* celular deitado: a marca não pode empurrar os campos para fora da vista; a largura mínima deixa de fora o celular em pé com o teclado aberto */
+@media (min-width: 560px) and (max-width: 1000px) and (max-height: 480px) {
   .acn-vn.acn-login.acn-entrada { grid-template-columns: minmax(180px, 3fr) 7fr; grid-template-rows: none; }
   .acn-entrada-marca { padding: 16px; }
   .acn-entrada-marca img { width: min(170px, 90%); }
