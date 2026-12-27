@@ -223,75 +223,75 @@ Feito sobre `origin/main` e9019352. Rascunho de `inventario.cjs`: conferir linha
 | impressão ou planilha | imprimirRelatorio | RHTab.tsx:1752 | !collapsed E aba === 'parcial' | RhRelatorios.tsx:310 |
 | botão ou clique | Botao: Imprimir [onClick={() => imprimirRelatorio( 'Fechamento Consolidado — Todos o…] | RHTab.tsx:1770 | !collapsed E aba === 'consolidado' | RhRelatorios.tsx:277 |
 | impressão ou planilha | imprimirRelatorio | RHTab.tsx:1771 | !collapsed E aba === 'consolidado' | RhRelatorios.tsx:281 |
-| botão ou clique | div: Relatório de Técnicos Imprimir [onClick={()=>setCollapsed(c=>!c)}] | RHTab.tsx:1922 | sempre | RhComissoes.tsx:457 |
-| botão ou clique | div: Imprimir [onClick={e=>e.stopPropagation()}] | RHTab.tsx:1924 | sempre | RhComissoes.tsx:457 |
-| campo | input "Filtrar por nome..." | RHTab.tsx:1925 | sempre | RhComissoes.tsx:498 |
-| botão ou clique | Botao: Imprimir [onClick={imprimir}] | RHTab.tsx:1927 | sempre | RhComissoes.tsx:457 |
-| botão ou clique | Botao: {collapsed ? 'Abrir' : 'Recolher'} [onClick={e=>{e.stopPropagation();setCollapsed(c=>!c);}}] | RHTab.tsx:1928 | sempre | RhComissoes.tsx:444 |
-| aviso ou selo | <Faixa tom="erro"> | RHTab.tsx:1933 | !collapsed E erro | RhComissoes.tsx:461 |
+| botão ou clique | div: Relatório de Técnicos Imprimir [onClick={()=>setCollapsed(c=>!c)}] | RHTab.tsx:1922 | sempre | RhComissoes.tsx:460 |
+| botão ou clique | div: Imprimir [onClick={e=>e.stopPropagation()}] | RHTab.tsx:1924 | sempre | RhComissoes.tsx:460 |
+| campo | input "Filtrar por nome..." | RHTab.tsx:1925 | sempre | RhComissoes.tsx:502 |
+| botão ou clique | Botao: Imprimir [onClick={imprimir}] | RHTab.tsx:1927 | sempre | RhComissoes.tsx:460 |
+| botão ou clique | Botao: {collapsed ? 'Abrir' : 'Recolher'} [onClick={e=>{e.stopPropagation();setCollapsed(c=>!c);}}] | RHTab.tsx:1928 | sempre | RhComissoes.tsx:447 |
+| aviso ou selo | <Faixa tom="erro"> | RHTab.tsx:1933 | !collapsed E erro | RhComissoes.tsx:464 |
 | botão ou clique | div: ! — · — Funcionário Informar o responsável nestas OPs Nao cadastrado no RH OS OP [onClick={()=>setExpand… | RHTab.tsx:1940 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) | RhComissoes.tsx:138 |
 | aviso ou selo | Funcionário | RHTab.tsx:1949 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E tec.func | RhComissoes.tsx:162 |
-| aviso ou selo | OS | RHTab.tsx:1955 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E tec.totalOS > 0 | RhComissoes.tsx:513 |
-| aviso ou selo | OP | RHTab.tsx:1956 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E tec.totalOP > 0 | RhComissoes.tsx:463 |
-| aviso ou selo | Estas OPs estão sem responsável comercial. Abra cada OP e informe quem é o responsável; o cadastro de pessoas… | RHTab.tsx:1963 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.semResp | RhComissoes.tsx:463 |
+| aviso ou selo | OS | RHTab.tsx:1955 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E tec.totalOS > 0 | RhComissoes.tsx:517 |
+| aviso ou selo | OP | RHTab.tsx:1956 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E tec.totalOP > 0 | RhComissoes.tsx:466 |
+| aviso ou selo | Estas OPs estão sem responsável comercial. Abra cada OP e informe quem é o responsável; o cadastro de pessoas… | RHTab.tsx:1963 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.semResp | RhComissoes.tsx:466 |
 | coluna | OS | RHTab.tsx:1971 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.os.length > 0 | RhComissoes.tsx:179 |
 | coluna | Cliente / Veículo | RHTab.tsx:1972 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.os.length > 0 | RhComissoes.tsx:180 |
-| coluna | Tipo | RHTab.tsx:1973 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.os.length > 0 | RhComissoes.tsx:358 |
-| coluna | Status | RHTab.tsx:1974 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.os.length > 0 | RhComissoes.tsx:598 |
+| coluna | Tipo | RHTab.tsx:1973 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.os.length > 0 | RhComissoes.tsx:361 |
+| coluna | Status | RHTab.tsx:1974 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.os.length > 0 | RhComissoes.tsx:602 |
 | coluna | Início | RHTab.tsx:1975 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.os.length > 0 | RhComissoes.tsx:183 |
 | coluna | Conclusão | RHTab.tsx:1976 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.os.length > 0 | RhComissoes.tsx:184 |
 | aviso ou selo | — | RHTab.tsx:1983 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.os.length > 0 | RhComissoes.tsx:191 |
-| aviso ou selo | <Selo familia={familiaStatusOS(o.status)} ponto={false}> | RHTab.tsx:1984 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.os.length > 0 E o.status | RhComissoes.tsx:513 |
+| aviso ou selo | <Selo familia={familiaStatusOS(o.status)} ponto={false}> | RHTab.tsx:1984 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.os.length > 0 E o.status | RhComissoes.tsx:517 |
 | coluna | OP | RHTab.tsx:2000 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.op.length > 0 | RhComissoes.tsx:208 |
-| coluna | Cliente | RHTab.tsx:2001 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.op.length > 0 | RhComissoes.tsx:360 |
-| coluna | Status | RHTab.tsx:2002 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.op.length > 0 | RhComissoes.tsx:598 |
-| coluna | Data | RHTab.tsx:2003 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.op.length > 0 | RhComissoes.tsx:600 |
-| mensagem | 'Informe as duas datas do período.' | RHTab.tsx:2075 | se modoPeriodo === 'intervalo' E se !dataDe \|\| !dataAte | RhComissoes.tsx:281 |
-| mensagem | 'Sem permissão para aprovar comissões.' | RHTab.tsx:2096 | se !podeAutorizar | RhComissoes.tsx:302 |
-| mensagem | 'Erro: ' + error.message | RHTab.tsx:2114 | se error | RhComissoes.tsx:571 |
-| mensagem | 'Não foi possível gerar o documento: ' + ((e as Error \| undefined)?.message \|\| e) | RHTab.tsx:2130 | se !tratarFalhaDeArquivoNovo(e) | RhComissoes.tsx:336 |
-| botão ou clique | div: Comissões de Técnicos [onClick={()=>setCollapsed(c=>!c)}] | RHTab.tsx:2139 | sempre | RhComissoes.tsx:484 |
-| botão ou clique | div: [onClick={e=>e.stopPropagation()}] | RHTab.tsx:2141 | sempre | RhComissoes.tsx:484 |
-| aba ou filtro | Chips {[ { id:'calculo', rotulo:'Cálculo' }, { id:'relatorio', rotulo:'Histórico' }, ]} | RHTab.tsx:2142 | sempre | RhComissoes.tsx:444 |
-| botão ou clique | Botao: {collapsed ? 'Abrir' : 'Recolher'} [onClick={e=>{e.stopPropagation();setCollapsed(c=>!c);}}] | RHTab.tsx:2146 | sempre | RhComissoes.tsx:444 |
-| aba ou filtro | Chips {[ { id:'faturada', rotulo:'Faturada', icone:mdiCheckCircleOutline, titulo:'OPs/OSs com NF emitida dent… | RHTab.tsx:2154 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:488 |
-| aba ou filtro | Chips {[ { id:'mes', rotulo:'Mês/Ano' }, { id:'intervalo', rotulo:'Período (De/Até)' }, ]} | RHTab.tsx:2158 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:492 |
-| campo | select "Mês" | RHTab.tsx:2164 | !collapsed && abaComissao === 'calculo' E modoPeriodo === 'mes' | RhComissoes.tsx:503 |
-| campo | select "Ano" | RHTab.tsx:2167 | !collapsed && abaComissao === 'calculo' E modoPeriodo === 'mes' | RhComissoes.tsx:503 |
-| campo | input "Data inicial" | RHTab.tsx:2173 | !collapsed && abaComissao === 'calculo' E NÃO (modoPeriodo === 'mes') | RhComissoes.tsx:498 |
-| campo | input "Data final" | RHTab.tsx:2175 | !collapsed && abaComissao === 'calculo' E NÃO (modoPeriodo === 'mes') | RhComissoes.tsx:500 |
-| campo | select "Origem" | RHTab.tsx:2178 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:503 |
-| botão ou clique | Botao: Calculando... Calcular [onClick={calcular}] | RHTab.tsx:2182 | !collapsed && abaComissao === 'calculo' E disabled={loading} | RhComissoes.tsx:484 |
-| botão ou clique | Botao: Gerando… Emitir documento (PDF) [onClick={emitirDocumentoPdf}] | RHTab.tsx:2185 | !collapsed && abaComissao === 'calculo' E disabled={emitindo \|\| loading \|\| !rotuloCalculo \|\| (dados.length === 0 && semTecnico.length === 0)} | RhComissoes.tsx:480 |
-| aviso ou selo | equipe Equipe dupla Dupla Individual | RHTab.tsx:2206 | !collapsed && abaComissao === 'calculo' E grupos.length > 0 | RhComissoes.tsx:409 |
-| aviso ou selo | OP/OS com faturamento no período SEM técnico apontado (não geram comissão de produção): , ` e mais ${semTecni… | RHTab.tsx:2225 | !collapsed && abaComissao === 'calculo' E semTecnico.length > 0 | RhComissoes.tsx:474 |
-| botão ou clique | Botao: ... Aprovar [onClick={()=>aprovar(tec)}] | RHTab.tsx:2259 | !collapsed && abaComissao === 'calculo' E podeAutorizar && !aprov && modoPeriodo === 'mes' && modoFatura === 'faturada' E disabled={aprovando===tec.tecnicoId} | RhComissoes.tsx:347 |
-| coluna | Tipo | RHTab.tsx:2268 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:358 |
-| coluna | Nº | RHTab.tsx:2269 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:359 |
-| coluna | Cliente | RHTab.tsx:2270 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:360 |
-| coluna | Valor Total | RHTab.tsx:2271 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:361 |
-| coluna | Mão de Obra | RHTab.tsx:2272 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:362 |
-| coluna | Base Cálculo | RHTab.tsx:2273 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:363 |
-| coluna | Comissão | RHTab.tsx:2274 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:597 |
-| coluna | faturada Fat. Concl. | RHTab.tsx:2275 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:489 |
-| aviso ou selo | <Selo familia={item.tipo==='OP' ? 'ok' : 'info'} ponto={false}> | RHTab.tsx:2283 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:474 |
-| aviso ou selo | APOIO | RHTab.tsx:2284 | !collapsed && abaComissao === 'calculo' E item.papel==='apoio' | RhComissoes.tsx:474 |
-| aviso ou selo | SERRALHERIA | RHTab.tsx:2285 | !collapsed && abaComissao === 'calculo' E item.papel==='serralheria' | RhComissoes.tsx:375 |
-| aviso ou selo | lote/ | RHTab.tsx:2290 | !collapsed && abaComissao === 'calculo' E item.qtdVeiculosLote! > 1 | RhComissoes.tsx:407 |
-| campo | select "Mês" | RHTab.tsx:2347 | sempre | RhComissoes.tsx:503 |
-| campo | select "Ano" | RHTab.tsx:2350 | sempre | RhComissoes.tsx:503 |
-| botão ou clique | Botao: Buscando... Buscar [onClick={buscar}] | RHTab.tsx:2353 | disabled={loading} | RhComissoes.tsx:582 |
-| coluna | Técnico | RHTab.tsx:2364 | dados.length > 0 | RhComissoes.tsx:591 |
-| coluna | Incide em | RHTab.tsx:2365 | dados.length > 0 | RhComissoes.tsx:592 |
-| coluna | % | RHTab.tsx:2366 | dados.length > 0 | RhComissoes.tsx:593 |
-| coluna | OPs | RHTab.tsx:2367 | dados.length > 0 | RhComissoes.tsx:594 |
-| coluna | OSs | RHTab.tsx:2368 | dados.length > 0 | RhComissoes.tsx:595 |
-| coluna | Base | RHTab.tsx:2369 | dados.length > 0 | RhComissoes.tsx:596 |
-| coluna | Comissão | RHTab.tsx:2370 | dados.length > 0 | RhComissoes.tsx:597 |
-| coluna | Status | RHTab.tsx:2371 | dados.length > 0 | RhComissoes.tsx:598 |
-| coluna | Aprovado por | RHTab.tsx:2372 | dados.length > 0 | RhComissoes.tsx:599 |
-| coluna | Data | RHTab.tsx:2373 | dados.length > 0 | RhComissoes.tsx:600 |
-| aviso ou selo | aprovado Aprovado Pendente | RHTab.tsx:2386 | dados.length > 0 | RhComissoes.tsx:542 |
+| coluna | Cliente | RHTab.tsx:2001 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.op.length > 0 | RhComissoes.tsx:363 |
+| coluna | Status | RHTab.tsx:2002 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.op.length > 0 | RhComissoes.tsx:602 |
+| coluna | Data | RHTab.tsx:2003 | !collapsed E NÃO (loading) E NÃO (filtrado.length === 0) E expandido === tec.nome E tec.op.length > 0 | RhComissoes.tsx:604 |
+| mensagem | 'Informe as duas datas do período.' | RHTab.tsx:2075 | se modoPeriodo === 'intervalo' E se !dataDe \|\| !dataAte | RhComissoes.tsx:282 |
+| mensagem | 'Sem permissão para aprovar comissões.' | RHTab.tsx:2096 | se !podeAutorizar | RhComissoes.tsx:305 |
+| mensagem | 'Erro: ' + error.message | RHTab.tsx:2114 | se error | RhComissoes.tsx:575 |
+| mensagem | 'Não foi possível gerar o documento: ' + ((e as Error \| undefined)?.message \|\| e) | RHTab.tsx:2130 | se !tratarFalhaDeArquivoNovo(e) | RhComissoes.tsx:339 |
+| botão ou clique | div: Comissões de Técnicos [onClick={()=>setCollapsed(c=>!c)}] | RHTab.tsx:2139 | sempre | RhComissoes.tsx:488 |
+| botão ou clique | div: [onClick={e=>e.stopPropagation()}] | RHTab.tsx:2141 | sempre | RhComissoes.tsx:488 |
+| aba ou filtro | Chips {[ { id:'calculo', rotulo:'Cálculo' }, { id:'relatorio', rotulo:'Histórico' }, ]} | RHTab.tsx:2142 | sempre | RhComissoes.tsx:447 |
+| botão ou clique | Botao: {collapsed ? 'Abrir' : 'Recolher'} [onClick={e=>{e.stopPropagation();setCollapsed(c=>!c);}}] | RHTab.tsx:2146 | sempre | RhComissoes.tsx:447 |
+| aba ou filtro | Chips {[ { id:'faturada', rotulo:'Faturada', icone:mdiCheckCircleOutline, titulo:'OPs/OSs com NF emitida dent… | RHTab.tsx:2154 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:492 |
+| aba ou filtro | Chips {[ { id:'mes', rotulo:'Mês/Ano' }, { id:'intervalo', rotulo:'Período (De/Até)' }, ]} | RHTab.tsx:2158 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:496 |
+| campo | select "Mês" | RHTab.tsx:2164 | !collapsed && abaComissao === 'calculo' E modoPeriodo === 'mes' | RhComissoes.tsx:507 |
+| campo | select "Ano" | RHTab.tsx:2167 | !collapsed && abaComissao === 'calculo' E modoPeriodo === 'mes' | RhComissoes.tsx:507 |
+| campo | input "Data inicial" | RHTab.tsx:2173 | !collapsed && abaComissao === 'calculo' E NÃO (modoPeriodo === 'mes') | RhComissoes.tsx:502 |
+| campo | input "Data final" | RHTab.tsx:2175 | !collapsed && abaComissao === 'calculo' E NÃO (modoPeriodo === 'mes') | RhComissoes.tsx:504 |
+| campo | select "Origem" | RHTab.tsx:2178 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:507 |
+| botão ou clique | Botao: Calculando... Calcular [onClick={calcular}] | RHTab.tsx:2182 | !collapsed && abaComissao === 'calculo' E disabled={loading} | RhComissoes.tsx:488 |
+| botão ou clique | Botao: Gerando… Emitir documento (PDF) [onClick={emitirDocumentoPdf}] | RHTab.tsx:2185 | !collapsed && abaComissao === 'calculo' E disabled={emitindo \|\| loading \|\| !rotuloCalculo \|\| (dados.length === 0 && semTecnico.length === 0)} | RhComissoes.tsx:484 |
+| aviso ou selo | equipe Equipe dupla Dupla Individual | RHTab.tsx:2206 | !collapsed && abaComissao === 'calculo' E grupos.length > 0 | RhComissoes.tsx:412 |
+| aviso ou selo | OP/OS com faturamento no período SEM técnico apontado (não geram comissão de produção): , ` e mais ${semTecni… | RHTab.tsx:2225 | !collapsed && abaComissao === 'calculo' E semTecnico.length > 0 | RhComissoes.tsx:478 |
+| botão ou clique | Botao: ... Aprovar [onClick={()=>aprovar(tec)}] | RHTab.tsx:2259 | !collapsed && abaComissao === 'calculo' E podeAutorizar && !aprov && modoPeriodo === 'mes' && modoFatura === 'faturada' E disabled={aprovando===tec.tecnicoId} | RhComissoes.tsx:350 |
+| coluna | Tipo | RHTab.tsx:2268 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:361 |
+| coluna | Nº | RHTab.tsx:2269 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:362 |
+| coluna | Cliente | RHTab.tsx:2270 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:363 |
+| coluna | Valor Total | RHTab.tsx:2271 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:364 |
+| coluna | Mão de Obra | RHTab.tsx:2272 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:365 |
+| coluna | Base Cálculo | RHTab.tsx:2273 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:366 |
+| coluna | Comissão | RHTab.tsx:2274 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:601 |
+| coluna | faturada Fat. Concl. | RHTab.tsx:2275 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:493 |
+| aviso ou selo | <Selo familia={item.tipo==='OP' ? 'ok' : 'info'} ponto={false}> | RHTab.tsx:2283 | !collapsed && abaComissao === 'calculo' | RhComissoes.tsx:478 |
+| aviso ou selo | APOIO | RHTab.tsx:2284 | !collapsed && abaComissao === 'calculo' E item.papel==='apoio' | RhComissoes.tsx:478 |
+| aviso ou selo | SERRALHERIA | RHTab.tsx:2285 | !collapsed && abaComissao === 'calculo' E item.papel==='serralheria' | RhComissoes.tsx:378 |
+| aviso ou selo | lote/ | RHTab.tsx:2290 | !collapsed && abaComissao === 'calculo' E item.qtdVeiculosLote! > 1 | RhComissoes.tsx:410 |
+| campo | select "Mês" | RHTab.tsx:2347 | sempre | RhComissoes.tsx:507 |
+| campo | select "Ano" | RHTab.tsx:2350 | sempre | RhComissoes.tsx:507 |
+| botão ou clique | Botao: Buscando... Buscar [onClick={buscar}] | RHTab.tsx:2353 | disabled={loading} | RhComissoes.tsx:586 |
+| coluna | Técnico | RHTab.tsx:2364 | dados.length > 0 | RhComissoes.tsx:595 |
+| coluna | Incide em | RHTab.tsx:2365 | dados.length > 0 | RhComissoes.tsx:596 |
+| coluna | % | RHTab.tsx:2366 | dados.length > 0 | RhComissoes.tsx:597 |
+| coluna | OPs | RHTab.tsx:2367 | dados.length > 0 | RhComissoes.tsx:598 |
+| coluna | OSs | RHTab.tsx:2368 | dados.length > 0 | RhComissoes.tsx:599 |
+| coluna | Base | RHTab.tsx:2369 | dados.length > 0 | RhComissoes.tsx:600 |
+| coluna | Comissão | RHTab.tsx:2370 | dados.length > 0 | RhComissoes.tsx:601 |
+| coluna | Status | RHTab.tsx:2371 | dados.length > 0 | RhComissoes.tsx:602 |
+| coluna | Aprovado por | RHTab.tsx:2372 | dados.length > 0 | RhComissoes.tsx:603 |
+| coluna | Data | RHTab.tsx:2373 | dados.length > 0 | RhComissoes.tsx:604 |
+| aviso ou selo | aprovado Aprovado Pendente | RHTab.tsx:2386 | dados.length > 0 | RhComissoes.tsx:546 |
 | botão ou clique | Botao: Abrir o Relógio Ponto [onClick={() => onIrPara('ponto')}] | RHTab.tsx:2451 | sempre | RHTab.tsx:55 |
 | aviso ou selo | Não foi possível ler o ponto de hoje: | RHTab.tsx:2455 | NÃO (!devem.length) E NÃO (e.carregando) E e.erro | RHTab.tsx:58 |
 | botão ou clique | Botao: Relatórios [onClick={() => onIrPara('relatorios')}] | RHTab.tsx:2490 | sempre | RHTab.tsx:90 |
@@ -303,175 +303,175 @@ Feito sobre `origin/main` e9019352. Rascunho de `inventario.cjs`: conferir linha
 | aviso ou selo | <Selo key={x} familia={x === 'CPF' ? 'erro' : 'atencao'} ponto={false}> | RHTab.tsx:2514 | NÃO (!incompletos.length) | RHTab.tsx:380 |
 | botão ou clique | Botao: Abrir ficha [onClick={() => onAbrirFicha(f)}] | RHTab.tsx:2515 | NÃO (!incompletos.length) | RHTab.tsx:114 |
 | chega de fora | window.__acnDeepLink?.pontoVisao | RHTab.tsx:2549 | sempre | RHTab.tsx:425 |
-| link e endereço | useAbaNoEndereco({ tela: 'rh', inicial: () => { const pedida = window.__acnDeepLink?.rhAba; if (pedida) { win… | RHTab.tsx:2552 | sempre | RHTab.tsx:513 |
-| chega de fora | window.__acnDeepLink?.rhAba | RHTab.tsx:2553 | sempre | RHTab.tsx:513 |
-| chega de fora | window.__acnDeepLink = null | RHTab.tsx:2554 | se pedida | RHTab.tsx:513 |
-| atualização periódica | intervaloVisivel(()=>fetch(true), 60000) | RHTab.tsx:2584 | sempre | RHTab.tsx:550 |
-| pergunta | `Reativar "${f.nome}"?\n\nEla volta para as listas de trabalho com o status Ativo.` | RHTab.tsx:2590 | sempre | RHTab.tsx:516 |
-| mensagem | 'Não foi possível reativar: ' + error.message | RHTab.tsx:2593 | se error | RHTab.tsx:473 |
-| aba ou filtro | Abas {itensAbas} | RHTab.tsx:2621 | sempre | RHTab.tsx:510 |
-| botão ou clique | Botao: Colaborador [onClick={()=>setModalFunc('new')}] | RHTab.tsx:2630 | NÃO (loading) E NÃO (aba === 'geral') E aba === 'colaboradores' | RHTab.tsx:515 |
-| botão ou clique | Botao: Departamentos [onClick={()=>setModalDeptos(true)}] | RHTab.tsx:2631 | NÃO (loading) E NÃO (aba === 'geral') E aba === 'colaboradores' | RHTab.tsx:515 |
-| botão ou clique | Botao: Cargos [onClick={()=>setModalCargos(true)}] | RHTab.tsx:2632 | NÃO (loading) E NÃO (aba === 'geral') E aba === 'colaboradores' | RHTab.tsx:515 |
-| pergunta | `Excluir o funcionário "${f.nome}"?\n\nEsta ação irá desativá-lo do sistema.` | RHTab.tsx:2641 | NÃO (loading) E NÃO (aba === 'geral') E aba === 'colaboradores' | RHTab.tsx:499 |
-| mensagem | 'Não foi possível desativar ' + f.nome + ': ' + (error?.message \|\| 'nada foi gravado') + '.' | RHTab.tsx:2643 | NÃO (loading) E NÃO (aba === 'geral') E aba === 'colaboradores' E se error \|\| !gravadas?.length | RHTab.tsx:501 |
-| botão ou clique | Botao: Nova autorização [onClick={()=>setModalAut(true)}] | RHTab.tsx:2684 | NÃO (loading) E NÃO (aba === 'geral') E NÃO (aba === 'colaboradores') E NÃO (aba === 'ponto') E NÃO (aba === 'comissoes') E NÃO (aba === 'relatorios') E podeAutorizar | RHTab.tsx:533 |
+| link e endereço | useAbaNoEndereco({ tela: 'rh', inicial: () => { const pedida = window.__acnDeepLink?.rhAba; if (pedida) { win… | RHTab.tsx:2552 | sempre | RHTab.tsx:518 |
+| chega de fora | window.__acnDeepLink?.rhAba | RHTab.tsx:2553 | sempre | RHTab.tsx:518 |
+| chega de fora | window.__acnDeepLink = null | RHTab.tsx:2554 | se pedida | RHTab.tsx:518 |
+| atualização periódica | intervaloVisivel(()=>fetch(true), 60000) | RHTab.tsx:2584 | sempre | RHTab.tsx:555 |
+| pergunta | `Reativar "${f.nome}"?\n\nEla volta para as listas de trabalho com o status Ativo.` | RHTab.tsx:2590 | sempre | RHTab.tsx:521 |
+| mensagem | 'Não foi possível reativar: ' + error.message | RHTab.tsx:2593 | se error | RHTab.tsx:477 |
+| aba ou filtro | Abas {itensAbas} | RHTab.tsx:2621 | sempre | RHTab.tsx:515 |
+| botão ou clique | Botao: Colaborador [onClick={()=>setModalFunc('new')}] | RHTab.tsx:2630 | NÃO (loading) E NÃO (aba === 'geral') E aba === 'colaboradores' | RHTab.tsx:520 |
+| botão ou clique | Botao: Departamentos [onClick={()=>setModalDeptos(true)}] | RHTab.tsx:2631 | NÃO (loading) E NÃO (aba === 'geral') E aba === 'colaboradores' | RHTab.tsx:520 |
+| botão ou clique | Botao: Cargos [onClick={()=>setModalCargos(true)}] | RHTab.tsx:2632 | NÃO (loading) E NÃO (aba === 'geral') E aba === 'colaboradores' | RHTab.tsx:520 |
+| pergunta | `Excluir o funcionário "${f.nome}"?\n\nEsta ação irá desativá-lo do sistema.` | RHTab.tsx:2641 | NÃO (loading) E NÃO (aba === 'geral') E aba === 'colaboradores' | RHTab.tsx:504 |
+| mensagem | 'Não foi possível desativar ' + f.nome + ': ' + (error?.message \|\| 'nada foi gravado') + '.' | RHTab.tsx:2643 | NÃO (loading) E NÃO (aba === 'geral') E aba === 'colaboradores' E se error \|\| !gravadas?.length | RHTab.tsx:506 |
+| botão ou clique | Botao: Nova autorização [onClick={()=>setModalAut(true)}] | RHTab.tsx:2684 | NÃO (loading) E NÃO (aba === 'geral') E NÃO (aba === 'colaboradores') E NÃO (aba === 'ponto') E NÃO (aba === 'comissoes') E NÃO (aba === 'relatorios') E podeAutorizar | RHTab.tsx:538 |
 | impressão ou planilha | imprimirAutorizacao | RHTab.tsx:2690 | NÃO (loading) E NÃO (aba === 'geral') E NÃO (aba === 'colaboradores') E NÃO (aba === 'ponto') E NÃO (aba === 'comissoes') E NÃO (aba === 'relatorios') | RHTab.tsx:386 |
-| janela ou peça | ModalFuncionario: [onClose={()=>setModalFunc(null)}] | RHTab.tsx:2698 | modalFunc | RHTab.tsx:576 |
-| janela ou peça | ModalCargos: [onClose={()=>setModalCargos(false)}] | RHTab.tsx:2710 | modalCargos | RHTab.tsx:576 |
-| janela ou peça | ModalDepartamentos: [onClose={()=>setModalDeptos(false)}] | RHTab.tsx:2714 | modalDeptos | RHTab.tsx:576 |
-| janela ou peça | ModalLancamento: [onClose={()=>setModalLanc(false)}] | RHTab.tsx:2718 | modalLanc | RHTab.tsx:576 |
-| janela ou peça | ModalAutorizacao: [onClose={()=>setModalAut(false)}] | RHTab.tsx:2726 | modalAut | RHTab.tsx:576 |
-| janela ou peça | ModalDesligar: [onClose={()=>setModalDesligar(null)}] | RHTab.tsx:2733 | modalDesligar | RHTab.tsx:576 |
+| janela ou peça | ModalFuncionario: [onClose={()=>setModalFunc(null)}] | RHTab.tsx:2698 | modalFunc | RHTab.tsx:581 |
+| janela ou peça | ModalCargos: [onClose={()=>setModalCargos(false)}] | RHTab.tsx:2710 | modalCargos | RHTab.tsx:581 |
+| janela ou peça | ModalDepartamentos: [onClose={()=>setModalDeptos(false)}] | RHTab.tsx:2714 | modalDeptos | RHTab.tsx:581 |
+| janela ou peça | ModalLancamento: [onClose={()=>setModalLanc(false)}] | RHTab.tsx:2718 | modalLanc | RHTab.tsx:581 |
+| janela ou peça | ModalAutorizacao: [onClose={()=>setModalAut(false)}] | RHTab.tsx:2726 | modalAut | RHTab.tsx:581 |
+| janela ou peça | ModalDesligar: [onClose={()=>setModalDesligar(null)}] | RHTab.tsx:2733 | modalDesligar | RHTab.tsx:581 |
 
 ## src/RelogioPonto.tsx (91)
 
 | tipo | função | arquivo:linha | condição em que aparece ou fica ligada | destino novo |
 |---|---|---|---|---|
-| botão ou clique | BotaoLink: [onClick={onClick}] | RelogioPonto.tsx:63 | sempre | RelogioPonto.tsx:76 |
-| aviso ou selo | Nenhum CLT da Detech ativo no cadastro do RH. | RelogioPonto.tsx:82 | se !devem.length | RelogioPonto.tsx:97 |
-| aba ou filtro | Chips {[ { id: 'todos', rotulo: 'Todos', contagem: linhas.length }, { id: 'nao_bateu', rotulo: 'Ainda não bat… | RelogioPonto.tsx:92 | sempre | RelogioPonto.tsx:108 |
-| coluna | Pessoa | RelogioPonto.tsx:98 | sempre | RelogioPonto.tsx:137 |
-| coluna | Departamento | RelogioPonto.tsx:98 | sempre | RelogioPonto.tsx:137 |
-| coluna | Horário | RelogioPonto.tsx:98 | sempre | RelogioPonto.tsx:137 |
-| coluna | Jornada de hoje | RelogioPonto.tsx:98 | sempre | RelogioPonto.tsx:137 |
-| coluna | Batidas de hoje | RelogioPonto.tsx:98 | sempre | RelogioPonto.tsx:137 |
-| coluna | Situação | RelogioPonto.tsx:98 | sempre | RelogioPonto.tsx:137 |
-| botão ou clique | LinkPessoa: [onClick={() => abrir(p)}] | RelogioPonto.tsx:102 | sempre | RelogioPonto.tsx:141 |
-| aviso ou selo | próprio | RelogioPonto.tsx:104 | horario.proprio | RelogioPonto.tsx:126 |
-| aviso ou selo | {sit.dica} | RelogioPonto.tsx:107 | sempre | RelogioPonto.tsx:125 |
-| impressão ou planilha | baixarPlanilha | RelogioPonto.tsx:126 | sempre | RelogioPonto.tsx:165 |
-| aviso ou selo | Como tratar: o sistema só mostra o ponto, a correção é feita na Secullum — incluir a batida que faltou, lança… | RelogioPonto.tsx:138 | sempre | RelogioPonto.tsx:180 |
-| aba ou filtro | Chips {[ { id: 'ajusta', rotulo: 'Precisam de ajuste', contagem: c.ajusta }, ...TIPOS_DE_OCORRENCIA.map(t => … | RelogioPonto.tsx:143 | sempre | RelogioPonto.tsx:185 |
-| campo | select "Filtrar por pessoa" | RelogioPonto.tsx:148 | sempre | RelogioPonto.tsx:190 |
-| botão ou clique | Botao: Baixar planilha [onClick={baixar}] | RelogioPonto.tsx:152 | disabled={!vistas.length} | RelogioPonto.tsx:194 |
-| aviso ou selo | Nada neste filtro. `Nenhuma ocorrência em ${rotuloDoMes(mes)}.` | RelogioPonto.tsx:155 | !vistas.length | RelogioPonto.tsx:197 |
-| coluna | Data | RelogioPonto.tsx:159 | NÃO (!vistas.length) | RelogioPonto.tsx:221 |
-| coluna | Pessoa | RelogioPonto.tsx:159 | NÃO (!vistas.length) | RelogioPonto.tsx:221 |
-| coluna | Departamento | RelogioPonto.tsx:159 | NÃO (!vistas.length) | RelogioPonto.tsx:221 |
-| coluna | Ocorrência | RelogioPonto.tsx:159 | NÃO (!vistas.length) | RelogioPonto.tsx:221 |
-| coluna | Detalhe | RelogioPonto.tsx:159 | NÃO (!vistas.length) | RelogioPonto.tsx:221 |
-| botão ou clique | LinkPessoa: [onClick={() => abrir(p!)}] | RelogioPonto.tsx:166 | NÃO (!vistas.length) | RelogioPonto.tsx:228 |
-| aviso ou selo | {t.dica} | RelogioPonto.tsx:168 | NÃO (!vistas.length) | RelogioPonto.tsx:208 |
-| aviso ou selo | Não há ponto guardado de . | RelogioPonto.tsx:190 | se !linhas.length | RelogioPonto.tsx:252 |
-| impressão ou planilha | baixarPlanilha | RelogioPonto.tsx:193 | sempre | RelogioPonto.tsx:255 |
-| coluna | Pessoa | RelogioPonto.tsx:220 | sempre | RelogioPonto.tsx:282 |
-| coluna | {rotuloDoDia(d)} | RelogioPonto.tsx:223 | sempre | RelogioPonto.tsx:285 |
-| coluna | (sem texto) | RelogioPonto.tsx:230 | sempre | RelogioPonto.tsx:292 |
-| botão ou clique | LinkPessoa: [onClick={() => abrir(p)}] | RelogioPonto.tsx:230 | sempre | RelogioPonto.tsx:292 |
-| botão ou clique | button: {`${rotuloDoDia(d)} · ${nome(p)} · ${c.titulo}`} [onClick={() => abrir(p)}] | RelogioPonto.tsx:235 | sempre | RelogioPonto.tsx:297 |
-| botão ou clique | Botao: Baixar planilha [onClick={baixar}] | RelogioPonto.tsx:248 | sempre | RelogioPonto.tsx:310 |
-| coluna | Pessoa | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:314 |
-| coluna | Departamento | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:314 |
-| coluna | Dias trabalhados | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:314 |
-| coluna | Normais | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:314 |
-| coluna | Extras | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:314 |
-| coluna | Faltas | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:314 |
-| coluna | Atrasos | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:314 |
-| coluna | Banco de horas | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:314 |
-| coluna | A ajustar | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:314 |
-| botão ou clique | LinkPessoa: [onClick={() => abrir(p)}] | RelogioPonto.tsx:256 | sempre | RelogioPonto.tsx:318 |
-| aviso ou selo | Não há ponto guardado de . | RelogioPonto.tsx:290 | se dados.totais.size === 0 | RelogioPonto.tsx:352 |
-| aviso ou selo | Ninguém tem hora extra em . | RelogioPonto.tsx:291 | se !linhas.length | RelogioPonto.tsx:353 |
-| impressão ou planilha | baixarPlanilha | RelogioPonto.tsx:292 | sempre | RelogioPonto.tsx:354 |
-| botão ou clique | Botao: Baixar planilha [onClick={baixar}] | RelogioPonto.tsx:304 | sempre | RelogioPonto.tsx:364 |
-| coluna | Pessoa | RelogioPonto.tsx:308 | sempre | RelogioPonto.tsx:403 |
-| coluna | Departamento | RelogioPonto.tsx:308 | sempre | RelogioPonto.tsx:370 |
-| coluna | (sem texto) | RelogioPonto.tsx:308 | sempre | RelogioPonto.tsx:391 |
-| coluna | Total | RelogioPonto.tsx:308 | sempre | RelogioPonto.tsx:403 |
-| coluna | Dias | RelogioPonto.tsx:308 | sempre | RelogioPonto.tsx:403 |
-| coluna | (sem texto) | RelogioPonto.tsx:308 | sempre | RelogioPonto.tsx:391 |
-| botão ou clique | LinkPessoa: [onClick={() => abrir(l.p)}] | RelogioPonto.tsx:314 | sempre | RelogioPonto.tsx:409 |
-| botão ou clique | Botao: Fechar dias Ver dias [onClick={() => setAberta(abertaAqui ? '' : l.p.id)}] | RelogioPonto.tsx:319 | disabled={!l.dias.length} | RelogioPonto.tsx:414 |
-| coluna | Departamento | RelogioPonto.tsx:342 | porDepto.length > 1 | RelogioPonto.tsx:403 |
-| coluna | Horas extras | RelogioPonto.tsx:342 | porDepto.length > 1 | RelogioPonto.tsx:370 |
-| pergunta | `Ligar a ficha de "${nome(l.p)}" ao usuário "${alvo.nome}"?\n\nÉ com essa ligação que ${nome(l.p).split(' ')[… | RelogioPonto.tsx:378 | sempre | RelogioPonto.tsx:462 |
-| pergunta | `Desfazer a ligação manual de "${nome(l.p)}" com o usuário?\n\nO sistema volta a procurar pelo e-mail e pelo … | RelogioPonto.tsx:388 | sempre | RelogioPonto.tsx:472 |
-| aviso ou selo | Como o sistema liga cada pessoa. (1) Ficha do RH ↔ Secullum: pelo CPF (11 dígitos, igual nos dois lados); nom… | RelogioPonto.tsx:400 | sempre | RelogioPonto.tsx:484 |
-| aviso ou selo | <Faixa tom={aviso.tom}> | RelogioPonto.tsx:405 | aviso | RelogioPonto.tsx:492 |
-| coluna | Pessoa (ficha do RH) | RelogioPonto.tsx:414 | sempre | RelogioPonto.tsx:563 |
-| coluna | CPF da ficha | RelogioPonto.tsx:414 | sempre | RelogioPonto.tsx:563 |
-| coluna | Na Secullum | RelogioPonto.tsx:414 | sempre | RelogioPonto.tsx:563 |
-| coluna | Usuário do sistema | RelogioPonto.tsx:414 | sempre | RelogioPonto.tsx:563 |
-| coluna | Ligar ao usuário | RelogioPonto.tsx:414 | sempre | RelogioPonto.tsx:563 |
-| botão ou clique | BotaoLink: "Abrir a ficha para corrigir CPF, e-mail ou nome" [onClick={() => abrirFicha(l.p)}] | RelogioPonto.tsx:419 | sempre | RelogioPonto.tsx:568 |
-| aviso ou selo | {l.sec.dica} | RelogioPonto.tsx:424 | sempre | RelogioPonto.tsx:533 |
-| aviso ou selo | Sem usuário | RelogioPonto.tsx:431 | NÃO (l.lig.usuario) | RelogioPonto.tsx:530 |
-| botão ou clique | Botao: Desfazer ligação [onClick={() => desligar(l)}] | RelogioPonto.tsx:435 | l.lig.como === 'marca' E disabled={gravando === l.p.id} | RelogioPonto.tsx:500 |
-| campo | select {`Ligar ${nome(l.p)} a um usuário`} | RelogioPonto.tsx:437 | NÃO (l.lig.como === 'marca') E disabled={gravando === l.p.id} | RelogioPonto.tsx:502 |
-| aviso ou selo | Todos os CLT da Detech estão ligados à Secullum e a um usuário do sistema. | RelogioPonto.tsx:448 | pendentes === 0 | RelogioPonto.tsx:509 |
-| aviso ou selo | Todo cadastro ativo da Secullum tem ficha no RH. | RelogioPonto.tsx:454 | NÃO (soNaLista === null) E !soNaLista.length | RelogioPonto.tsx:513 |
-| coluna | Nome na Secullum | RelogioPonto.tsx:458 | NÃO (soNaLista === null) E NÃO (!soNaLista.length) | RelogioPonto.tsx:517 |
-| coluna | CPF | RelogioPonto.tsx:458 | NÃO (soNaLista === null) E NÃO (!soNaLista.length) | RelogioPonto.tsx:517 |
-| coluna | Admissão | RelogioPonto.tsx:458 | NÃO (soNaLista === null) E NÃO (!soNaLista.length) | RelogioPonto.tsx:517 |
-| link e endereço | useAbaNoEndereco({ tela: 'rh', nivel: 1, pai: 'ponto', inicial: () => visaoInicial }) | RelogioPonto.tsx:478 | sempre | RelogioPonto.tsx:603 |
-| aviso ou selo | Não foi possível conferir as suas permissões do ponto: | RelogioPonto.tsx:522 | se perm.erro | RelogioPonto.tsx:654 |
-| aviso ou selo | O Relógio Ponto da equipe é de quem tem a permissão de ver o ponto de todos (RH, Admin e gerentes). O seu pró… | RelogioPonto.tsx:524 | se !perm.verTodos | RelogioPonto.tsx:656 |
-| botão ou clique | Botao: Atualizando… Atualizar ponto agora [onClick={atualizar}] | RelogioPonto.tsx:547 | disabled={atualizando} | RelogioPonto.tsx:704 |
-| aviso ou selo | <Faixa tom={aviso.ok ? 'ok' : 'erro'}> | RelogioPonto.tsx:552 | aviso | RelogioPonto.tsx:716 |
-| aviso ou selo | A atualização automática do ponto não rodou há mais de horas ` (a última boa foi em ${quandoFoi(ultimaBoa.ini… | RelogioPonto.tsx:553 | naoRodou | RelogioPonto.tsx:716 |
-| aviso ou selo | A última atualização falhou: sem detalhe . Os dados mostrados são os da atualização anterior. | RelogioPonto.tsx:554 | !naoRodou && falhouAgora | RelogioPonto.tsx:717 |
-| aviso ou selo | Não foi possível ler a lista de usuários do sistema ( ): a parte Vínculos fica incompleta. | RelogioPonto.tsx:555 | erroUsuarios | RelogioPonto.tsx:717 |
-| aviso ou selo | Não foi possível ler o ponto: | RelogioPonto.tsx:556 | base.erro | RelogioPonto.tsx:719 |
-| aba ou filtro | Chips {itens} | RelogioPonto.tsx:558 | sempre | RelogioPonto.tsx:700 |
-| aba ou filtro | Chips {listaDeMeses.map(m => ({ id: m, rotulo: rotuloDoMes(m) }))} | RelogioPonto.tsx:560 | mostraMes && listaDeMeses.length > 1 | RelogioPonto.tsx:700 |
-| botão ou clique | Botao: ← Voltar [onClick={() => setAberta(null)}] | RelogioPonto.tsx:566 | aberta | RelogioPonto.tsx:724 |
-| botão ou clique | Botao: Abrir ficha [onClick={() => onAbrirFicha(aberta.ficha)}] | RelogioPonto.tsx:569 | aberta | RelogioPonto.tsx:727 |
-| aviso ou selo | Aqui ficam as horas que o RH lança à mão (hora extra, atraso, falta, atestado…) e o banco de horas manual. El… | RelogioPonto.tsx:585 | NÃO (aberta) E NÃO (base.carregando && visao !== 'horas') E NÃO (visao === 'hoje') E NÃO (visao === 'tratar') E NÃO (visao === 'mes') E NÃO (visao === 'extras') E visao === 'horas' | RelogioPonto.tsx:745 |
-| botão ou clique | Botao: Lançar horas [onClick={onLancarHoras}] | RelogioPonto.tsx:585 | NÃO (aberta) E NÃO (base.carregando && visao !== 'horas') E NÃO (visao === 'hoje') E NÃO (visao === 'tratar') E NÃO (visao === 'mes') E NÃO (visao === 'extras') E visao === 'horas' | RelogioPonto.tsx:745 |
+| botão ou clique | BotaoLink: [onClick={onClick}] | RelogioPonto.tsx:63 | sempre | RelogioPonto.tsx:78 |
+| aviso ou selo | Nenhum CLT da Detech ativo no cadastro do RH. | RelogioPonto.tsx:82 | se !devem.length | RelogioPonto.tsx:99 |
+| aba ou filtro | Chips {[ { id: 'todos', rotulo: 'Todos', contagem: linhas.length }, { id: 'nao_bateu', rotulo: 'Ainda não bat… | RelogioPonto.tsx:92 | sempre | RelogioPonto.tsx:110 |
+| coluna | Pessoa | RelogioPonto.tsx:98 | sempre | RelogioPonto.tsx:139 |
+| coluna | Departamento | RelogioPonto.tsx:98 | sempre | RelogioPonto.tsx:139 |
+| coluna | Horário | RelogioPonto.tsx:98 | sempre | RelogioPonto.tsx:139 |
+| coluna | Jornada de hoje | RelogioPonto.tsx:98 | sempre | RelogioPonto.tsx:139 |
+| coluna | Batidas de hoje | RelogioPonto.tsx:98 | sempre | RelogioPonto.tsx:139 |
+| coluna | Situação | RelogioPonto.tsx:98 | sempre | RelogioPonto.tsx:139 |
+| botão ou clique | LinkPessoa: [onClick={() => abrir(p)}] | RelogioPonto.tsx:102 | sempre | RelogioPonto.tsx:143 |
+| aviso ou selo | próprio | RelogioPonto.tsx:104 | horario.proprio | RelogioPonto.tsx:128 |
+| aviso ou selo | {sit.dica} | RelogioPonto.tsx:107 | sempre | RelogioPonto.tsx:127 |
+| impressão ou planilha | baixarPlanilha | RelogioPonto.tsx:126 | sempre | RelogioPonto.tsx:167 |
+| aviso ou selo | Como tratar: o sistema só mostra o ponto, a correção é feita na Secullum — incluir a batida que faltou, lança… | RelogioPonto.tsx:138 | sempre | RelogioPonto.tsx:182 |
+| aba ou filtro | Chips {[ { id: 'ajusta', rotulo: 'Precisam de ajuste', contagem: c.ajusta }, ...TIPOS_DE_OCORRENCIA.map(t => … | RelogioPonto.tsx:143 | sempre | RelogioPonto.tsx:187 |
+| campo | select "Filtrar por pessoa" | RelogioPonto.tsx:148 | sempre | RelogioPonto.tsx:192 |
+| botão ou clique | Botao: Baixar planilha [onClick={baixar}] | RelogioPonto.tsx:152 | disabled={!vistas.length} | RelogioPonto.tsx:196 |
+| aviso ou selo | Nada neste filtro. `Nenhuma ocorrência em ${rotuloDoMes(mes)}.` | RelogioPonto.tsx:155 | !vistas.length | RelogioPonto.tsx:199 |
+| coluna | Data | RelogioPonto.tsx:159 | NÃO (!vistas.length) | RelogioPonto.tsx:223 |
+| coluna | Pessoa | RelogioPonto.tsx:159 | NÃO (!vistas.length) | RelogioPonto.tsx:223 |
+| coluna | Departamento | RelogioPonto.tsx:159 | NÃO (!vistas.length) | RelogioPonto.tsx:223 |
+| coluna | Ocorrência | RelogioPonto.tsx:159 | NÃO (!vistas.length) | RelogioPonto.tsx:223 |
+| coluna | Detalhe | RelogioPonto.tsx:159 | NÃO (!vistas.length) | RelogioPonto.tsx:223 |
+| botão ou clique | LinkPessoa: [onClick={() => abrir(p!)}] | RelogioPonto.tsx:166 | NÃO (!vistas.length) | RelogioPonto.tsx:230 |
+| aviso ou selo | {t.dica} | RelogioPonto.tsx:168 | NÃO (!vistas.length) | RelogioPonto.tsx:209 |
+| aviso ou selo | Não há ponto guardado de . | RelogioPonto.tsx:190 | se !linhas.length | RelogioPonto.tsx:254 |
+| impressão ou planilha | baixarPlanilha | RelogioPonto.tsx:193 | sempre | RelogioPonto.tsx:257 |
+| coluna | Pessoa | RelogioPonto.tsx:220 | sempre | RelogioPonto.tsx:284 |
+| coluna | {rotuloDoDia(d)} | RelogioPonto.tsx:223 | sempre | RelogioPonto.tsx:287 |
+| coluna | (sem texto) | RelogioPonto.tsx:230 | sempre | RelogioPonto.tsx:294 |
+| botão ou clique | LinkPessoa: [onClick={() => abrir(p)}] | RelogioPonto.tsx:230 | sempre | RelogioPonto.tsx:294 |
+| botão ou clique | button: {`${rotuloDoDia(d)} · ${nome(p)} · ${c.titulo}`} [onClick={() => abrir(p)}] | RelogioPonto.tsx:235 | sempre | RelogioPonto.tsx:299 |
+| botão ou clique | Botao: Baixar planilha [onClick={baixar}] | RelogioPonto.tsx:248 | sempre | RelogioPonto.tsx:312 |
+| coluna | Pessoa | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:316 |
+| coluna | Departamento | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:316 |
+| coluna | Dias trabalhados | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:316 |
+| coluna | Normais | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:316 |
+| coluna | Extras | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:316 |
+| coluna | Faltas | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:316 |
+| coluna | Atrasos | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:316 |
+| coluna | Banco de horas | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:316 |
+| coluna | A ajustar | RelogioPonto.tsx:252 | sempre | RelogioPonto.tsx:316 |
+| botão ou clique | LinkPessoa: [onClick={() => abrir(p)}] | RelogioPonto.tsx:256 | sempre | RelogioPonto.tsx:320 |
+| aviso ou selo | Não há ponto guardado de . | RelogioPonto.tsx:290 | se dados.totais.size === 0 | RelogioPonto.tsx:354 |
+| aviso ou selo | Ninguém tem hora extra em . | RelogioPonto.tsx:291 | se !linhas.length | RelogioPonto.tsx:355 |
+| impressão ou planilha | baixarPlanilha | RelogioPonto.tsx:292 | sempre | RelogioPonto.tsx:356 |
+| botão ou clique | Botao: Baixar planilha [onClick={baixar}] | RelogioPonto.tsx:304 | sempre | RelogioPonto.tsx:366 |
+| coluna | Pessoa | RelogioPonto.tsx:308 | sempre | RelogioPonto.tsx:405 |
+| coluna | Departamento | RelogioPonto.tsx:308 | sempre | RelogioPonto.tsx:372 |
+| coluna | (sem texto) | RelogioPonto.tsx:308 | sempre | RelogioPonto.tsx:393 |
+| coluna | Total | RelogioPonto.tsx:308 | sempre | RelogioPonto.tsx:405 |
+| coluna | Dias | RelogioPonto.tsx:308 | sempre | RelogioPonto.tsx:405 |
+| coluna | (sem texto) | RelogioPonto.tsx:308 | sempre | RelogioPonto.tsx:393 |
+| botão ou clique | LinkPessoa: [onClick={() => abrir(l.p)}] | RelogioPonto.tsx:314 | sempre | RelogioPonto.tsx:411 |
+| botão ou clique | Botao: Fechar dias Ver dias [onClick={() => setAberta(abertaAqui ? '' : l.p.id)}] | RelogioPonto.tsx:319 | disabled={!l.dias.length} | RelogioPonto.tsx:416 |
+| coluna | Departamento | RelogioPonto.tsx:342 | porDepto.length > 1 | RelogioPonto.tsx:405 |
+| coluna | Horas extras | RelogioPonto.tsx:342 | porDepto.length > 1 | RelogioPonto.tsx:372 |
+| pergunta | `Ligar a ficha de "${nome(l.p)}" ao usuário "${alvo.nome}"?\n\nÉ com essa ligação que ${nome(l.p).split(' ')[… | RelogioPonto.tsx:378 | sempre | RelogioPonto.tsx:464 |
+| pergunta | `Desfazer a ligação manual de "${nome(l.p)}" com o usuário?\n\nO sistema volta a procurar pelo e-mail e pelo … | RelogioPonto.tsx:388 | sempre | RelogioPonto.tsx:474 |
+| aviso ou selo | Como o sistema liga cada pessoa. (1) Ficha do RH ↔ Secullum: pelo CPF (11 dígitos, igual nos dois lados); nom… | RelogioPonto.tsx:400 | sempre | RelogioPonto.tsx:486 |
+| aviso ou selo | <Faixa tom={aviso.tom}> | RelogioPonto.tsx:405 | aviso | RelogioPonto.tsx:494 |
+| coluna | Pessoa (ficha do RH) | RelogioPonto.tsx:414 | sempre | RelogioPonto.tsx:565 |
+| coluna | CPF da ficha | RelogioPonto.tsx:414 | sempre | RelogioPonto.tsx:565 |
+| coluna | Na Secullum | RelogioPonto.tsx:414 | sempre | RelogioPonto.tsx:565 |
+| coluna | Usuário do sistema | RelogioPonto.tsx:414 | sempre | RelogioPonto.tsx:565 |
+| coluna | Ligar ao usuário | RelogioPonto.tsx:414 | sempre | RelogioPonto.tsx:565 |
+| botão ou clique | BotaoLink: "Abrir a ficha para corrigir CPF, e-mail ou nome" [onClick={() => abrirFicha(l.p)}] | RelogioPonto.tsx:419 | sempre | RelogioPonto.tsx:570 |
+| aviso ou selo | {l.sec.dica} | RelogioPonto.tsx:424 | sempre | RelogioPonto.tsx:535 |
+| aviso ou selo | Sem usuário | RelogioPonto.tsx:431 | NÃO (l.lig.usuario) | RelogioPonto.tsx:532 |
+| botão ou clique | Botao: Desfazer ligação [onClick={() => desligar(l)}] | RelogioPonto.tsx:435 | l.lig.como === 'marca' E disabled={gravando === l.p.id} | RelogioPonto.tsx:502 |
+| campo | select {`Ligar ${nome(l.p)} a um usuário`} | RelogioPonto.tsx:437 | NÃO (l.lig.como === 'marca') E disabled={gravando === l.p.id} | RelogioPonto.tsx:504 |
+| aviso ou selo | Todos os CLT da Detech estão ligados à Secullum e a um usuário do sistema. | RelogioPonto.tsx:448 | pendentes === 0 | RelogioPonto.tsx:511 |
+| aviso ou selo | Todo cadastro ativo da Secullum tem ficha no RH. | RelogioPonto.tsx:454 | NÃO (soNaLista === null) E !soNaLista.length | RelogioPonto.tsx:515 |
+| coluna | Nome na Secullum | RelogioPonto.tsx:458 | NÃO (soNaLista === null) E NÃO (!soNaLista.length) | RelogioPonto.tsx:519 |
+| coluna | CPF | RelogioPonto.tsx:458 | NÃO (soNaLista === null) E NÃO (!soNaLista.length) | RelogioPonto.tsx:519 |
+| coluna | Admissão | RelogioPonto.tsx:458 | NÃO (soNaLista === null) E NÃO (!soNaLista.length) | RelogioPonto.tsx:519 |
+| link e endereço | useAbaNoEndereco({ tela: 'rh', nivel: 1, pai: 'ponto', inicial: () => visaoInicial }) | RelogioPonto.tsx:478 | sempre | RelogioPonto.tsx:605 |
+| aviso ou selo | Não foi possível conferir as suas permissões do ponto: | RelogioPonto.tsx:522 | se perm.erro | RelogioPonto.tsx:656 |
+| aviso ou selo | O Relógio Ponto da equipe é de quem tem a permissão de ver o ponto de todos (RH, Admin e gerentes). O seu pró… | RelogioPonto.tsx:524 | se !perm.verTodos | RelogioPonto.tsx:658 |
+| botão ou clique | Botao: Atualizando… Atualizar ponto agora [onClick={atualizar}] | RelogioPonto.tsx:547 | disabled={atualizando} | RelogioPonto.tsx:706 |
+| aviso ou selo | <Faixa tom={aviso.ok ? 'ok' : 'erro'}> | RelogioPonto.tsx:552 | aviso | RelogioPonto.tsx:718 |
+| aviso ou selo | A atualização automática do ponto não rodou há mais de horas ` (a última boa foi em ${quandoFoi(ultimaBoa.ini… | RelogioPonto.tsx:553 | naoRodou | RelogioPonto.tsx:718 |
+| aviso ou selo | A última atualização falhou: sem detalhe . Os dados mostrados são os da atualização anterior. | RelogioPonto.tsx:554 | !naoRodou && falhouAgora | RelogioPonto.tsx:719 |
+| aviso ou selo | Não foi possível ler a lista de usuários do sistema ( ): a parte Vínculos fica incompleta. | RelogioPonto.tsx:555 | erroUsuarios | RelogioPonto.tsx:719 |
+| aviso ou selo | Não foi possível ler o ponto: | RelogioPonto.tsx:556 | base.erro | RelogioPonto.tsx:721 |
+| aba ou filtro | Chips {itens} | RelogioPonto.tsx:558 | sempre | RelogioPonto.tsx:702 |
+| aba ou filtro | Chips {listaDeMeses.map(m => ({ id: m, rotulo: rotuloDoMes(m) }))} | RelogioPonto.tsx:560 | mostraMes && listaDeMeses.length > 1 | RelogioPonto.tsx:702 |
+| botão ou clique | Botao: ← Voltar [onClick={() => setAberta(null)}] | RelogioPonto.tsx:566 | aberta | RelogioPonto.tsx:726 |
+| botão ou clique | Botao: Abrir ficha [onClick={() => onAbrirFicha(aberta.ficha)}] | RelogioPonto.tsx:569 | aberta | RelogioPonto.tsx:729 |
+| aviso ou selo | Aqui ficam as horas que o RH lança à mão (hora extra, atraso, falta, atestado…) e o banco de horas manual. El… | RelogioPonto.tsx:585 | NÃO (aberta) E NÃO (base.carregando && visao !== 'horas') E NÃO (visao === 'hoje') E NÃO (visao === 'tratar') E NÃO (visao === 'mes') E NÃO (visao === 'extras') E visao === 'horas' | RelogioPonto.tsx:747 |
+| botão ou clique | Botao: Lançar horas [onClick={onLancarHoras}] | RelogioPonto.tsx:585 | NÃO (aberta) E NÃO (base.carregando && visao !== 'horas') E NÃO (visao === 'hoje') E NÃO (visao === 'tratar') E NÃO (visao === 'mes') E NÃO (visao === 'extras') E visao === 'horas' | RelogioPonto.tsx:747 |
 
 ## src/PontoTab.tsx (48)
 
 | tipo | função | arquivo:linha | condição em que aparece ou fica ligada | destino novo |
 |---|---|---|---|---|
-| aviso ou selo | Não foi possível ler o ponto: | PontoTab.tsx:60 | se estado.erro | PontoTab.tsx:54 |
-| aviso ou selo | Não há ponto seu guardado em . Só os funcionários da Detech batem ponto na Secullum; se você é da Detech e de… | PontoTab.tsx:63 | se !estado.totais && !estado.dias.length E ehMeu | PontoTab.tsx:57 |
-| aviso ou selo | Ainda não há ponto guardado de para esta pessoa. Ele aparece depois da próxima atualização (8h30 e 20h30). | PontoTab.tsx:64 | se !estado.totais && !estado.dias.length E NÃO (ehMeu) | PontoTab.tsx:58 |
-| coluna | Dia | PontoTab.tsx:88 | sempre | PontoTab.tsx:82 |
+| aviso ou selo | Não foi possível ler o ponto: | PontoTab.tsx:60 | se estado.erro | PontoTab.tsx:63 |
+| aviso ou selo | Não há ponto seu guardado em . Só os funcionários da Detech batem ponto na Secullum; se você é da Detech e de… | PontoTab.tsx:63 | se !estado.totais && !estado.dias.length E ehMeu | PontoTab.tsx:66 |
+| aviso ou selo | Ainda não há ponto guardado de para esta pessoa. Ele aparece depois da próxima atualização (8h30 e 20h30). | PontoTab.tsx:64 | se !estado.totais && !estado.dias.length E NÃO (ehMeu) | PontoTab.tsx:67 |
+| coluna | Dia | PontoTab.tsx:88 | sempre | PontoTab.tsx:91 |
 | coluna | Entrada | PontoTab.tsx:89 | sempre | RhJanelas.tsx:224 |
 | coluna | Saída | PontoTab.tsx:89 | sempre | RhJanelas.tsx:228 |
-| coluna | Normais | PontoTab.tsx:90 | sempre | PontoTab.tsx:84 |
-| coluna | Extras | PontoTab.tsx:90 | sempre | PontoTab.tsx:84 |
-| coluna | Banco do dia | PontoTab.tsx:90 | sempre | PontoTab.tsx:84 |
-| coluna | Situação | PontoTab.tsx:90 | sempre | PontoTab.tsx:84 |
-| aviso ou selo | {sit.dica} | PontoTab.tsx:104 | sempre | PontoTab.tsx:98 |
-| aviso ou selo | Não foi possível ler o ponto da equipe: | PontoTab.tsx:146 | se estado.erro | PontoTab.tsx:142 |
-| aviso ou selo | Ainda não há ponto guardado. A primeira atualização é às 8h30 ou pelo botão "Atualizar ponto agora". | PontoTab.tsx:147 | se !estado.linhas.length | PontoTab.tsx:143 |
-| coluna | Pessoa | PontoTab.tsx:160 | sempre | PontoTab.tsx:172 |
-| coluna | Departamento | PontoTab.tsx:160 | sempre | PontoTab.tsx:172 |
-| coluna | Batidas de hoje | PontoTab.tsx:160 | sempre | PontoTab.tsx:172 |
-| coluna | Situação | PontoTab.tsx:160 | sempre | PontoTab.tsx:172 |
-| botão ou clique | BotaoLink: [onClick={() => abrirPessoa(l.id, l.pessoa?.nome)}] | PontoTab.tsx:164 | sempre | PontoTab.tsx:176 |
-| aviso ou selo | {l.sit.dica} | PontoTab.tsx:167 | sempre | PontoTab.tsx:179 |
-| aviso ou selo | Não foi possível ler os totais do mês: | PontoTab.tsx:200 | se estado.erro | PontoTab.tsx:211 |
-| aviso ou selo | Não há ponto guardado de . | PontoTab.tsx:201 | se !estado.linhas.length | PontoTab.tsx:212 |
-| aviso ou selo | Ninguém tem hora extra em (até o dia - / ). | PontoTab.tsx:209 | soExtras && !linhas.length | PontoTab.tsx:235 |
-| coluna | Pessoa | PontoTab.tsx:215 | NÃO (soExtras && !linhas.length) E soExtras | PontoTab.tsx:241 |
-| coluna | Departamento | PontoTab.tsx:215 | NÃO (soExtras && !linhas.length) E soExtras | PontoTab.tsx:241 |
-| coluna | Total de extras | PontoTab.tsx:215 | NÃO (soExtras && !linhas.length) E soExtras | PontoTab.tsx:241 |
-| coluna | De que tipo | PontoTab.tsx:215 | NÃO (soExtras && !linhas.length) E soExtras | PontoTab.tsx:241 |
-| coluna | Pessoa | PontoTab.tsx:217 | NÃO (soExtras && !linhas.length) E NÃO (soExtras) | PontoTab.tsx:241 |
-| coluna | Departamento | PontoTab.tsx:217 | NÃO (soExtras && !linhas.length) E NÃO (soExtras) | PontoTab.tsx:241 |
-| coluna | Normais | PontoTab.tsx:217 | NÃO (soExtras && !linhas.length) E NÃO (soExtras) | PontoTab.tsx:243 |
-| coluna | Extras | PontoTab.tsx:217 | NÃO (soExtras && !linhas.length) E NÃO (soExtras) | PontoTab.tsx:243 |
-| coluna | Faltas | PontoTab.tsx:217 | NÃO (soExtras && !linhas.length) E NÃO (soExtras) | PontoTab.tsx:243 |
-| coluna | Atrasos | PontoTab.tsx:217 | NÃO (soExtras && !linhas.length) E NÃO (soExtras) | PontoTab.tsx:243 |
-| coluna | Banco de horas | PontoTab.tsx:217 | NÃO (soExtras && !linhas.length) E NÃO (soExtras) | PontoTab.tsx:243 |
-| botão ou clique | BotaoLink: [onClick={() => abrirPessoa(l.id, l.pessoa?.nome)}] | PontoTab.tsx:223 | NÃO (soExtras && !linhas.length) | PontoTab.tsx:249 |
-| link e endereço | useFiltroNoEndereco({ tela: 'ponto', chave: 'mes', padrao: primeiroDiaDoMes(hoje), validar: v => /^\d{4}-\d{2… | PontoTab.tsx:259 | sempre | PontoTab.tsx:285 |
-| link e endereço | useAbaNoEndereco({ tela: 'ponto' }) | PontoTab.tsx:262 | sempre | PontoTab.tsx:289 |
-| botão ou clique | Botao: Abrir RH › Relógio Ponto [onClick={() => { window.__acnDeepLink = { rhAba: 'ponto' }; window.…] | PontoTab.tsx:319 | perm.ehRh | PontoTab.tsx:371 |
-| chega de fora | window.__acnDeepLink = { rhAba: 'ponto' } | PontoTab.tsx:319 | perm.ehRh | PontoTab.tsx:371 |
-| aba ou filtro | Chips {opcoes} | PontoTab.tsx:324 | sempre | PontoTab.tsx:366 |
-| aviso ou selo | <Faixa tom={aviso.ok ? 'ok' : 'erro'}> | PontoTab.tsx:327 | aviso | PontoTab.tsx:383 |
-| aviso ou selo | Não foi possível conferir as suas permissões do ponto: | PontoTab.tsx:328 | perm.erro | PontoTab.tsx:383 |
-| aviso ou selo | A atualização automática do ponto não rodou há mais de horas ` (a última boa foi em ${quandoFoi(ultimaOk.inic… | PontoTab.tsx:329 | naoRodou | PontoTab.tsx:384 |
-| aviso ou selo | A última atualização falhou: sem detalhe . Os dados mostrados são os da atualização anterior. | PontoTab.tsx:330 | !naoRodou && falhouAgora | PontoTab.tsx:385 |
-| aviso ou selo | Não foram achadas na Secullum, pelo CPF, pessoa(s) do RH (CLT da Detech): , . Confira o CPF no cadastro do RH… | PontoTab.tsx:332 | perm.verTodos && semPar.length > 0 | PontoTab.tsx:385 |
-| aviso ou selo | Esta é a sua folha de ponto. A equipe toda, as ocorrências a tratar, as horas extras e a conferência de quem … | PontoTab.tsx:334 | perm.ehRh | RhComissoes.tsx:379 |
-| aba ou filtro | Chips {listaDeMeses.map(m => ({ id: m, rotulo: rotuloDoMes(m) }))} | PontoTab.tsx:337 | mostraMes && listaDeMeses.length > 1 | PontoTab.tsx:366 |
-| botão ou clique | Botao: ← Voltar para a equipe [onClick={() => setAberta(null)}] | PontoTab.tsx:343 | aberta | PontoTab.tsx:394 |
-| aviso ou selo | O sistema não achou a sua ficha do RH, ou você não bate ponto na Secullum (só os funcionários da Detech batem… | PontoTab.tsx:357 | NÃO (aberta) E NÃO (visao === 'hoje') E NÃO (visao === 'mes') E NÃO (visao === 'extras') E NÃO (perm.meuRhId) | PontoTab.tsx:387 |
+| coluna | Normais | PontoTab.tsx:90 | sempre | PontoTab.tsx:93 |
+| coluna | Extras | PontoTab.tsx:90 | sempre | PontoTab.tsx:93 |
+| coluna | Banco do dia | PontoTab.tsx:90 | sempre | PontoTab.tsx:93 |
+| coluna | Situação | PontoTab.tsx:90 | sempre | PontoTab.tsx:93 |
+| aviso ou selo | {sit.dica} | PontoTab.tsx:104 | sempre | PontoTab.tsx:107 |
+| aviso ou selo | Não foi possível ler o ponto da equipe: | PontoTab.tsx:146 | se estado.erro | PontoTab.tsx:155 |
+| aviso ou selo | Ainda não há ponto guardado. A primeira atualização é às 8h30 ou pelo botão "Atualizar ponto agora". | PontoTab.tsx:147 | se !estado.linhas.length | PontoTab.tsx:156 |
+| coluna | Pessoa | PontoTab.tsx:160 | sempre | PontoTab.tsx:185 |
+| coluna | Departamento | PontoTab.tsx:160 | sempre | PontoTab.tsx:185 |
+| coluna | Batidas de hoje | PontoTab.tsx:160 | sempre | PontoTab.tsx:185 |
+| coluna | Situação | PontoTab.tsx:160 | sempre | PontoTab.tsx:185 |
+| botão ou clique | BotaoLink: [onClick={() => abrirPessoa(l.id, l.pessoa?.nome)}] | PontoTab.tsx:164 | sempre | PontoTab.tsx:189 |
+| aviso ou selo | {l.sit.dica} | PontoTab.tsx:167 | sempre | PontoTab.tsx:192 |
+| aviso ou selo | Não foi possível ler os totais do mês: | PontoTab.tsx:200 | se estado.erro | PontoTab.tsx:225 |
+| aviso ou selo | Não há ponto guardado de . | PontoTab.tsx:201 | se !estado.linhas.length | PontoTab.tsx:226 |
+| aviso ou selo | Ninguém tem hora extra em (até o dia - / ). | PontoTab.tsx:209 | soExtras && !linhas.length | PontoTab.tsx:249 |
+| coluna | Pessoa | PontoTab.tsx:215 | NÃO (soExtras && !linhas.length) E soExtras | PontoTab.tsx:255 |
+| coluna | Departamento | PontoTab.tsx:215 | NÃO (soExtras && !linhas.length) E soExtras | PontoTab.tsx:255 |
+| coluna | Total de extras | PontoTab.tsx:215 | NÃO (soExtras && !linhas.length) E soExtras | PontoTab.tsx:255 |
+| coluna | De que tipo | PontoTab.tsx:215 | NÃO (soExtras && !linhas.length) E soExtras | PontoTab.tsx:255 |
+| coluna | Pessoa | PontoTab.tsx:217 | NÃO (soExtras && !linhas.length) E NÃO (soExtras) | PontoTab.tsx:255 |
+| coluna | Departamento | PontoTab.tsx:217 | NÃO (soExtras && !linhas.length) E NÃO (soExtras) | PontoTab.tsx:255 |
+| coluna | Normais | PontoTab.tsx:217 | NÃO (soExtras && !linhas.length) E NÃO (soExtras) | PontoTab.tsx:257 |
+| coluna | Extras | PontoTab.tsx:217 | NÃO (soExtras && !linhas.length) E NÃO (soExtras) | PontoTab.tsx:257 |
+| coluna | Faltas | PontoTab.tsx:217 | NÃO (soExtras && !linhas.length) E NÃO (soExtras) | PontoTab.tsx:257 |
+| coluna | Atrasos | PontoTab.tsx:217 | NÃO (soExtras && !linhas.length) E NÃO (soExtras) | PontoTab.tsx:257 |
+| coluna | Banco de horas | PontoTab.tsx:217 | NÃO (soExtras && !linhas.length) E NÃO (soExtras) | PontoTab.tsx:257 |
+| botão ou clique | BotaoLink: [onClick={() => abrirPessoa(l.id, l.pessoa?.nome)}] | PontoTab.tsx:223 | NÃO (soExtras && !linhas.length) | PontoTab.tsx:263 |
+| link e endereço | useFiltroNoEndereco({ tela: 'ponto', chave: 'mes', padrao: primeiroDiaDoMes(hoje), validar: v => /^\d{4}-\d{2… | PontoTab.tsx:259 | sempre | PontoTab.tsx:299 |
+| link e endereço | useAbaNoEndereco({ tela: 'ponto' }) | PontoTab.tsx:262 | sempre | PontoTab.tsx:303 |
+| botão ou clique | Botao: Abrir RH › Relógio Ponto [onClick={() => { window.__acnDeepLink = { rhAba: 'ponto' }; window.…] | PontoTab.tsx:319 | perm.ehRh | PontoTab.tsx:386 |
+| chega de fora | window.__acnDeepLink = { rhAba: 'ponto' } | PontoTab.tsx:319 | perm.ehRh | PontoTab.tsx:386 |
+| aba ou filtro | Chips {opcoes} | PontoTab.tsx:324 | sempre | PontoTab.tsx:381 |
+| aviso ou selo | <Faixa tom={aviso.ok ? 'ok' : 'erro'}> | PontoTab.tsx:327 | aviso | PontoTab.tsx:398 |
+| aviso ou selo | Não foi possível conferir as suas permissões do ponto: | PontoTab.tsx:328 | perm.erro | PontoTab.tsx:398 |
+| aviso ou selo | A atualização automática do ponto não rodou há mais de horas ` (a última boa foi em ${quandoFoi(ultimaOk.inic… | PontoTab.tsx:329 | naoRodou | PontoTab.tsx:399 |
+| aviso ou selo | A última atualização falhou: sem detalhe . Os dados mostrados são os da atualização anterior. | PontoTab.tsx:330 | !naoRodou && falhouAgora | PontoTab.tsx:400 |
+| aviso ou selo | Não foram achadas na Secullum, pelo CPF, pessoa(s) do RH (CLT da Detech): , . Confira o CPF no cadastro do RH… | PontoTab.tsx:332 | perm.verTodos && semPar.length > 0 | PontoTab.tsx:400 |
+| aviso ou selo | Esta é a sua folha de ponto. A equipe toda, as ocorrências a tratar, as horas extras e a conferência de quem … | PontoTab.tsx:334 | perm.ehRh | RhComissoes.tsx:382 |
+| aba ou filtro | Chips {listaDeMeses.map(m => ({ id: m, rotulo: rotuloDoMes(m) }))} | PontoTab.tsx:337 | mostraMes && listaDeMeses.length > 1 | PontoTab.tsx:381 |
+| botão ou clique | Botao: ← Voltar para a equipe [onClick={() => setAberta(null)}] | PontoTab.tsx:343 | aberta | PontoTab.tsx:409 |
+| aviso ou selo | O sistema não achou a sua ficha do RH, ou você não bate ponto na Secullum (só os funcionários da Detech batem… | PontoTab.tsx:357 | NÃO (aberta) E NÃO (visao === 'hoje') E NÃO (visao === 'mes') E NÃO (visao === 'extras') E NÃO (perm.meuRhId) | PontoTab.tsx:402 |
 
 ## src/RelatorioPersonalizadoRH.tsx (28)
 

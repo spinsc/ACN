@@ -252,6 +252,7 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
   // exatamente o período, a situação e a origem DO CÁLCULO, mesmo que a pessoa mexa nos filtros depois)
   const [semTecnico, setSemTecnico] = useState<ResultadoComissao['semTecnico']>([]);
   const [rotuloCalculo, setRotuloCalculo] = useState<({ periodo: string } & ReturnType<typeof rotuloComissaoTecnicos>) | null>(null);
+  const [erroCalculo, setErroCalculo] = useState('');
   const [emitindo, setEmitindo] = useState(false);
   const [fechamentos, setFechamentos] = useState<FechamentoComissao[]>([]);
   const [loading, setLoading] = useState(false);
@@ -293,7 +294,9 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
       periodo: modoPeriodo === 'mes' ? `${mesNome(mes)}/${ano}` : `${dataDocBR(dataDe)} a ${dataDocBR(dataAte)}`,
       ...rotuloComissaoTecnicos({ modoFatura, filtroOrigem }),
     });
+    setErroCalculo(r.erro || '');
     setDados(r.dados);
+    setEscolhido(id => (r.dados.some(t => t.tecnicoId === id) ? id : null));   // quem não tem comissão no período novo não fica aberto com os valores do outro
     setGrupos(r.grupos);
     setLoading(false);
   };
@@ -344,7 +347,7 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
   const daParaAprovar = (aprov: unknown) => podeAutorizar && !aprov && modoPeriodo === 'mes' && modoFatura === 'faturada';
 
   const botaoAprovar = (tec: Calculado, pequeno: boolean) => daParaAprovar(jaAprovado(tec.tecnicoId)) && (
-    <Botao variante="primario" pequeno={pequeno} icone={mdiCheck} onClick={()=>aprovar(tec)} disabled={aprovando===tec.tecnicoId}>
+    <Botao variante="primario" pequeno={pequeno} icone={mdiCheck} onClick={()=>aprovar(tec)} disabled={aprovando===tec.tecnicoId || loading || !!erroCalculo}>
       {aprovando===tec.tecnicoId ? 'Aprovando…' : 'Aprovar'}
     </Botao>
   );
@@ -467,10 +470,11 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
   }
 
   const naLista = ver === 'lista';
-  const vazio = dados.length === 0 && !loading && <div className="acn-pcp-aviso">{rotuloCalculo ? 'Ninguém tem comissão no período calculado.' : 'Clique em Calcular para carregar as comissões do período.'}</div>;
+  const vazio = dados.length === 0 && !loading && <div className="acn-pcp-aviso">{erroCalculo ? 'Sem a leitura completa não dá para dizer quem tem comissão.' : rotuloCalculo ? 'Ninguém tem comissão no período calculado.' : 'Clique em Calcular para carregar as comissões do período.'}</div>;
   return (
     <AbaFis className="acn-rh" visoes={visoes} rola={!naLista} aberta={!!escolhido}
       faixas={<>
+        {erroCalculo && <Faixa tom="erro">A leitura falhou e o cálculo pode estar incompleto: {erroCalculo}. Clique em Calcular para tentar de novo.</Faixa>}
         {mudouDepois && <Faixa tom="atencao">Os valores na tela são de <strong>{rotuloCalculo!.periodo}</strong>, calculados com os filtros de antes. Clique em Calcular para trazer os de agora.</Faixa>}
         {faixaSemTecnico}
       </>}

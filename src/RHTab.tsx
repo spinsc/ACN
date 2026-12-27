@@ -1,6 +1,6 @@
 // RH (visual novo desde 26/12/2026, etapa 22): a tela, a Visão geral, as horas lançadas à mão e as autorizações. As outras partes moram em arquivos próprios:
 // RhColaboradores.tsx, RelogioPonto.tsx, RhComissoes.tsx, RhRelatorios.tsx, RhJanelas.tsx (as janelas) e RhImpressos.ts (os papéis).
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { bancoRh as supabase } from './banco';
 import { logChange } from './AuditSystem';
@@ -126,7 +126,7 @@ function VisaoGeralRH({ resumo, funcionarios, incompletos, parada, onAbrirFicha,
 // ─────────────────────────────────────────────────────────────────────────────
 // SEÇÃO — BANCO DE HORAS
 // ─────────────────────────────────────────────────────────────────────────────
-function BancoHoras({ funcionarios, lancamentos, currentUser, onRefresh }: { funcionarios: Funcionario[]; lancamentos: Lancamento[]; currentUser: UsuarioLogado; onRefresh: () => void }) {
+function BancoHoras({ funcionarios, lancamentos, currentUser, onRefresh, parada }: { /** relendo, ou as horas não foram lidas: o saldo pode ser o de antes */ parada: boolean; funcionarios: Funcionario[]; lancamentos: Lancamento[]; currentUser: UsuarioLogado; onRefresh: () => void }) {
   const hoje = new Date();
   const [mes, setMes] = useState(hoje.getMonth()+1);
   const [ano, setAno] = useState(hoje.getFullYear());
@@ -174,7 +174,7 @@ function BancoHoras({ funcionarios, lancamentos, currentUser, onRefresh }: { fun
                     {fmtMin(saldo)}
                   </td>
                   <td>
-                    <Botao pequeno onClick={()=>fecharMes(f.id, saldo)} disabled={fechando===f.id}>
+                    <Botao pequeno onClick={()=>fecharMes(f.id, saldo)} disabled={fechando===f.id || parada}>
                       {fechando===f.id ? 'Fechando…' : 'Fechar'}
                     </Botao>
                   </td>
@@ -418,7 +418,7 @@ export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [modalLanc, setModalLanc]         = useState(false);
   const [modalAut, setModalAut]           = useState(false);
   const [erroLeitura, setErroLeitura]     = useState('');       // o que a última leitura não trouxe ('' = trouxe tudo)
-  const [erros, setErros]                 = useState({ pessoas: false, autorizacoes: false });
+  const [erros, setErros]                 = useState({ pessoas: false, autorizacoes: false, horas: false });
   const [relendo, setRelendo]             = useState(false);    // relendo depois de gravar: não se muda por cima do que pode ser o de antes
   // 20/11/2026: o RH é um sistema de abas. Quem chega pelo botão da tela Ponto (window.__acnDeepLink.rhAba) cai direto na aba pedida.
   // 25/11/2026: o aviso de ponto do Calendário leva direto à parte "A tratar" do Relógio Ponto (`pontoVisao`); lido ANTES do rhAba, que limpa o pedido
@@ -433,7 +433,9 @@ export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
 
   const podeAutorizar = currentUser?.perfil === 'Admin' || currentUser?.pode_autorizar_rh === true;
 
+  const pedidas = useRef(0), aplicada = useRef(0);
   const fetch = useCallback(async () => {
+    const vez = ++pedidas.current;
     const [fRes, lRes, aRes, dRes, depRes, carRes] = await Promise.all([
       supabase.from('rh_funcionarios').select('*').eq('ativo', true).order('nome'),
       supabase.from('rh_lancamentos').select('*').order('data', { ascending: false }),
@@ -443,6 +445,8 @@ export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
       lerDepartamentos(),
       lerCargos(),
     ]);
+    if (vez < aplicada.current) return;   // uma releitura começada antes de gravar não passa por cima da de depois
+    aplicada.current = vez;
     // 14/10/2026: cada pessoa recebe os departamentos dela; se a leitura dos departamentos falhar, a lista de pessoas continua e a ficha avisa
     // 16/11/2026: o mesmo com os cargos
     setDepartamentos(depRes.departamentos); setErroDeptos(depRes.erro || '');
@@ -454,7 +458,7 @@ export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
     if (!lRes.error) setLancamentos(lRes.data || []);
     if (!aRes.error) setAutorizacoes(aRes.data || []);
     const naoVeio = ([[fRes, 'os colaboradores'], [dRes, 'os desligados'], [lRes, 'as horas lançadas'], [aRes, 'as autorizações']] as const).filter(([r]) => r.error);
-    setErros({ pessoas: !!(fRes.error || dRes.error), autorizacoes: !!aRes.error });
+    setErros({ pessoas: !!(fRes.error || dRes.error), autorizacoes: !!aRes.error, horas: !!lRes.error });
     setErroLeitura(naoVeio.length ? naoVeio.map(([, nome]) => nome).join(', ') + ': ' + naoVeio[0][0].error!.message : '');
     setLoading(false);
   }, []);
@@ -484,7 +488,8 @@ export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
     afastados: funcionarios.filter(f=>f.status_presenca==='Afastado').length,
   };
   const incompletos = funcionarios.map(f => ({ f, falta: faltasDoCadastro(f) })).filter(x => x.falta.length > 0);
-  const abrirFicha = (f: Funcionario) => setModalFunc(f);
+  // quem chama pode ter guardado a pessoa de antes de uma gravação: a janela abre sempre com a de agora
+  const abrirFicha = (f: Funcionario) => setModalFunc(comDesligados.find(x => x.id === f.id) || f);
 
   // 20/11/2026 (pedido do usuário): o RH vira um sistema de ABAS, como o Comercial, em vez de uma coluna única com 12 quadros.
   const itensAbas = [
@@ -521,7 +526,7 @@ export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
           horasLancadas={(
             <>
               <KpiRH funcionarios={comDesligados} lancamentos={lancamentos} />
-              <BancoHoras funcionarios={comDesligados} lancamentos={lancamentos} currentUser={currentUser} onRefresh={reler} />
+              <BancoHoras funcionarios={comDesligados} lancamentos={lancamentos} currentUser={currentUser} onRefresh={reler} parada={parada || erros.horas} />
             </>
           )}
         />

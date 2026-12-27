@@ -71,9 +71,11 @@ const SecaoTitulo = ({ children, dica = undefined }: { children?: React.ReactNod
 /** O que as visões em lista recebem da tela: quem está aberto ao lado e como a ficha dele se desenha. */
 type NaLista = { ligada: boolean; escolhido: string | null; escolher: (id: string | null) => void;
   /** o mês da pessoa, dia a dia; `comMes` = a ficha traz os botões de mês (na barra eles não aparecem) */ mesDaPessoa: (p: Funcionario, comMes?: boolean) => React.ReactNode;
-  abrirFicha: (p: Funcionario) => void; rodadas: React.ReactNode };
+  abrirFicha: (p: Funcionario) => void; parada: boolean; rodadas: React.ReactNode };
 const funcao = (p: Funcionario | undefined) => [p?.cargo, departamentosTexto(p || {}), p?.empresa].filter(Boolean).join(' · ');
-const BotaoDaFicha = ({ p, l }: { p: Funcionario; l: NaLista }) => <Botao pequeno icone={mdiCardAccountDetailsOutline} onClick={() => l.abrirFicha(p)}>Abrir ficha</Botao>;
+/** Sem ninguém para listar: as últimas atualizações continuam à vista. */
+const SemLista = ({ lista, children }: { lista: NaLista; children: React.ReactNode }) => lista.ligada ? <div className="acn-rh-so">{children}{lista.rodadas}</div> : <>{children}</>;
+const BotaoDaFicha = ({ p, l }: { p: Funcionario; l: NaLista }) => <Botao pequeno icone={mdiCardAccountDetailsOutline} disabled={l.parada} onClick={() => l.abrirFicha(p)}>Abrir ficha</Botao>;
 
 // ── Hoje ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const PESO: Record<string, number> = { ainda_nao_bateu: 0, antes_do_horario: 0.5, incompleto: 1, sem_batida: 1, falta: 1, sem_leitura: 1, trabalhando: 2, saiu: 3, completo: 3, justificado: 4, marcado: 5, sem_jornada: 6, sem_dados: 7 };
@@ -94,7 +96,7 @@ function VisaoHoje({ devem, dados, hoje, semParIds, abrir, lista }: { lista: NaL
   const grupo = (l: { sit: { id: string } }) => ['trabalhando'].includes(l.sit.id) ? 'trabalhando' : ['saiu', 'completo'].includes(l.sit.id) ? 'saiu' : l.sit.id === 'ainda_nao_bateu' ? 'nao_bateu' : l.sit.id === 'antes_do_horario' ? 'mais_tarde' : 'outros';
   const conta = (g: string) => linhas.filter((l) => grupo(l) === g).length;
   const vistas = filtro === 'todos' ? linhas : linhas.filter((l) => grupo(l) === filtro);
-  if (!devem.length) return <Faixa tom="info">Nenhum CLT da Detech ativo no cadastro do RH.</Faixa>;
+  if (!devem.length) return <SemLista lista={lista}><Faixa tom="info">Nenhum CLT da Detech ativo no cadastro do RH.</Faixa></SemLista>;
   const numeros = (
       <Indicadores itens={[
         { l: 'Trabalhando agora', v: conta('trabalhando'), tom: 'info', dica: 'Bateram a entrada e ainda não a saída' },
@@ -349,8 +351,8 @@ function VisaoExtras({ devem, dados, mes, hoje, abrir, lista }: { lista: NaLista
     for (const l of linhas) { const d = departamentosTexto(l.p) || 'Sem departamento'; m.set(d, (m.get(d) || 0) + l.ex.total); }
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [linhas]);
-  if (dados.totais.size === 0) return <Faixa tom="info">Não há ponto guardado de {rotuloDoMes(mes)}.</Faixa>;
-  if (!linhas.length) return <Faixa tom="ok">Ninguém tem hora extra em {rotuloDoMes(mes)}.</Faixa>;
+  if (dados.totais.size === 0) return <SemLista lista={lista}><Faixa tom="info">Não há ponto guardado de {rotuloDoMes(mes)}.</Faixa></SemLista>;
+  if (!linhas.length) return <SemLista lista={lista}><Faixa tom="ok">Ninguém tem hora extra em {rotuloDoMes(mes)}.</Faixa></SemLista>;
   const baixar = () => baixarPlanilha(`horas_extras_${mes.slice(0, 7)}.csv`, ['Pessoa', 'Departamento', ...colunas.map(c => ROTULO_DA_EXTRA[c] || c), 'Total', 'Dias com extra'],
     linhas.map((l) => [nome(l.p), departamentosTexto(l.p), ...colunas.map(c => { const x = l.ex.partes.find((y) => y.coluna === c); return x ? paraTexto(x.min) : ''; }), paraTexto(l.ex.total), l.dias.length]));
   const numeros = (
@@ -458,14 +460,14 @@ function VisaoVinculos({ funcionarios, devem, dados, rodadas, usuarios, abrirFic
     const alvo = usuarios.find((u) => u.id === usuarioId);
     if (!alvo) return;
     const outra = usadoPor.get(alvo.id);
-    if (outra && outra.id !== l.p.id) { setAviso({ tom: 'erro', texto: `${alvo.nome} já está ligado(a) à ficha de ${nome(outra)}: o "Meu ponto" só abre quando há uma ficha por usuário. Desfaça a outra ligação antes.` }); return; }
+    if (outra && outra.id !== l.p.id) { setAviso({ id: l.p.id, tom: 'erro', texto: `${alvo.nome} já está ligado(a) à ficha de ${nome(outra)}: o "Meu ponto" só abre quando há uma ficha por usuário. Desfaça a outra ligação antes.` }); return; }
     if (!await confirmar(`Ligar a ficha de "${nome(l.p)}" ao usuário "${alvo.nome}"?\n\nÉ com essa ligação que ${nome(l.p).split(' ')[0]} abre o próprio ponto na tela Ponto. Dá para desfazer depois.`)) return;
     setGravando(l.p.id); setAviso(null);
     const r = await ligarUsuarioAFicha(l.p.id, alvo.id);
     setGravando('');
-    if (!r.ok) { setAviso({ tom: 'erro', texto: `Não foi possível ligar: ${r.erro}` }); return; }
+    if (!r.ok) { setAviso({ id: l.p.id, tom: 'erro', texto: `Não foi possível ligar: ${r.erro}` }); return; }
     logChange({ module: 'rh', entityType: 'rh_funcionarios', entityId: l.p.id, changeType: 'UPDATE', oldRow: l.p, newRow: { ...l.p, usuario_id: alvo.id }, user: usuario });
-    setAviso({ tom: 'ok', texto: `${nome(l.p)} agora está ligado(a) ao usuário ${alvo.nome}.` });
+    setAviso({ id: l.p.id, tom: 'ok', texto: `${nome(l.p)} agora está ligado(a) ao usuário ${alvo.nome}.` });
     aoMudar();
   };
   const desligar = async (l: LinhaDeVinculo) => {
@@ -473,9 +475,9 @@ function VisaoVinculos({ funcionarios, devem, dados, rodadas, usuarios, abrirFic
     setGravando(l.p.id); setAviso(null);
     const r = await ligarUsuarioAFicha(l.p.id, null);
     setGravando('');
-    if (!r.ok) { setAviso({ tom: 'erro', texto: `Não foi possível desfazer: ${r.erro}` }); return; }
+    if (!r.ok) { setAviso({ id: l.p.id, tom: 'erro', texto: `Não foi possível desfazer: ${r.erro}` }); return; }
     logChange({ module: 'rh', entityType: 'rh_funcionarios', entityId: l.p.id, changeType: 'UPDATE', oldRow: l.p, newRow: { ...l.p, usuario_id: null }, user: usuario });
-    setAviso({ tom: 'ok', texto: `A ligação manual de ${nome(l.p)} foi desfeita.` });
+    setAviso({ id: l.p.id, tom: 'ok', texto: `A ligação manual de ${nome(l.p)} foi desfeita.` });
     aoMudar();
   };
 
@@ -528,7 +530,7 @@ function VisaoVinculos({ funcionarios, devem, dados, rodadas, usuarios, abrirFic
   if (lista.ligada) return (
     <ListaDetalhe<LinhaDeVinculo> itens={linhas} chave={l => l.p.id} escolhido={lista.escolhido} onEscolher={lista.escolher} rotulo="lista de vínculos"
       grupos={[{ id: 'falta', rotulo: 'Falta ligar ou conferir', tom: 'atencao' }, { id: 'ok', rotulo: 'Ligados' }]} grupoDe={l => (l.sec.id !== 'ok' || !l.lig.usuario ? 'falta' : 'ok')}
-      ferramentas={<SobreRh>{numeros}{comoLiga}{soNaSecullum}{lista.rodadas}</SobreRh>}
+      ferramentas={<>{aviso && aviso.id !== lista.escolhido && resposta}<SobreRh>{numeros}{comoLiga}{soNaSecullum}{lista.rodadas}</SobreRh></>}
       aviso={linhas.length ? undefined : <div className="acn-pcp-aviso">Nenhum CLT da Detech ativo no cadastro.</div>}
       linha={l => <ItemVn codigo={nome(l.p)} selo={<Selo familia={l.sec.familia} title={l.sec.dica}>{l.sec.rotulo}</Selo>} sub={l.lig.usuario ? `usuário ${l.lig.usuario.nome}` : 'sem usuário ligado'} />}
       semEscolha={<InicioRh dica="Escolha uma pessoa para conferir ou ligar.">{numeros}{pendentes === 0 && <Faixa tom="ok">Todos os CLT da Detech estão ligados à Secullum e a um usuário do sistema.</Faixa>}{comoLiga}{soNaSecullum}{lista.rodadas}</InicioRh>}
@@ -536,12 +538,12 @@ function VisaoVinculos({ funcionarios, devem, dados, rodadas, usuarios, abrirFic
         const l = linhas.find(x => x.p.id === visto.p.id) || visto;
         return (<>
           <TituloVn selos={<Selo familia={l.sec.familia} title={l.sec.dica}>{l.sec.rotulo}</Selo>} sub={`${l.p.empresa || 'empresa não informada'}${l.p.email ? '' : ' · sem e-mail na ficha'}`} acoes={<BotaoDaFicha p={l.p} l={lista} />}>{nome(l.p)}</TituloVn>
-          {resposta}
+          {aviso?.id === l.p.id && resposta}
           {l.sec.familia === 'erro' && <FaixaVn tom="ruim" titulo={l.sec.rotulo}>{l.sec.dica}</FaixaVn>}
           <div className="acn-rh-cartoes">
             <CartaoVn titulo="Ficha do RH ↔ Secullum (pelo CPF)">
               <LinhaVn nome="CPF da ficha">{cpfMascarado(l.p.cpf)}</LinhaVn>
-              <LinhaVn nome="Nome na Secullum">{l.nomeNaSecullum || '—'}</LinhaVn>
+              <LinhaVn nome={<span title="O nome que a Secullum tem para este CPF">Nome na Secullum (confira se é a mesma pessoa)</span>}>{l.nomeNaSecullum || '—'}</LinhaVn>
               {l.pista && <LinhaVn nome="Possível par na Secullum">{l.pista.nome} ({l.pista.cpf}). Confira o CPF da ficha.</LinhaVn>}
             </CartaoVn>
             <CartaoVn titulo="Ficha do RH ↔ usuário do sistema">
@@ -632,7 +634,7 @@ export default function RelogioPonto({ funcionarios, desligados, currentUser, on
     setAtualizando(true); setAviso(null);
     const r = await atualizarPontoAgora();
     setAviso(r); setAtualizando(false);
-    if (r.ok) { setAberta(null); setVersao(v => v + 1); }
+    if (r.ok) { setAberta(null); if (visao === 'tratar') setEscolhido(null); setVersao(v => v + 1); }
   };
 
   const devem = useMemo(() => funcionarios.filter(deveBaterPonto).sort(porNome), [funcionarios]);
@@ -658,7 +660,7 @@ export default function RelogioPonto({ funcionarios, desligados, currentUser, on
   const mostraMes = (visao === 'tratar' || visao === 'mes' || visao === 'extras') || !!aberta;
   const abrir = (p: ItemE) => { if (p) setAberta({ id: p.id, nome: nome(p), ficha: p }); };
   const mudarVisao = (v: string) => { setVisao(v); setAberta(null); };
-  const mudarMes = (m: string) => { setMes(m); if (visao === 'tratar') setEscolhido(null); };   // a ocorrência é de um dia do mês de antes
+  const mudarMes = (m: string) => { setMes(m); if (visao === 'tratar' || visao === 'extras') setEscolhido(null); };   // a ocorrência e a hora extra são do mês de antes
   const botoesDeMes = listaDeMeses.length > 1 && <Chips ativo={mes} onChange={mudarMes} rotulo="Mês" itens={listaDeMeses.map(m => ({ id: m, rotulo: rotuloDoMes(m) }))} />;
   const itens = [
     { id: 'hoje', rotulo: 'Hoje' },
@@ -682,7 +684,7 @@ export default function RelogioPonto({ funcionarios, desligados, currentUser, on
     </details>
   );
   const lista: NaLista = {
-    ligada: naLista, escolhido, escolher: id => { if (id && visao === 'hoje') setMes(mesAtual); setEscolhido(id); }, abrirFicha: onAbrirFicha, rodadas: ultimas,
+    ligada: naLista, escolhido, escolher: id => { if (id && visao === 'hoje') setMes(mesAtual); setEscolhido(id); }, abrirFicha: onAbrirFicha, parada, rodadas: ultimas,
     mesDaPessoa: (p, comMes) => (
       <section className="acn-rh-mes">
         <h3>Ponto de {rotuloDoMes(mes)}</h3>
@@ -724,7 +726,7 @@ export default function RelogioPonto({ funcionarios, desligados, currentUser, on
             <Botao pequeno variante="discreto" onClick={() => setAberta(null)}>← Voltar</Botao>
             <strong>{aberta.nome}</strong>
             <span className="acn-ponto-sub">{[aberta.ficha?.cargo, departamentosTexto(aberta.ficha || {}), aberta.ficha?.empresa].filter(Boolean).join(' · ')}</span>
-            <Botao pequeno onClick={() => onAbrirFicha(aberta.ficha)}>Abrir ficha</Botao>
+            <Botao pequeno disabled={parada} onClick={() => onAbrirFicha(aberta.ficha)}>Abrir ficha</Botao>
           </div>
           <PontoDaPessoa rhId={aberta.id} mes={mes} versao={versao} />
         </>
@@ -750,7 +752,7 @@ export default function RelogioPonto({ funcionarios, desligados, currentUser, on
       ) : (
         <VisaoVinculos funcionarios={funcionarios} devem={devem} dados={dadosAtuais} rodadas={rodadas} usuarios={usuarios} abrirFicha={onAbrirFicha} aoMudar={() => { onMudou(); setVersao(v => v + 1); }} usuario={currentUser} parada={parada || dadosAtuais.carregando} lista={lista} />
       )}
-      {!naLista && ultimas}
+      {(!naLista || chegando || naoLido) && ultimas}
     </AbaFis>
   );
 }

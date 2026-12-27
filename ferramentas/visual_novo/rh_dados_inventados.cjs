@@ -70,7 +70,7 @@ function criar({ verTodos = true, ehRh = true, meu = false } = {}) {
     if (t === 'ponto_dias') { const q = eq(url, 'rh_id'), d = eq(url, 'dia'), de = (u.match(/dia=gte\.([\d-]+)/) || [])[1], ate = (u.match(/dia=lte\.([\d-]+)/) || [])[1]; return certo(b.dias.filter(x => (!q || x.rh_id === q) && (!d || x.dia === d) && (!de || x.dia >= de) && (!ate || x.dia <= ate)).sort((x, y) => x.dia.localeCompare(y.dia))); }
     if (t === 'ponto_rodadas') return certo(b.rodadas); if (t === 'auth_usuarios' && /ativo=eq\.true/.test(u) && !/(email|auth_id|[?&]id)=eq/.test(u)) return certo(USUARIOS);
     if (t === 'oples_valores') return certo(b.ops.map(o => ({ op_id: o.id, valor_total: o.valor_total, valor_mao_de_obra: o.valor_mao_de_obra, valor_mao_de_obra_serralheria: null })));
-    if (t === 'oples') return certo(b.ops); if (t === 'sac_ordens_servico') return certo(OSS); if (t === 'responsaveis_producao') return certo(RESP);
+    if (t === 'oples') return certo(b.ops); if (t === 'sac_ordens_servico') return certo(b.semOs ? [] : OSS); if (t === 'responsaveis_producao') return certo(RESP);
     return null;
   };
   b.gravar = (url, metodo, corpo) => {
@@ -91,4 +91,6 @@ function criar({ verTodos = true, ehRh = true, meu = false } = {}) {
   };
   return b;
 }
-module.exports = { criar, id, dia, MES, MES_PASSADO, DO_MES, HOJE };
+// para a auditoria de layout (DADOS=…)
+const daAuditoria = criar();
+module.exports = { simular: daAuditoria.ler, criar, id, dia, MES, MES_PASSADO, DO_MES, HOJE };

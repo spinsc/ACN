@@ -66,18 +66,18 @@ html body .acn-vn.acn-rh .acn-ponto-filtros select.acn-input:not(#acn) { flex: 1
 .acn-vn table.acn-ponto-grade { font-size: 12px; background: var(--acn-vn-folha); }
 .acn-vn table.acn-ponto-grade thead th em { font-size: 12px; }
 .acn-vn .acn-ponto-legenda { margin-bottom: 8px; font-size: 13px; }
-html body .acn-vn button.acn-ponto-cel:not(#acn) { width: 42px; height: 30px; min-height: 30px; padding: 0; font-size: 12px; }
+html body .acn-vn button.acn-ponto-cel:not(#acn) { width: 42px; height: 32px; min-height: 32px; padding: 0; font-size: 12px; }
 html body .acn-vn .acn-ponto-cel[data-acn-familia="erro"]:not(#acn) { color: var(--acn-vn-ruim); }
 
 /* comissões */
 .acn-rh .acn-com-pipeline { margin: 0 0 14px; }
-.acn-vn .acn-pipe-card { border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
-.acn-vn :is(.acn-pipe-apoio, .acn-pipe-qtd span) { font-size: 12px; }
+.acn-rh .acn-pipe-card { border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-rh :is(.acn-pipe-apoio, .acn-pipe-qtd span) { font-size: 12px; }
 .acn-rh-com { margin-bottom: 14px; }
 .acn-vn .acn-rh-com .acn-com-cab { margin-bottom: 10px; padding: 0; border: 0; background: transparent; }
 .acn-vn .acn-rh-com .acn-com-valores { font-size: 13px; }
-.acn-vn .acn-com-total { color: var(--acn-vn-tinta); }
-.acn-vn .acn-com-total.ok { color: var(--acn-vn-bom); }
+.acn-rh .acn-com-total { color: var(--acn-vn-tinta); }
+.acn-rh .acn-com-total.ok { color: var(--acn-vn-bom); }
 
 /* relatórios e horas lançadas */
 .acn-rh-filtros-bloco { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
@@ -129,4 +129,8 @@ body.dark .acn-rh td .acn-selo[data-acn-familia=info]:not(#acn) { background: va
   .acn-rh .acn-vn-ferramentas .acn-chips > button { flex: 0 0 auto; }
   .acn-rh .acn-vn-barra-dir > .acn-b-primario { order: -2; }
 }
-.acn-vn .acn-selmulti-tag { font-size: 12px; }
+.acn-rh-form .acn-selmulti-tag { font-size: 12px; }
+html body .acn-vn.acn-rh .acn-ajuda.atencao { color: var(--acn-vn-atencao); font-weight: 600; }
+.acn-rh-so { padding: 14px 18px; }
+@media (pointer: coarse) { html body .acn-vn.acn-rh :is(td, .acn-ponto-grade-nome) .acn-link-b:not(#acn) { min-height: 40px; } }
+@media (pointer: fine) { html body .acn-vn.acn-rh :is(td, .acn-ponto-grade-nome) .acn-link-b:not(#acn) { min-height: 32px; } }
