@@ -86,7 +86,9 @@ html body .acn-vn .acn-chips > button.on:not(#acn) { border-color: var(--acn-vn-
 .acn-vn .acn-chips > button em, .acn-vn .acn-chips > button.on em { color: inherit; font-size: 13px; }
 /* Quadro | Lista | Tabela: um botão só, dividido */
 html body .acn-vn .acn-chips.acn-vn-visao { gap: 0; flex-wrap: nowrap; border: 1px solid var(--acn-vn-borda); border-radius: 8px; overflow: hidden; background: var(--acn-vn-folha); }
-html body .acn-vn .acn-chips.acn-vn-visao > button:not(#acn) { min-height: 38px; padding: 0 14px; border: 0; border-radius: 0; background: transparent; }
+/* 27/12/2026: nunca encolhe (na barra cheia do celular a Lista e a Tabela viravam um risco que não se clicava); sem lugar, desce de linha, e maior que a tela rola de lado */
+html body .acn-vn .acn-chips.acn-vn-visao:not(#acn) { flex-shrink: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+html body .acn-vn .acn-chips.acn-vn-visao > button:not(#acn) { flex: 0 0 auto; white-space: nowrap; min-height: 38px; padding: 0 14px; border: 0; border-radius: 0; background: transparent; }
 html body .acn-vn .acn-chips.acn-vn-visao > button.on:not(#acn) { background: var(--acn-vn-acao); color: #fff; font-weight: 700; }
 @media (pointer: coarse) { html body .acn-vn .acn-chips.acn-vn-visao > button:not(#acn) { min-height: 40px; } }
 
@@ -120,6 +122,9 @@ html body .acn-vn .acn-vn-acoes-fim > .acn-b-secundario:not(#acn) { border-color
 .acn-vn-faixa > svg { color: var(--acn-vn-link); }
 .acn-vn-faixa-texto { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .acn-vn-faixa-texto > b { font-weight: 700; }
+/* 27/12/2026: sem lugar para o texto e o botão na mesma linha, o botão desce; antes o texto virava uma tira de uma palavra por linha no celular */
+.acn-vn-faixa, .acn-vn .acn-faixa { flex-wrap: wrap; }
+.acn-vn .acn-vn-faixa-texto, .acn-vn .acn-faixa-texto { flex: 1 1 min(200px, calc(100% - 32px)); overflow-wrap: anywhere; }
 .acn-vn-faixa[data-tom=ruim] { border-color: var(--acn-vn-ruim-borda); background: var(--acn-vn-ruim-fundo); color: var(--acn-vn-ruim); }
 .acn-vn-faixa[data-tom=atencao] { border-color: var(--acn-vn-atencao-borda); background: var(--acn-vn-atencao-claro); color: var(--acn-vn-atencao); }
 .acn-vn-faixa[data-tom=bom] { border-color: var(--acn-vn-bom-borda); background: var(--acn-vn-bom-fundo); color: var(--acn-vn-bom); }
@@ -211,6 +216,7 @@ html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela) > :is(thead, tbody, tfoo
 html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela) > :is(thead, tbody, tfoot) > tr[data-tom=bom] > td:not(#acn) { background: var(--acn-vn-bom-linha) !important; }
 
 /* a tabela que vira cartões no celular (TabelaCartoes.ts): o rótulo legível e a borda da tela, também no escuro */
+html body .acn-vn table.acn-tab-cartoes > tbody > tr.acn-linha-inteira > td:not(#acn) { padding: 8px 0 !important; }
 html body .acn-vn table.acn-tab-cartoes > tbody > tr:not(.acn-linha-inteira) { border-color: var(--acn-vn-linha); }
 html body .acn-vn table.acn-tab-cartoes > tbody > tr > td::before { font-size: 12px; color: var(--acn-vn-apagado); }
 

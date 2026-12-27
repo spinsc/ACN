@@ -1,16 +1,9 @@
 // O que ainda aparece no visual antigo: abre cada tela e cada aba (as do Rotas.ts) e lista todo texto à vista que não está dentro de `.acn-vn`.
 //   SEM_BANCO=1 BASE=… NODE_PATH=… node ferramentas/visual_novo/restos.cjs [tela …]     saída 1 se sobrou algo
 // Os dados voltam vazios: o que só aparece com um registro aberto é dos testes de cada tela.
-const fs = require('fs');
 if (!process.env.SEM_BANCO) { console.error('rode com SEM_BANCO=1'); process.exit(2); }
 const { abrir, espera, esperarSistema, BASE, USUARIO_ADMIN } = require('../teste_enderecos/lib_enderecos.cjs');
-const rotas = fs.readFileSync('src/Rotas.ts', 'utf8');
-const quadro = rotas.slice(rotas.indexOf('ABAS_DAS_TELAS: Readonly'), rotas.indexOf('\n};', rotas.indexOf('ABAS_DAS_TELAS: Readonly')));
-const abas = [...quadro.matchAll(/^ {2}(\w+): \{ padrao: '\w+', abas: \[([^\]]*)\]/gm)].map(m => [m[1], [...m[2].matchAll(/'(\w+)'/g)].map(x => x[1])]);
-const soltas = ['inicio', 'dashboard', 'calendario', 'clientes', 'cadastro_itens', 'cadastro_produtos', 'manuais', 'vistorias', 'ajustes_projeto', 'terceiros', 'veiculos_nfc'];
-const traco = s => s.replace(/_/g, '-');
-let lista = [...soltas.filter(s => !abas.some(a => a[0] === s)), ...abas.flatMap(([t, l]) => l.map(a => `${t}/${a}`))].map(traco);
-const so = process.argv.slice(2); if (so.length) lista = lista.filter(x => so.includes(x.split('/')[0]));
+const lista = require('./telas_do_sistema.cjs')(process.argv.slice(2));
 const PARTES = Math.min(5, lista.length);
 let vez = Promise.resolve();
 const entrar = o => { const m = vez.then(() => abrir(o)); vez = m.catch(() => {}); return m; };
@@ -41,8 +34,8 @@ async function parte(minhas) {
   const r = (await Promise.all(Array.from({ length: PARTES }, (_, k) => parte(lista.filter((_, i) => i % PARTES === k))))).flat();
   let ruins = 0;
   for (const a of r.sort((p, q) => p.x.localeCompare(q.x))) {
-    const f = Object.entries(a.fora); if (!f.length && a.vn) continue;
-    ruins++; console.log(`${a.x} (${a.hash})${a.vn ? '' : ' SEM NADA NOVO'}: ${f.map(([k, v]) => `${k} "${v}"`).join(' · ')}`.slice(0, 500));
+    const f = Object.entries(a.fora), caiu = !a.hash.startsWith('#/' + a.x.split('/')[0]); if (!f.length && a.vn && !caiu) continue;
+    ruins++; console.log(`${a.x} (${a.hash})${a.vn ? '' : ' SEM NADA NOVO'}${caiu ? ' ABRIU OUTRA TELA' : ''}: ${f.map(([k, v]) => `${k} "${v}"`).join(' · ')}`.slice(0, 500));
   }
   console.log(`${r.length} telas e abas, ${ruins} com algo no visual antigo`);
   process.exit(ruins ? 1 : 0);
