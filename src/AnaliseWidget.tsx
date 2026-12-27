@@ -6,6 +6,8 @@ import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/1
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { ehAdminOuGerente, podeEditarParecerDaAnalise } from './utils/permissoes';
 import { pedirTexto, confirmar } from './Feedback';
+import { useRascunhos, type Rascunho } from './TextosPorGravar';
+import { explicarErroDoBanco } from './ErroDoBanco';
 import { diaBR, Botao, Selo } from './Interface';
 import { FaixaVn, SeloVn } from './VisualNovo';
 import { JanelaVn } from './VisualNovoJanela';
@@ -94,10 +96,25 @@ const fmtDT = (v: string | null | undefined) => {
 // aqui pra garantir uma única verdade, igual fizemos com
 // resolverMencoesRespondidas em MencaoTextarea.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
+/** Dá a solicitação por finalizada quando todos os setores concluíram. Leitura recusada não vale como "todos concluíram" (27/12/2026); tenta duas vezes antes de devolver o erro. */
+async function finalizarSeTodosConcluiram(solicitacaoId: string): Promise<{ todosOk: boolean; erro: unknown }> {
+  let erro: unknown = null;
+  for (let vez = 0; vez < 2; vez++) {
+    const { data: todos, error } = await supabase.from('analise_setores').select('status').eq('solicitacao_id', solicitacaoId);
+    if (error) { erro = error; continue; }
+    if (!todos?.length || !todos.every((s) => s.status === 'analisado')) return { todosOk: false, erro: null };
+    const { error: erroFim } = await supabase.from('analise_solicitacoes').update({ status: 'finalizada' }).eq('id', solicitacaoId);
+    if (!erroFim) return { todosOk: true, erro: null };
+    erro = erroFim;
+  }
+  return { todosOk: false, erro };
+}
+
+/** Lança erro, com o texto escrito dentro da mensagem, se o banco recusar ou se outra pessoa já concluiu ou cancelou (27/12/2026: a recusa passava calada, e quem chama limpava o texto). */
 export async function concluirAnaliseSetor(setor: SetorDaAnalise, solicitacao: OrigemDaAnalise, opts: { notas?: string | null; usuario: string }) {
   const agora = new Date().toISOString();
   const notas = opts.notas?.trim() || null;
-  await supabase.from('analise_setores').update({
+  const { data: gravou, error } = await supabase.from('analise_setores').update({
     status: 'analisado',
     analisado_por: opts.usuario,
     analisado_em: agora,
@@ -105,14 +122,19 @@ export async function concluirAnaliseSetor(setor: SetorDaAnalise, solicitacao: O
     // concluir (de novo) recomeça o parecer: sem a marca de "editada" de uma conclusão anterior (07/10/2026)
     notas_editado_em: null,
     notas_editado_por: null,
-  }).eq('id', setor.id);
-
-  const { data: todos } = await supabase.from('analise_setores')
-    .select('status').eq('solicitacao_id', solicitacao.id);
-  const todosOk = (todos || []).every((s) => s.status === 'analisado');
-  if (todosOk) {
-    await supabase.from('analise_solicitacoes').update({ status: 'finalizada' }).eq('id', solicitacao.id);
+  }).eq('id', setor.id).eq('status', 'pendente').select('id');   // só a pendente: não passa por cima do parecer que outra pessoa gravou nesse meio-tempo
+  if (error || !gravou?.length) {
+    const comTexto = (frase: string, texto = 'O que você escreveu não foi gravado:') => new Error(frase + (notas ? `\n\n${texto}\n${notas}` : ''));
+    // pode ter valido mesmo assim: a resposta (desta vez ou da anterior) se perdeu na rede depois de gravar. Quem diz é o banco
+    const { data: agoraNoBanco, error: erroReler } = await supabase.from('analise_setores').select('status, analisado_por, notas').eq('id', setor.id);
+    const la = agoraNoBanco?.[0];
+    if (erroReler || !la) throw comTexto('Não foi possível saber se a análise foi concluída' + (error ? ': ' + explicarErroDoBanco(error) : '.') + ' Atualize a tela antes de tentar de novo.', 'O que você escreveu:');
+    const foiEla = la.status === 'analisado' && la.analisado_por === opts.usuario && (la.notas || null) === notas;
+    if (!foiEla) throw comTexto(error ? 'Não foi possível concluir a análise: ' + explicarErroDoBanco(error) : la.status === 'analisado' ? `Não foi possível concluir: ${la.analisado_por || 'outra pessoa'} já concluiu esta análise.` : 'Não foi possível concluir: esta análise foi cancelada.');
   }
+
+  const { todosOk, erro: erroFim } = await finalizarSeTodosConcluiram(solicitacao.id);
+  if (erroFim) alert('A análise do setor foi gravada, mas não foi possível conferir se a solicitação inteira terminou (' + explicarErroDoBanco(erroFim) + '). Se ela continuar "em andamento" com todos os setores prontos, reabra este setor em Análises e conclua de novo.');
 
   try {
     await supabase.from('analise_logs').insert([{
@@ -185,11 +207,21 @@ export async function contarAnalisesPendentesPorSetor(): Promise<Record<string, 
   return cont;
 }
 
+/** Reabrir apaga o parecer do setor no banco (ele fica no histórico). Só vale se o parecer ainda é o que a tela mostrava e se a solicitação não foi cancelada; senão lança erro, sem mudar nada. */
 export async function reabrirAnaliseSetor(setor: SetorDaAnalise) {
-  await supabase.from('analise_setores').update({
+  const { data: sol, error: erroLer } = await supabase.from('analise_solicitacoes').select('status').eq('id', setor.solicitacao_id!);
+  if (erroLer || !sol?.length) throw new Error('Não foi possível reabrir a análise' + (erroLer ? ': ' + explicarErroDoBanco(erroLer) : '.'));
+  if (sol[0].status === 'cancelada') throw new Error('Não foi possível reabrir: esta solicitação foi cancelada.');
+  let q = supabase.from('analise_setores').update({
     status: 'pendente', analisado_por: null, analisado_em: null, notas: null, notas_editado_em: null, notas_editado_por: null,
-  }).eq('id', setor.id);
-  await supabase.from('analise_solicitacoes').update({ status: 'em_andamento' }).eq('id', setor.solicitacao_id!);
+  }).eq('id', setor.id).eq('status', setor.status!);
+  q = setor.analisado_em ? q.eq('analisado_em', setor.analisado_em) : q.is('analisado_em', null);
+  q = setor.notas_editado_em ? q.eq('notas_editado_em', setor.notas_editado_em) : q.is('notas_editado_em', null);
+  const { data, error } = await q.select('id');
+  if (error) throw new Error('Não foi possível reabrir a análise: ' + explicarErroDoBanco(error));
+  if (!data?.length) throw new Error('Não foi possível reabrir: o parecer mudou depois que esta tela foi lida. Confira o de agora e reabra de novo.');
+  const { error: erroSol } = await supabase.from('analise_solicitacoes').update({ status: 'em_andamento' }).eq('id', setor.solicitacao_id!).neq('status', 'cancelada');
+  if (erroSol) alert('O setor foi reaberto, mas não foi possível pôr a solicitação de volta em andamento (' + explicarErroDoBanco(erroSol) + ').');
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -254,12 +286,11 @@ export function MarcaEditada({ setor }: { setor: SetorDaAnalise }) {
   );
 }
 
-/** Mostra o parecer (children) e, só para o autor da análise, o atalho discreto de editar. */
-export function ParecerEditavel({ setor, solicitacao, currentUser, onSaved, children }: {
-  setor: SetorDaAnalise; solicitacao: OrigemDaAnalise; currentUser: UsuarioLogado; onSaved?: () => void; children?: React.ReactNode;
+/** Mostra o parecer (children) e, só para o autor da análise, o atalho discreto de editar. O texto em edição mora em quem mostra a lista (`rascunho`): reler ou recolher não o perde. */
+export function ParecerEditavel({ setor, solicitacao, currentUser, onSaved, rascunho, children }: {
+  setor: SetorDaAnalise; solicitacao: OrigemDaAnalise; currentUser: UsuarioLogado; onSaved?: () => void; rascunho: Rascunho; children?: React.ReactNode;
 }) {
-  const [editando, setEditando] = useState(false);
-  const [texto, setTexto] = useState('');
+  const editando = rascunho.texto !== null, texto = rascunho.texto ?? '', setEscrito = rascunho.mudar;
   const [salvando, setSalvando] = useState(false);
   const pode = podeEditarParecerDaAnalise(currentUser, setor);
 
@@ -269,7 +300,7 @@ export function ParecerEditavel({ setor, solicitacao, currentUser, onSaved, chil
         {children}
         {pode && (
           <Botao variante="discreto" pequeno icone={mdiPencilOutline} className="acn-ana-editar"
-            onClick={() => { setTexto(setor.notas || ''); setEditando(true); }}
+            onClick={() => setEscrito(setor.notas || '')}
             title="Só quem fez esta análise pode editar o parecer">
             {setor.notas ? 'Editar parecer' : 'Adicionar observação'}
           </Botao>
@@ -280,22 +311,23 @@ export function ParecerEditavel({ setor, solicitacao, currentUser, onSaved, chil
 
   const igual = (texto.trim() || null) === (String(setor.notas || '').trim() || null);
   const salvar = async () => {
-    setSalvando(true);
+    setSalvando(true); rascunho.gravando(true);
     const r = await editarParecerAnalise(setor, solicitacao, texto, currentUser);
-    setSalvando(false);
+    setSalvando(false); rascunho.gravando(false);
     if (!r.ok) { alert(r.motivo); return; }
-    setEditando(false);
+    setEscrito(null);
     onSaved?.();
   };
   return (
-    <div className="acn-ana-edicao">
-      <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={4} autoFocus className="acn-input"
+    <div className="acn-ana-edicao" data-acn-nao-suja="">
+      <textarea value={texto} readOnly={salvando} onChange={e => setEscrito(e.target.value)} rows={4} autoFocus className="acn-input"
         aria-label="Editar o parecer da análise" />
       <div className="acn-ana-edicao-botoes">
-        <Botao variante="primario" pequeno onClick={salvar} disabled={salvando || igual}>
+        {/* com outro texto por gravar no painel, o "Salvar e fechar" do clique fora gravaria só este: a marca tira o atalho */}
+        <Botao variante="primario" pequeno onClick={salvar} disabled={salvando || igual} data-acn-parte={igual || rascunho.outros ? '' : undefined}>
           {salvando ? 'Salvando...' : 'Salvar'}
         </Botao>
-        <Botao pequeno onClick={() => setEditando(false)} disabled={salvando}>Cancelar</Botao>
+        <Botao pequeno onClick={() => setEscrito(null)} disabled={salvando}>Cancelar</Botao>
         <span className="acn-ajuda">O parecer fica marcado como editado.</span>
       </div>
     </div>
@@ -362,7 +394,12 @@ export function ModalSolicitarAnalise({
 
     // criar um registro por setor
     const rows = novos.map(s => ({ solicitacao_id: sol.id, setor: s, status: 'pendente' }));
-    await supabase.from('analise_setores').insert(rows);
+    const { data: gravados, error: erroSetores } = await supabase.from('analise_setores').insert(rows).select('id');
+    if (erroSetores || gravados?.length !== rows.length) {   // 27/12/2026: a janela fechava como se tivesse dado certo, e nenhum setor recebia o pedido
+      const { error: erroCancelar } = await supabase.from('analise_solicitacoes').update({ status: 'cancelada', cancelada_por: sol.criado_por, cancelada_em: new Date().toISOString(), motivo_cancelamento: 'Os setores não foram gravados: pedido refeito' }).eq('id', sol.id);
+      alert('Não foi possível pedir a análise: ' + (erroSetores ? explicarErroDoBanco(erroSetores) : 'nem todos os setores foram gravados.') + (erroCancelar ? ' Um pedido sem setor ficou na aba Análise: cancele-o por lá.' : ' Nada foi pedido, tente de novo.'));
+      setSalvando(false); return;
+    }
 
     setSalvando(false);
     onSaved?.();
@@ -444,7 +481,16 @@ export function AnaliseStatusPanel({ origemId, currentUser, onSolicitarNova }: {
   const [erro, setErro] = useState('');
   const [loading, setLoading] = useState(true);
   const [obsSetor, setObsSetor] = useState<Record<string, string>>({});
+  const { de, marca } = useRascunhos();   // o parecer em edição: concluir ou cancelar outro setor relê a lista e o apagava
   const [finalizando, setFinalizando] = useState<string|null>(null);
+  // outra pessoa reabriu o setor com o parecer dele em edição aqui: o texto passa para a caixa da observação, senão sumiria da tela e voltaria depois por cima do parecer novo
+  useEffect(() => {
+    solicitacoes.flatMap(s => s.analise_setores || []).filter(s => s.status === 'pendente' && de(s.id).texto !== null).forEach(s => {
+      const r = de(s.id);
+      if (r.mudou) setObsSetor(p => ({ ...p, [s.id]: [p[s.id], r.texto].map(t => (t || '').trim()).filter(Boolean).join('\n\n') }));
+      r.mudar(null);
+    });
+  }, [solicitacoes]);
 
   const load = useCallback(async (silencioso = false) => {
     if (!silencioso) setLoading(true);
@@ -474,10 +520,11 @@ export function AnaliseStatusPanel({ origemId, currentUser, onSolicitarNova }: {
     if (!await confirmar(`Concluir a análise do setor ${setor?.setor || ''}?`)) return;
     setFinalizando(setor.id);
     const usuario = currentUser?.nome || currentUser?.email || 'Sistema';
-    await concluirAnaliseSetor(setor, sol, { notas: obsSetor[setor.id], usuario });
+    try { await concluirAnaliseSetor(setor, sol, { notas: obsSetor[setor.id], usuario }); }
+    catch (e) { alert((e as Error).message); setFinalizando(null); load(true); return; }   // o texto escrito fica na caixa
     setFinalizando(null);
-    setObsSetor(p => { const n = { ...p }; delete n[setor.id]; return n; });
-    load();
+    setObsSetor(p => { const n = { ...p }; delete n[setor.id]; return n; }); de(setor.id).mudar(null);
+    load(true);
   };
 
   if (loading) return <div className="acn-vn acn-empty">Carregando...</div>;
@@ -485,10 +532,11 @@ export function AnaliseStatusPanel({ origemId, currentUser, onSolicitarNova }: {
   const ativas = solicitacoes.filter(s => s.status === 'em_andamento');
   const finalizadas = solicitacoes.filter(s => s.status === 'finalizada');
   const canceladas = solicitacoes.filter(s => s.status === 'cancelada');
-  const cancelar = async (sol: SolicitacaoDeAnalise) => { if (await cancelarSolicitacaoAnalise(sol, currentUser)) load(); };
+  const cancelar = async (sol: SolicitacaoDeAnalise) => { if (await cancelarSolicitacaoAnalise(sol, currentUser)) load(true); };
 
   return (
     <div className="acn-vn acn-van-painel">
+      {marca}
       <div className="acn-vn-cartao acn-van-pedir">
         <div><b>Solicitar Análise Técnica/Comercial</b><small>Demande a análise para os setores necessários.</small></div>
         <Botao variante="primario" icone={mdiPlus} onClick={onSolicitarNova}>Solicitar</Botao>
@@ -515,12 +563,12 @@ export function AnaliseStatusPanel({ origemId, currentUser, onSolicitarNova }: {
             {setores.map(s => (
               <LinhaDoSetor key={s.id} s={s}>
                 {s.status === 'analisado' ? (
-                  <ParecerEditavel setor={s} solicitacao={sol} currentUser={currentUser} onSaved={() => load(true)}>
+                  <ParecerEditavel setor={s} solicitacao={sol} currentUser={currentUser} rascunho={de(s.id, s.notas || '')} onSaved={() => load(true)}>
                     {s.notas && <p className="acn-van-parecer">{s.notas}</p>}
                   </ParecerEditavel>
-                ) : (
+                ) : s.status === 'cancelado' ? null : (
                   <div className="acn-van-obs">
-                    <textarea className="acn-input" rows={4} aria-label={'Observações da análise de ' + (SETOR_LABEL[s.setor] || s.setor)}
+                    <textarea className="acn-input" rows={4} readOnly={finalizando === s.id} aria-label={'Observações da análise de ' + (SETOR_LABEL[s.setor] || s.setor)}
                       value={obsSetor[s.id] || ''}
                       onChange={e => setObsSetor(p => ({ ...p, [s.id]: e.target.value }))}
                       placeholder="Observações da análise (opcional)..." />
@@ -543,7 +591,7 @@ export function AnaliseStatusPanel({ origemId, currentUser, onSolicitarNova }: {
               <header><small>Solicitado por {sol.criado_por} · {fmtDT(sol.criado_em)}</small></header>
               {(sol.analise_setores || []).map(s => (
                 <LinhaDoSetor key={s.id} s={s} feito>
-                  <ParecerEditavel setor={s} solicitacao={sol} currentUser={currentUser} onSaved={() => load(true)}>
+                  <ParecerEditavel setor={s} solicitacao={sol} currentUser={currentUser} rascunho={de(s.id, s.notas || '')} onSaved={() => load(true)}>
                     {s.notas ? <p className="acn-van-parecer">{s.notas}</p> : <p className="acn-van-sem">Este setor concluiu sem escrever observação.</p>}
                   </ParecerEditavel>
                 </LinhaDoSetor>
@@ -582,7 +630,7 @@ function LinhaDoSetor({ s, feito = s.status === 'analisado', children }: { s: Se
     <div className="acn-van-setor">
       <div className="acn-van-setor-cab">
         <b>{SETOR_LABEL[s.setor] || s.setor}</b>
-        <SeloVn tom={feito ? 'bom' : 'atencao'} icone={feito ? undefined : mdiTimerSand}>{feito ? 'Analisado' : 'Pendente'}</SeloVn>
+        <SeloVn tom={feito ? 'bom' : s.status === 'cancelado' ? 'neutro' : 'atencao'} icone={feito ? undefined : s.status === 'cancelado' ? mdiCancel : mdiTimerSand}>{feito ? 'Analisado' : s.status === 'cancelado' ? 'Cancelado' : 'Pendente'}</SeloVn>
         {feito && (a.quem || a.quando) && <small>{[a.quem && 'por ' + a.quem, a.quando && fmtDT(a.quando)].filter(Boolean).join(' · ')}</small>}
         {feito && <MarcaEditada setor={s} />}
       </div>
@@ -672,7 +720,8 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem, onCon
     const nota = notas[item.id] || item.notas || null;
     const sol = item.analise_solicitacoes;
     if (sol) {
-      await concluirAnaliseSetor(item, sol, { notas: nota, usuario: currentUser?.nome || currentUser?.email || 'Sistema' });
+      try { await concluirAnaliseSetor(item, sol, { notas: nota, usuario: currentUser?.nome || currentUser?.email || 'Sistema' }); }
+      catch (e) { alert((e as Error).message); }
     }
     setAprovando(null);
     load();
@@ -792,7 +841,7 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem, onCon
 
                         <section className="acn-van-bloco">
                           <h3>Notas / Observações</h3>
-                          <textarea className="acn-input" rows={3} aria-label="Notas da análise"
+                          <textarea className="acn-input" rows={3} aria-label="Notas da análise" readOnly={aprovando===item.id}
                             value={notas[item.id] ?? (item.notas || '')}
                             onChange={e => setNotas(n => ({ ...n, [item.id]: e.target.value }))}
                             placeholder="Adicione observações da sua análise..." />

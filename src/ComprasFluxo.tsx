@@ -47,6 +47,7 @@ import { ParteVn, SeloVn } from './VisualNovo';
 import { JanelaVn } from './VisualNovoJanela';
 import { podeDescartarJanela } from './JanelaFecharFora';
 import { GavetaVn } from './VisualNovoPaineis';
+import { TextosSemCaixa, useRascunhos, type Rascunho } from './TextosPorGravar';
 import { confirmar } from './Feedback';
 import { ItensDemandaEditor, ItensDemandaView, itemVazio, itensPreenchidos, enderecoDoLink } from './DemandaItens';
 import Linkify from './Linkify';
@@ -54,7 +55,7 @@ import { CentroCustoSelect, fetchCentrosCusto } from './CentroCustoShared';
 import { AvisoSaldoCentro } from './CentroCustoUso';
 import { FormacoesDoPedidoDeCompra } from './FormacaoOrdensCompra';
 import { lerPagamentoDoPedido, oQueFazerComOPagamento, voltarPagamentoParaAguardar } from './PagamentoDaCompra';
-import { entregasPlanejadas, erroDasDatas, reabrirEntregasDoPedido, fornecedoresJaRecebidos, entregasDoPedido, abertasDoPedido, lerEntregas, chaveDaEntrega, marcarAvisoDaEntrega, registrarPosicaoDaEntrega } from './ComprasEntregas';
+import { entregasPlanejadas, erroDasDatas, reabrirEntregasDoPedido, fornecedoresJaRecebidos, entregasDoPedido, abertasDoPedido, lerEntregas, marcarAvisoDaEntrega, registrarPosicaoDaEntrega } from './ComprasEntregas';
 import { mdiPaperclip, mdiTrashCanOutline, mdiUpload, mdiClose, mdiBellOutline, mdiCartOutline, mdiOpenInNew } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { PedidoCompra } from './PedidoCompraTipo';
@@ -1033,7 +1034,7 @@ export function calcularAlertasCompras(pedidos: Livre[], agora = new Date(), lin
     const ultima = p.ultima_movimentacao_em || p.data_atualizacao || p.data_criacao;
     if (LIMITE_HORAS[st] != null) {
       const h = horasUteis(ultima, agora);
-      if (h >= LIMITE_HORAS[st]) alertas.push({ tipo: 'parado', pedido: p, horas: h, limite: LIMITE_HORAS[st] });
+      if (h >= LIMITE_HORAS[st]) alertas.push({ tipo: 'parado', chave: p.id + 'parado', pedido: p, horas: h, limite: LIMITE_HORAS[st] });
     } else if (st === 'Comprado' && !(ehColeta(p) && p.coletado_em)) {   // coleta já feita: a mercadoria está aqui, não há o que cobrar do fornecedor
       const todas = entregasDoPedido(p as PedidoCompra, linhasEntregas);
       const varias = todas.length > 1;
@@ -1047,7 +1048,8 @@ export function calcularAlertasCompras(pedidos: Livre[], agora = new Date(), lin
         // sem posição desde que o prazo venceu, ou última posição com mais de 24h úteis
         if (porEntrega && !refDt || refDt && (refDt < fimPrazo || horasUteis(refDt, agora) >= 24)) {
           const dias = Math.floor((new Date(hojeISO + 'T12:00:00').getTime() - new Date(prazo + 'T12:00:00').getTime()) / 86400000);
-          alertas.push({ tipo: 'entrega', pedido: p, entrega: e, todas, varias, dias, coleta: ehColeta(p) });
+          // `chave` = a do cartão e a do texto escrito nele. Sem o id da linha da entrega: registrar a posição de UM fornecedor cria as linhas de todos, e a chave dos outros mudaria com o texto dentro
+          alertas.push({ tipo: 'entrega', chave: `${p.id}entrega${e.cotacao_id || ''}|${e.fornecedor}`, pedido: p, entrega: e, todas, varias, dias, coleta: ehColeta(p) });
         }
       }
     }
@@ -1127,23 +1129,25 @@ export async function registrarJustificativa(alerta: Livre, texto: string, user:
   return registrarHistorico(p.id, { tipo: 'parado', de: p.status_compra, para: p.status_compra, motivo: texto, dados: { horas_uteis_parado: Math.round(alerta.horas) } }, user);
 }
 
-function CartaoAlerta({ alerta, currentUser, onRespondido, compacto = false }: { alerta: Livre; currentUser: UsuarioLogado; onRespondido: () => unknown; compacto?: boolean }) {
-  const [texto, setTexto] = useState('');
+/** `rascunho` = quem guarda o texto é o painel de Avisos, que pergunta antes de fechar; na janela obrigatória, que não fecha, ele fica no próprio cartão. */
+function CartaoAlerta({ alerta, currentUser, onRespondido, compacto = false, rascunho }: { alerta: Livre; currentUser: UsuarioLogado; onRespondido: () => unknown; compacto?: boolean; rascunho?: Rascunho }) {
+  const [local, setLocal] = useState('');
+  const texto = rascunho ? rascunho.texto || '' : local, setTexto = rascunho ? rascunho.mudar : setLocal;
   const [salvando, setSalvando] = useState(false);
   const umaVez = useUmaVez();
   const p = alerta.pedido;
   const entrega = alerta.tipo === 'entrega';
   const salvar = umaVez(async () => {
     if (!texto.trim()) { alert(entrega ? (alerta.coleta ? 'Informe a posição da coleta.' : 'Informe a posição da entrega.') : 'Informe o motivo de estar parada.'); return; }
-    setSalvando(true);
+    setSalvando(true); rascunho?.gravando(true);
     const gravou = await registrarJustificativa(alerta, texto.trim(), currentUser);
-    setSalvando(false);
-    if (!gravou) { alert('Não foi possível registrar. O texto continua aí — tente de novo.'); return; }   // 7.58: limpava o texto e fechava como se tivesse registrado
+    setSalvando(false); rascunho?.gravando(false);
+    if (!gravou) { alert('Não foi possível registrar. Tente de novo.\n\nO que você escreveu não foi gravado:\n' + texto.trim()); return; }   // 7.58: limpava o texto e fechava como se tivesse registrado
     setTexto('');
     onRespondido?.();
   });
   return (
-    <div className={'acn-flx-alerta ' + (entrega ? 'entrega' : 'parada')}>
+    <div className={'acn-flx-alerta ' + (entrega ? 'entrega' : 'parada')} data-acn-nao-suja={rascunho ? '' : undefined}>
       <div className="acn-flx-alerta-topo">
         <strong>{p.numero_pedido}</strong>
         <SeloVn tom={entrega ? 'ruim' : 'atencao'}>{entrega ? `${alerta.coleta ? 'Coleta atrasada' : 'Entrega atrasada'} · ${alerta.dias} d` : `${p.status_compra} · parada há ${horasTexto(alerta.horas)} úteis`}</SeloVn>
@@ -1157,7 +1161,7 @@ function CartaoAlerta({ alerta, currentUser, onRespondido, compacto = false }: {
       </small>
       <textarea className="acn-input acn-flx-alerta-texto" rows={compacto ? 2 : 2}
         placeholder={entrega ? (alerta.coleta ? 'Posição: o que aconteceu com a coleta e qual o novo dia *' : 'Posição: o que aconteceu com a entrega e qual a nova previsão *') : p.status_compra === 'Aprovado' ? 'Por que a compra ainda não foi efetivada? *' : 'Por que está parada? *'}
-        value={texto} onChange={e => setTexto(e.target.value)} aria-label="Justificativa" />
+        value={texto} readOnly={salvando} onChange={e => setTexto(e.target.value)} aria-label="Justificativa" />
       <div className="acn-flx-alerta-acoes">
         <Botao pequeno variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : entrega ? 'Registrar posição' : 'Registrar motivo'}</Botao>
       </div>
@@ -1169,6 +1173,8 @@ function CartaoAlerta({ alerta, currentUser, onRespondido, compacto = false }: {
 export function AlertasComprasPanel({ currentUser, onClose, onCountChange, onAbrirCompras, onAvisosOp, qtdAvisosOp = 0 }: { currentUser: UsuarioLogado; onClose: () => void; onCountChange?: (n: number) => void; onAbrirCompras?: () => void; onAvisosOp?: () => void; qtdAvisosOp?: number }) {
   const [alertas, setAlertas] = useState<Livre[] | null>(null);
   const [erroLeitura, setErroLeitura] = useState('');
+  const { de, semCaixa, marca, podeSair } = useRascunhos();   // 27/12/2026: o ✕ e os dois atalhos perguntam antes de perder a posição ou o motivo escrito
+  const saindo = (sair: () => void) => async () => { if (await podeSair()) sair(); };
   const carregar = useCallback(async () => {
     try {
       const todos = await carregarAlertasCompras();
@@ -1183,15 +1189,17 @@ export function AlertasComprasPanel({ currentUser, onClose, onCountChange, onAbr
   const parados = (alertas || []).filter(a => a.tipo === 'parado');
   const entregas = (alertas || []).filter(a => a.tipo === 'entrega');
   return (
-    <GavetaVn titulo="Avisos de Compras" icone={mdiCartOutline} className="acn-gav-avisos" onFechar={onClose}
+    <GavetaVn titulo="Avisos de Compras" icone={mdiCartOutline} className="acn-gav-avisos" onFechar={saindo(onClose)}
       sub={alertas === null ? 'Carregando…' : alertas.length ? `${alertas.length} requisição(ões) precisam de resposta` : 'Nada parado nem atrasado'}
       acoes={(onAvisosOp || onAbrirCompras) && (
         <>
           {/* 17/11/2026: o painel Avisos agora também traz as datas do calendário (saíram de Menções); Compras passa a chegar a ele por aqui */}
-          {onAvisosOp && <Botao pequeno icone={mdiBellOutline} onClick={onAvisosOp}>Datas e avisos de OP{qtdAvisosOp ? ` (${qtdAvisosOp})` : ''}</Botao>}
-          {onAbrirCompras && <Botao pequeno icone={mdiOpenInNew} onClick={onAbrirCompras}>Abrir Compras</Botao>}
+          {onAvisosOp && <Botao pequeno icone={mdiBellOutline} onClick={saindo(onAvisosOp)}>Datas e avisos de OP{qtdAvisosOp ? ` (${qtdAvisosOp})` : ''}</Botao>}
+          {onAbrirCompras && <Botao pequeno icone={mdiOpenInNew} onClick={saindo(onAbrirCompras)}>Abrir Compras</Botao>}
         </>
       )}>
+          {marca}
+          {!erroLeitura && alertas && <TextosSemCaixa textos={semCaixa(c => alertas.some(a => a.chave === c))} de={de} />}
           {erroLeitura && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler os avisos ({erroLeitura}). Isso não quer dizer que não haja requisição parada ou atrasada.</Faixa>}
           {alertas !== null && alertas.length === 0 && !erroLeitura && (
             <div className="acn-gav-vazio">
@@ -1200,9 +1208,9 @@ export function AlertasComprasPanel({ currentUser, onClose, onCountChange, onAbr
             </div>
           )}
           {parados.length > 0 && <ParteVn titulo="Paradas — motivo obrigatório" />}
-          {parados.map(a => <CartaoAlerta key={a.pedido.id + a.tipo} alerta={a} currentUser={currentUser} onRespondido={carregar} />)}
+          {parados.map(a => <CartaoAlerta key={a.chave} alerta={a} currentUser={currentUser} onRespondido={carregar} rascunho={de(a.chave, '', a.pedido.numero_pedido)} />)}
           {entregas.length > 0 && <ParteVn titulo="Entregas atrasadas — posição" />}
-          {entregas.map(a => <CartaoAlerta key={a.pedido.id + a.tipo + (a.entrega ? chaveDaEntrega(a.entrega) : '')} alerta={a} currentUser={currentUser} onRespondido={carregar} />)}
+          {entregas.map(a => <CartaoAlerta key={a.chave} alerta={a} currentUser={currentUser} onRespondido={carregar} rascunho={de(a.chave, '', a.pedido.numero_pedido + (a.varias ? ' · ' + a.entrega.fornecedor : ''))} />)}
     </GavetaVn>
   );
 }

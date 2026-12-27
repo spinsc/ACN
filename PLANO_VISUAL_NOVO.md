@@ -186,10 +186,17 @@ O quadro traz os arquivos principais; a lista inteira de cada tela sai do `arqui
 - Menções: o ✕, o clique fora e a ida ao registro perguntam antes de perder a resposta escrita.
 - PDF das comissões: os avisos saíam com as letras espaçadas e passavam da borda da folha (sinais que a letra do PDF não tem).
 
-**Achados na revisão desses quatro, ainda NÃO corrigidos, para o Matheus decidir:**
+**Corrigidos em 27/12/2026, a pedido do Matheus (Análises e Avisos de Compras):**
 
-- Análises: o ✕ e o "Abrir no CRM / Abrir Licitações" fecham o painel e perdem a observação ou o parecer escrito, sem perguntar; e, depois de concluir um setor com observação, o clique fora diz que o texto "ainda não foi gravado", com ele já gravado.
-- Avisos de Compras: o ✕ e os dois atalhos do alto perdem a posição da entrega ou o motivo escrito, sem perguntar.
+- Análises e Avisos de Compras: o ✕, os atalhos do painel e o clique fora perguntam antes de perder um texto escrito, e não dizem mais "não foi gravado" do que já foi. Texto cujo cartão saiu da lista (outra pessoa concluiu, cancelou ou recebeu) fica numa faixa vermelha, para copiar ou descartar.
+- Análises (painel, card, licitação e quadro do setor): conclusão recusada pelo banco avisa e guarda o texto (no card ele era apagado calado); ninguém passa por cima do que outra pessoa já concluiu; a solicitação não é mais dada por finalizada quando a leitura dos outros setores falha.
+- Análises: reabrir o próprio parecer o devolve para a caixa; reabrir o de outra pessoa pergunta antes de apagá-lo; parecer que mudou depois de a tela ser lida, ou solicitação cancelada, não reabre.
+- Pedir análise: se os setores não forem gravados, o pedido é desfeito e a janela avisa (antes fechava como se tivesse dado certo e nenhum setor recebia).
+
+**Achados nessa revisão, ainda NÃO corrigidos, para o Matheus decidir:**
+
+- Card do Comercial e janela da licitação: o ✕ fecha sem perguntar, com qualquer campo mudado e não salvo.
+- Qualquer tela: quando uma pergunta aparece com o cursor ainda dentro de uma caixa de texto, depois de responder é preciso clicar de novo na caixa para continuar digitando (`devolverFoco`, `Feedback.tsx`).
 
 ## 7. Decisões tomadas sozinho (para o usuário rever)
 
