@@ -1,0 +1,11 @@
+{
+  "id": "pcp",
+  "setor": "PCP",
+  "titulo": "Manual do PCP",
+  "descricao": "Passo a passo da tela PCP, com fotos: a triagem por prazo, montar a lista de material, liberar o kiting e a produção, o que volta, falta e pendências, reposição, Serralheria e pedido de desenvolvimento.",
+  "ordem": 10,
+  "atualizadoEm": "2026-12-27",
+  "mudancas": [
+    { "data": "2026-12-27", "texto": "Manual criado, com 21 fotos de dados inventados: a triagem, a montagem da lista de material, as liberações, o que volta ao PCP e a reposição." }
+  ]
+}
