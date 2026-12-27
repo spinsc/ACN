@@ -1,9 +1,8 @@
 // RH — relatórios personalizados (pedido do usuário em 05/11/2026). As regras estão em RelatorioRhModelo.ts; aqui só a tela: modelos prontos, filtros, colunas, grupos, ordem, tabela,
 // impressão e planilha (CSV). Tudo sobre as pessoas que a tela do RH já leu (ativas e desligadas): nenhuma leitura nova ao banco.
 import React, { useEffect, useMemo, useState } from 'react';
-import Icone from './Icone';
 import { Botao, Chips, ChipsMultiplos, Faixa, hojeISO } from './Interface';
-import { mdiFileChartOutline, mdiPrinterOutline, mdiDownload, mdiChevronDown, mdiChevronRight, mdiSortAscending, mdiSortDescending, mdiRestore } from '@mdi/js';
+import { mdiPrinterOutline, mdiDownload, mdiSortAscending, mdiSortDescending, mdiRestore } from '@mdi/js';
 import {
   COLUNAS, colunaPorId, FILTROS_VAZIOS, MODELOS, AGRUPAMENTOS, filtrarPessoas, ordenarPessoas, agruparPessoas, paraCsv, nomeDoMes,
 } from './RelatorioRhModelo';
@@ -16,13 +15,12 @@ const ehColunaDePonto = (id: string) => id.startsWith('ponto_');
 const unicos = (lista: string[]) => [...new Set(lista.filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR'));
 
 export default function RelatorioPersonalizadoRH({ funcionarios, desligados, departamentos }: { funcionarios: Livre[]; desligados: Livre[]; departamentos: Livre[] }) {
-  const [aberto, setAberto] = useState(false);
   const [modeloId, setModeloId] = useState(MODELO_INICIAL.id);
   const [cfg, setCfg] = useState(() => MODELO_INICIAL.config());
   const hoje = hojeISO();
 
   // Ponto do mês (P3, 25/11/2026): as colunas de ponto leem `ponto_totais` do mês escolhido, e só para quem pode ver o ponto de todos (RH, Admin e gerentes);
-  // quem não pode nem vê o modelo nem as colunas. A leitura só acontece com o relatório aberto e com alguma coluna de ponto escolhida.
+  // quem não pode nem vê o modelo nem as colunas. A leitura só acontece com esta parte aberta e com alguma coluna de ponto escolhida.
   const [podePonto, setPodePonto] = useState(false);
   const [mesesPonto, setMesesPonto] = useState<string[]>([]);
   const [mesPonto, setMesPonto] = useState(primeiroDiaDoMes(hoje));
@@ -31,7 +29,6 @@ export default function RelatorioPersonalizadoRH({ funcionarios, desligados, dep
   const [lendoPonto, setLendoPonto] = useState(false);
   const usaPonto = cfg.colunas.some(ehColunaDePonto);
   useEffect(() => {
-    if (!aberto) return;
     let vivo = true;
     (async () => {
       const [p, m] = await Promise.all([lerPermissoes(), lerMesesComDados()]);
@@ -39,9 +36,9 @@ export default function RelatorioPersonalizadoRH({ funcionarios, desligados, dep
       setPodePonto(p.verTodos === true); setMesesPonto(m.dados);
     })();
     return () => { vivo = false; };
-  }, [aberto]);
+  }, []);
   useEffect(() => {
-    if (!aberto || !podePonto || !usaPonto) return;
+    if (!podePonto || !usaPonto) return;
     let vivo = true;
     setLendoPonto(true); setErroPonto('');
     (async () => {
@@ -52,7 +49,7 @@ export default function RelatorioPersonalizadoRH({ funcionarios, desligados, dep
       setTotaisPonto(new Map((r.dados || []).map((x) => [String(x.rh_id), x.valores])));
     })();
     return () => { vivo = false; };
-  }, [aberto, podePonto, usaPonto, mesPonto]);
+  }, [podePonto, usaPonto, mesPonto]);
 
   const base = useMemo(() => {
     const visto = new Set<string>();
@@ -124,15 +121,7 @@ export default function RelatorioPersonalizadoRH({ funcionarios, desligados, dep
   const f = cfg.filtros;
   const mesesOpc = Array.from({ length: 12 }, (_, i) => i + 1);
   return (
-    <div className={'sec-card' + (aberto ? '' : ' sec-collapsed')} data-teste="rh-relatorio-personalizado">
-      <div className="sec-hdr no-collapse" onClick={() => setAberto(a => !a)}>
-        <span className="acn-cab-titulo"><Icone path={mdiFileChartOutline} size={16} /> Relatórios personalizados</span>
-        <div className="acn-cab-filtros" onClick={e => e.stopPropagation()}>
-          <Botao pequeno variante="discreto" icone={aberto ? mdiChevronDown : mdiChevronRight} aria-label={aberto ? 'Recolher' : 'Abrir'} onClick={() => setAberto(a => !a)} />
-        </div>
-      </div>
-      {aberto && (
-        <div className="sec-body acn-rhrel">
+    <div className="acn-rhrel" data-teste="rh-relatorio-personalizado">
           <Chips rotulo="Modelo de relatório" ativo={modeloId} onChange={aplicarModelo} itens={modelosVisiveis.map(m => ({ id: m.id, rotulo: m.rotulo, titulo: m.ajuda }))} />
           <div className="acn-ajuda">{modelo ? modelo.ajuda : 'Relatório montado por você: mude os filtros, as colunas, os grupos e a ordem abaixo. Escolha um modelo para voltar ao começo.'}</div>
 
@@ -213,9 +202,9 @@ export default function RelatorioPersonalizadoRH({ funcionarios, desligados, dep
             <strong data-teste="rh-rel-total">{lista.length} {lista.length === 1 ? 'pessoa' : 'pessoas'}</strong>
             <span className="acn-ajuda">{descricaoDosFiltros()}</span>
             <span className="acn-rhrel-espaco" />
-            <Botao pequeno variante="discreto" icone={mdiRestore} onClick={() => aplicarModelo(modeloId || MODELO_INICIAL.id)} title="Volta ao modelo escolhido, ou ao primeiro se você já mexeu em tudo">Refazer do modelo</Botao>
-            <Botao pequeno icone={mdiDownload} disabled={!lista.length || !colunas.length} onClick={baixarCsv} title="Baixa uma planilha que o Excel abre direto">Planilha (CSV)</Botao>
-            <Botao pequeno variante="primario" icone={mdiPrinterOutline} disabled={!lista.length || !colunas.length} onClick={imprimir}>Imprimir</Botao>
+            <Botao variante="discreto" icone={mdiRestore} onClick={() => aplicarModelo(modeloId || MODELO_INICIAL.id)} title="Volta ao modelo escolhido, ou ao primeiro se você já mexeu em tudo">Refazer do modelo</Botao>
+            <Botao icone={mdiDownload} disabled={!lista.length || !colunas.length} onClick={baixarCsv} title="Baixa uma planilha que o Excel abre direto">Planilha (CSV)</Botao>
+            <Botao variante="primario" icone={mdiPrinterOutline} disabled={!lista.length || !colunas.length} onClick={imprimir}>Imprimir</Botao>
           </div>
 
           {semNascimento > 0 && <Faixa tom="erro">{semNascimento} {semNascimento === 1 ? 'pessoa ficou' : 'pessoas ficaram'} de fora porque {semNascimento === 1 ? 'não tem' : 'não têm'} a data de nascimento cadastrada. Preencha na ficha do colaborador para entrar no relatório.</Faixa>}
@@ -239,8 +228,6 @@ export default function RelatorioPersonalizadoRH({ funcionarios, desligados, dep
               </table>
             </div>
           )}
-        </div>
-      )}
     </div>
   );
 }
