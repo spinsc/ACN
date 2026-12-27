@@ -38,7 +38,7 @@ const gravou = (t, m, r) => t.gravacoes.filter(g => g.metodo === m && r.test(g.u
 async function visao() {
   const t = await abrirEm('/telecom'), { p } = t;
   try {
-    await foto(p, 'visao'); confere('cinco abas, com a contagem de quem separa e instala', (await textos(p, ABA)).join('|') === 'Visão geral|Vendas|Separação e envio 3|Instalação 3|Campo', await textos(p, ABA));
+    await foto(p, 'visao'); confere('seis abas, com a contagem de quem separa e instala', (await textos(p, ABA)).join('|') === 'Visão geral|Vendas|Separação e envio 3|Instalação 3|Campo|Locação', await textos(p, ABA));
     confere('um cartão por etapa, sem o de retrabalho vazio', (await textos(p, KPI)).join('|') === '1 Com o PCP|2 Para separar|1 Para embalar e enviar|0 Parte pronta, espera o outro setor|1 Kit pronto, com o PCP|2 Para instalar|1 Em instalação', await textos(p, KPI));
     confere('abre em lista, com as oito OPs em grupos por etapa', (await textos(p, ITEM)).length === 8 && /Para separar · 2/i.test(await texto(p, '.acn-tel .acn-vn-grupo')), await textos(p, '.acn-vn-grupo'));
     confere('a lista diz o prazo', /A902\.2612.*Atrasada 3 dias/.test(await texto(p, ITEM)) && /A903\.2612.*Vence hoje/.test(await texto(p, ITEM)) && /A907\.2612.*Sem prazo/.test(await texto(p, ITEM)), await textos(p, ITEM));
