@@ -5,218 +5,64 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Portal do Cliente — ACN Sinal Verde</title>
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      background: #f0fdf4;
-      color: #1e293b;
-      min-height: 100vh;
-    }
+/* Visual novo (etapa 29, 27/12/2026): as cores do sistema, escritas aqui porque a página é aberta sozinha, pelo link ou pela etiqueta. Sempre no claro. */
+  :root { --trilho:#10342c; --acao:#0f5f78; --acao-forte:#0b4c61; --fundo:#f3f4f6; --folha:#fff; --tinta:#14222b; --texto:#2f3f49; --apagado:#52606b; --linha:#d8e0e5; --borda:#9fb0ba;
+    --ruim:#9c1b18; --ruim-fundo:#fbe3e2; --ruim-borda:#b3221f; --atencao:#4a3200; --atencao-fundo:#ffe4a3; --bom:#135c32; --bom-fundo:#dcf0e4; --bom-borda:#2e8b57; --neutro:#2f3f49; --neutro-fundo:#e8edf0; }
+  *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size:15px; line-height:1.4; background:var(--fundo); color:var(--texto); min-height:100vh; }
+  button, input, textarea { font:inherit; }
+  a:focus-visible, button:focus-visible, input:focus, textarea:focus { outline:none; box-shadow:0 0 0 3px rgba(15,95,120,.38); }
+  .ico { width:24px; height:24px; flex:none; fill:currentColor; }
+  .badge { display:inline-flex; align-items:center; gap:7px; padding:5px 12px; border-radius:6px; font-size:14px; font-weight:700; background:var(--neutro-fundo); color:var(--neutro); }
+  .badge::before { content:'–'; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; background:var(--neutro); color:#fff; font-size:12px; line-height:1; }
+  .badge-ok { background:var(--bom-fundo); color:var(--bom); } .badge-ok::before { content:'✓'; background:var(--bom); }
+  .badge-exp { background:var(--ruim-fundo); color:var(--ruim); } .badge-exp::before { content:'!'; background:var(--ruim); }
 
-    /* ── Header ── */
-    #header {
-      background: linear-gradient(135deg, #14532d 0%, #16a34a 100%);
-      padding: 16px 20px;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      box-shadow: 0 2px 8px #0003;
-    }
-    #logo-img { width: 48px; height: 48px; border-radius: 8px; object-fit: contain; background: #fff; padding: 4px; }
-    #logo-txt { color: #fff; font-size: 18px; font-weight: 800; }
-    #logo-sub { color: #bbf7d0; font-size: 11px; margin-top: 2px; }
+  .s-aberto { background:var(--atencao-fundo); color:var(--atencao); } .s-em { background:#e7f2f5; color:var(--acao-forte); } .s-concluido { background:var(--bom-fundo); color:var(--bom); } .s-cancelado { background:var(--neutro-fundo); color:var(--neutro); }
+  .status-badge { flex:none; padding:3px 9px; border-radius:6px; font-size:13px; font-weight:700; }
 
-    /* ── Container ── */
-    .container { max-width: 520px; margin: 0 auto; padding: 20px 16px 40px; }
-
-    /* ── Loading / Error ── */
-    #loading, #error {
-      text-align: center;
-      padding: 60px 20px;
-    }
-    #loading { color: #16a34a; font-size: 15px; font-weight: 600; }
-    .spinner {
-      width: 36px; height: 36px;
-      border: 4px solid #bbf7d0;
-      border-top-color: #16a34a;
-      border-radius: 50%;
-      animation: spin .8s linear infinite;
-      margin: 0 auto 16px;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    #error { color: #dc2626; }
-    #error h2 { font-size: 20px; margin-bottom: 8px; }
-    #error p { font-size: 14px; color: #64748b; }
-
-    /* ── Card veículo ── */
-    .card {
-      background: #fff;
-      border-radius: 12px;
-      box-shadow: 0 2px 12px #0001;
-      margin-bottom: 16px;
-      overflow: hidden;
-    }
-    .card-header {
-      background: #14532d;
-      padding: 14px 16px;
-      color: #fff;
-    }
-    .card-header .label { font-size: 9px; font-weight: 700; color: #86efac; text-transform: uppercase; letter-spacing: .6px; }
-    .card-header .titulo { font-size: 16px; font-weight: 800; margin-top: 2px; }
-    .card-header .sub { font-size: 11px; color: #bbf7d0; margin-top: 2px; }
-    .card-body { padding: 14px 16px; }
-
-    /* ── Garantia badge ── */
-    .badge {
-      display: inline-block;
-      border-radius: 20px;
-      padding: 3px 10px;
-      font-size: 10px;
-      font-weight: 700;
-    }
-    .badge-ok  { background: #dcfce7; color: #16a34a; border: 1px solid #86efac; }
-    .badge-exp { background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5; }
-    .badge-nd  { background: #f1f5f9; color: #94a3b8; border: 1px solid #e2e8f0; }
-
-    /* ── Grid info ── */
-    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-    .info-item label { display: block; font-size: 9px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 2px; }
-    .info-item span  { font-size: 12px; color: #1e293b; font-weight: 600; }
-
-    /* ── Botões de ação ── */
-    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-    .btn-acao {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 14px 8px;
-      border: none;
-      border-radius: 10px;
-      cursor: pointer;
-      font-size: 11px;
-      font-weight: 700;
-      text-decoration: none;
-      transition: opacity .15s, transform .1s;
-    }
-    .btn-acao:active { transform: scale(.97); opacity: .85; }
-    .btn-acao .icon { font-size: 22px; }
-    .btn-verde  { background: #dcfce7; color: #16a34a; }
-    .btn-roxo   { background: #ede9fe; color: #7c3aed; }
-    .btn-azul   { background: #dbeafe; color: #1e40af; }
-    .btn-cinza  { background: #f1f5f9; color: #475569; }
-
-    /* ── Seção chamados ── */
-    .section-title {
-      font-size: 13px;
-      font-weight: 800;
-      color: #1e293b;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .chamado-card {
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 10px 12px;
-      margin-bottom: 8px;
-      background: #fff;
-    }
-    .chamado-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; }
-    .chamado-data { font-size: 9px; color: #94a3b8; }
-    .chamado-desc { font-size: 11px; color: #475569; }
-    .chamado-nota { font-size: 10px; color: #16a34a; margin-top: 4px; font-style: italic; }
-
-    .status-badge {
-      border-radius: 10px;
-      padding: 2px 8px;
-      font-size: 9px;
-      font-weight: 700;
-    }
-    .s-aberto   { background: #fee2e2; color: #dc2626; }
-    .s-em       { background: #fef9c3; color: #92400e; }
-    .s-concluido{ background: #dcfce7; color: #16a34a; }
-    .s-cancelado{ background: #f1f5f9; color: #64748b; }
-
-    .vazio { text-align: center; padding: 20px; color: #94a3b8; font-size: 12px; }
-
-    /* ── Modal chamado ── */
-    .modal-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: #0009;
-      z-index: 1000;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .modal-overlay.open { display: flex; }
-    .modal {
-      background: #fff;
-      border-radius: 12px;
-      width: 100%;
-      max-width: 460px;
-      max-height: 90vh;
-      overflow-y: auto;
-      box-shadow: 0 8px 32px #0004;
-    }
-    .modal-header {
-      background: #7c3aed;
-      padding: 14px 16px;
-      border-radius: 12px 12px 0 0;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .modal-header .titulo { color: #fff; font-weight: 800; font-size: 14px; }
-    .modal-header .sub    { color: #ede9fe; font-size: 10px; margin-top: 2px; }
-    .btn-fechar {
-      background: none;
-      border: none;
-      color: #fff;
-      font-size: 20px;
-      cursor: pointer;
-      line-height: 1;
-    }
-    .modal-body { padding: 16px; }
-
-    .campo { margin-bottom: 12px; }
-    .campo label { display: block; font-size: 10px; font-weight: 700; color: #475569; text-transform: uppercase; margin-bottom: 4px; }
-    .campo input, .campo textarea, .campo select {
-      width: 100%;
-      border: 1px solid #d1d5db;
-      border-radius: 6px;
-      padding: 8px 10px;
-      font-size: 12px;
-      outline: none;
-      font-family: inherit;
-    }
-    .campo input:focus, .campo textarea:focus { border-color: #7c3aed; }
-    .campo textarea { resize: vertical; min-height: 80px; }
-
-    .btn-enviar {
-      width: 100%;
-      background: #7c3aed;
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 12px;
-      font-size: 13px;
-      font-weight: 800;
-      cursor: pointer;
-      margin-top: 4px;
-    }
-    .btn-enviar:disabled { background: #a78bfa; cursor: not-allowed; }
-
-    .msg-ok  { background: #dcfce7; border: 1px solid #86efac; border-radius: 6px; padding: 10px 12px; color: #16a34a; font-size: 12px; font-weight: 700; margin-top: 10px; }
-    .msg-err { background: #fee2e2; border: 1px solid #fca5a5; border-radius: 6px; padding: 10px 12px; color: #dc2626; font-size: 12px; margin-top: 10px; }
-
-    /* ── Footer ── */
-    footer { text-align: center; color: #94a3b8; font-size: 10px; padding: 20px 0 10px; }
-  </style>
+  #header { display:flex; align-items:center; gap:14px; padding:16px 20px; background:var(--trilho); }
+  #logo-img { width:52px; height:52px; padding:4px; border-radius:8px; object-fit:contain; background:#fff; }
+  #logo-txt { color:#fff; font-size:20px; font-weight:700; line-height:1.2; overflow-wrap:anywhere; }
+  #logo-sub { color:#d5e4df; font-size:14px; }
+  .container { max-width:560px; margin:0 auto; padding:20px 16px 32px; }
+  #loading, #error { padding:60px 16px; text-align:center; }
+  #loading { font-weight:600; color:var(--acao-forte); }
+  .spinner { width:36px; height:36px; margin:0 auto 16px; border:4px solid var(--linha); border-top-color:var(--acao); border-radius:50%; animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion:reduce) { .spinner { animation-duration:3s; } }
+  #error { margin-top:16px; padding:28px 20px; border:2px solid var(--ruim-borda); border-radius:12px; background:var(--ruim-fundo); color:var(--ruim); }
+  #error .ico { width:32px; height:32px; } #error h2 { margin:4px 0 8px; font-size:20px; } #error p { color:var(--texto); }
+  .card { margin-bottom:16px; border:1px solid var(--linha); border-radius:12px; background:var(--folha); overflow:hidden; }
+  .card-header { padding:16px 18px 0; } .card-body { padding:14px 18px 18px; }
+  .card-header .label { font-size:13px; color:var(--apagado); }
+  .card-header .titulo { font-size:22px; font-weight:700; line-height:1.25; color:var(--tinta); overflow-wrap:anywhere; } .card-header .sub { overflow-wrap:anywhere; }
+  .situacao { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; } #v-placa { font-weight:700; color:var(--tinta); }
+  .info-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:16px; padding-top:14px; border-top:1px solid var(--linha); }
+  .info-item { min-width:0; } .info-item label { display:block; font-size:13px; color:var(--apagado); } .info-item span { font-weight:600; color:var(--tinta); overflow-wrap:anywhere; }
+  .btn-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:20px; }
+  .btn-acao { display:flex; align-items:center; justify-content:center; gap:9px; min-height:52px; padding:8px 12px; border:2px solid var(--acao); border-radius:8px; background:var(--folha); color:var(--acao); font-weight:700; text-align:center; text-decoration:none; cursor:pointer; }
+  .btn-acao:hover { background:#e7f2f5; } .btn-acao.principal { grid-column:1 / -1; background:var(--acao); color:#fff; } .btn-acao.principal:hover { background:var(--acao-forte); }
+  .btn-acao[style*="none"] + .btn-acao { grid-column:1 / -1; }
+  .section-title { margin:4px 0 12px; font-size:18px; font-weight:700; color:var(--tinta); }
+  .chamado-card { padding:12px 0; border-top:1px solid var(--linha); }
+  .chamado-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:6px; } .chamado-top > div { min-width:0; }
+  .chamado-nome { font-weight:700; color:var(--tinta); overflow-wrap:anywhere; } .chamado-data, .chamado-quem { font-size:13px; color:var(--apagado); }
+  .chamado-desc { overflow-wrap:anywhere; } .chamado-nota { margin-top:8px; padding:8px 12px; border-left:4px solid var(--acao); background:#f7f9fa; overflow-wrap:anywhere; } .chamado-quem { margin-top:4px; }
+  .vazio { padding:14px 0; color:var(--apagado); }
+  .modal-overlay { display:none; position:fixed; inset:0; z-index:1000; align-items:center; justify-content:center; padding:16px; background:rgba(12,24,30,.6); } .modal-overlay.open { display:flex; }
+  .modal { width:100%; max-width:480px; max-height:92vh; overflow-y:auto; border-radius:12px; background:var(--folha); }
+  .modal-header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:16px 18px; border-bottom:1px solid var(--linha); } .modal-header > div { min-width:0; }
+  .modal-header .titulo { font-size:20px; font-weight:700; line-height:1.25; color:var(--tinta); } .modal-header .sub { font-size:14px; color:var(--apagado); overflow-wrap:anywhere; }
+  .btn-fechar { display:grid; place-items:center; flex:none; width:44px; height:44px; margin:-6px -8px 0 0; border:0; border-radius:8px; background:none; color:var(--texto); cursor:pointer; } .btn-fechar:hover { background:var(--neutro-fundo); }
+  .modal-body { padding:18px; }
+  .campo { margin-bottom:16px; } .campo label { display:block; margin-bottom:6px; font-weight:600; color:var(--tinta); }
+  .campo input, .campo textarea { width:100%; min-height:48px; padding:11px 13px; border:1px solid var(--borda); border-radius:8px; background:#fff; color:var(--tinta); font-size:16px; }
+  .campo textarea { min-height:110px; resize:vertical; } ::placeholder { color:var(--apagado); opacity:1; }
+  .btn-enviar { width:100%; min-height:50px; padding:8px 16px; border:0; border-radius:8px; background:var(--acao); color:#fff; font-size:16px; font-weight:700; cursor:pointer; } .btn-enviar:hover { background:var(--acao-forte); } .btn-enviar:disabled { background:#e8edf0; color:var(--texto); cursor:progress; }
+  .msg-ok, .msg-err { margin-bottom:14px; padding:12px 14px; border:2px solid; border-radius:8px; font-weight:600; } .msg-ok { border-color:var(--bom-borda); background:var(--bom-fundo); color:var(--bom); } .msg-err { border-color:var(--ruim-borda); background:var(--ruim-fundo); color:var(--ruim); }
+  footer { padding:8px 16px 24px; text-align:center; font-size:13px; color:var(--apagado); }
+</style>
 </head>
 <body>
 
@@ -237,7 +83,8 @@
   </div>
 
   <div id="error" style="display:none">
-    <h2>🔒 Link inválido</h2>
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17,7H13V8.9H17C18.71,8.9 20.1,10.29 20.1,12C20.1,13.43 19.12,14.63 17.79,15L19.25,16.44C20.88,15.61 22,13.95 22,12A5,5 0 0,0 17,7M16,11H13.81L15.81,13H16V11M2,4.27L5.11,7.38C3.29,8.12 2,9.91 2,12A5,5 0 0,0 7,17H11V15.1H7C5.29,15.1 3.9,13.71 3.9,12C3.9,10.41 5.11,9.1 6.66,8.93L8.73,11H8V13H10.73L13,15.27V17H14.73L18.74,21L20,19.74L3.27,3L2,4.27Z"/></svg>
+    <h2>Link inválido</h2>
     <p>Este link não corresponde a nenhum veículo cadastrado ou pode ter expirado.<br>
     Entre em contato com a empresa para obter um novo link de acesso.</p>
   </div>
@@ -252,9 +99,9 @@
         <div class="sub" id="v-orgao">—</div>
       </div>
       <div class="card-body">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div class="situacao">
           <span id="badge-garantia" class="badge badge-nd">Sem data de garantia</span>
-          <span id="v-placa" style="font-size:11px;color:#475569;"></span>
+          <span id="v-placa"></span>
         </div>
         <div class="info-grid">
           <div class="info-item">
@@ -278,17 +125,17 @@
     </div>
 
     <!-- Botões de ação -->
-    <div class="btn-grid" style="margin-bottom:20px;">
-      <button class="btn-acao btn-roxo" onclick="abrirModal()">
-        <span class="icon">📋</span>
+    <div class="btn-grid">
+      <button class="btn-acao principal" onclick="abrirModal()">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 2H4C2.9 2 2 2.9 2 4V22L6 18H20C21.1 18 22 17.1 22 16V4C22 2.9 21.1 2 20 2M20 16H5.2L4 17.2V4H20V16M16 9V11H13V14H11V11H8V9H11V6H13V9H16Z"/></svg>
         Abrir Chamado
       </button>
-      <a id="btn-manual" class="btn-acao btn-azul" href="#" target="_blank" style="display:none;">
-        <span class="icon">📄</span>
+      <a id="btn-manual" class="btn-acao" href="#" target="_blank" style="display:none;">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6,2A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2H6M6,4H13V9H18V20H6V4M8,12V14H16V12H8M8,16V18H13V16H8Z"/></svg>
         Manual do Veículo
       </a>
-      <a id="btn-maps" class="btn-acao btn-cinza" href="#" target="_blank">
-        <span class="icon">📍</span>
+      <a id="btn-maps" class="btn-acao" href="#" target="_blank">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5M12,2A7,7 0 0,1 19,9C19,14.25 12,22 12,22C12,22 5,14.25 5,9A7,7 0 0,1 12,2M12,4A5,5 0 0,0 7,9C7,10 7,12 12,18.71C17,12 17,10 17,9A5,5 0 0,0 12,4Z"/></svg>
         Nossa Localização
       </a>
     </div>
@@ -296,7 +143,7 @@
     <!-- Chamados -->
     <div class="card">
       <div class="card-body">
-        <div class="section-title">📞 Seus Chamados</div>
+        <div class="section-title">Seus Chamados</div>
         <div id="lista-chamados">
           <div class="vazio">Nenhum chamado registrado ainda.</div>
         </div>
@@ -308,29 +155,29 @@
 
 <!-- Modal Abrir Chamado -->
 <div class="modal-overlay" id="modal-overlay" onclick="fecharModalFora(event)">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
     <div class="modal-header">
       <div>
-        <div class="titulo">📋 Abrir Chamado de Suporte</div>
+        <div class="titulo" id="modal-titulo">Abrir Chamado de Suporte</div>
         <div class="sub" id="modal-veiculo-sub">—</div>
       </div>
-      <button class="btn-fechar" onclick="fecharModal()">✕</button>
+      <button class="btn-fechar" onclick="fecharModal()" aria-label="Fechar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="campo">
-        <label>Seu nome *</label>
+        <label for="f-nome">Seu nome *</label>
         <input id="f-nome" type="text" placeholder="Nome do solicitante" />
       </div>
       <div class="campo">
-        <label>Telefone *</label>
+        <label for="f-tel">Telefone *</label>
         <input id="f-tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="(48) 99999-9999" oninput="this.value = mascaraTelefone(this.value)" />
       </div>
       <div class="campo">
-        <label>Descreva o problema / solicitação *</label>
+        <label for="f-desc">Descreva o problema / solicitação *</label>
         <textarea id="f-desc" placeholder="Descreva com detalhes o defeito ou solicitação de manutenção..."></textarea>
       </div>
+      <div id="msg-form" role="status"></div>
       <button class="btn-enviar" id="btn-enviar" onclick="enviarChamado()">Enviar Solicitação</button>
-      <div id="msg-form"></div>
     </div>
   </div>
 </div>
@@ -416,10 +263,10 @@
       el.textContent = 'Sem data de garantia';
     } else if (ok) {
       el.className = 'badge badge-ok';
-      el.textContent = '✅ Garantia Ativa';
+      el.textContent = 'Garantia Ativa';
     } else {
       el.className = 'badge badge-exp';
-      el.textContent = '⚠️ Garantia Expirada';
+      el.textContent = 'Garantia Expirada';
     }
   }
 
@@ -467,7 +314,7 @@
     document.getElementById('v-opl').textContent     = VEICULO.opl_numero || '—';
 
     if (VEICULO.placa) {
-      document.getElementById('v-placa').textContent = '🚗 ' + VEICULO.placa;
+      document.getElementById('v-placa').textContent = 'Placa ' + VEICULO.placa;
     }
 
     setGarantiaBadge(VEICULO.data_fim_garantia);
@@ -514,14 +361,14 @@
         <div class="chamado-card">
           <div class="chamado-top">
             <div>
-              <div style="font-size:11px;font-weight:700;color:#1e293b;">${esc(c.nome_solicitante || 'Solicitante não informado')}</div>
+              <div class="chamado-nome">${esc(c.nome_solicitante || 'Solicitante não informado')}</div>
               <div class="chamado-data">${data}</div>
             </div>
             <span class="status-badge ${statusClass(c.status)}">${esc(c.status)}</span>
           </div>
           <div class="chamado-desc">${esc(c.descricao_defeito || '—')}</div>
-          ${c.notas_atendimento ? `<div class="chamado-nota">💬 ${esc(c.notas_atendimento)}</div>` : ''}
-          ${c.atendido_por ? `<div style="font-size:9px;color:#94a3b8;margin-top:4px;">Atendido por: ${esc(c.atendido_por)}</div>` : ''}
+          ${c.notas_atendimento ? `<div class="chamado-nota">${esc(c.notas_atendimento)}</div>` : ''}
+          ${c.atendido_por ? `<div class="chamado-quem">Atendido por: ${esc(c.atendido_por)}</div>` : ''}
         </div>
       `;
     }).join('');
@@ -560,11 +407,11 @@
     const msg  = document.getElementById('msg-form');
 
     if (!nome || !tel || !desc) {
-      msg.innerHTML = '<div class="msg-err">⚠️ Preencha todos os campos obrigatórios.</div>';
+      msg.innerHTML = '<div class="msg-err">Preencha todos os campos obrigatórios.</div>';
       return;
     }
     if (!telefoneCompleto(tel)) {
-      msg.innerHTML = '<div class="msg-err">⚠️ Informe o telefone completo, com DDD. Exemplo: (48) 99999-9999.</div>';
+      msg.innerHTML = '<div class="msg-err">Informe o telefone completo, com DDD. Exemplo: (48) 99999-9999.</div>';
       return;
     }
 
@@ -577,17 +424,20 @@
     const r = await supaRpc('portal_abrir_chamado', { p_token: TOKEN, p_chassi: null, p_nome: nome, p_telefone: tel, p_descricao: desc });
 
     if (r && r.ok) {
-      msg.innerHTML = '<div class="msg-ok">✅ Chamado enviado! Nossa equipe entrará em contato em breve.</div>';
-      btn.textContent = 'Enviado ✅';
+      msg.innerHTML = '<div class="msg-ok">Chamado enviado! Nossa equipe entrará em contato em breve.</div>';
+      btn.textContent = 'Enviado';
       // Atualizar lista de chamados após 1.5s e fechar modal após 3s
       setTimeout(() => carregarChamados(), 1500);
       setTimeout(() => { fecharModal(); btn.disabled = false; btn.textContent = 'Enviar Solicitação'; }, 3000);
     } else {
-      msg.innerHTML = '<div class="msg-err">❌ ' + esc((r && r.erro) || 'Erro ao enviar. Tente novamente ou entre em contato por telefone.') + '</div>';
+      msg.innerHTML = '<div class="msg-err">' + esc((r && r.erro) || 'Erro ao enviar. Tente novamente ou entre em contato por telefone.') + '</div>';
       btn.disabled = false;
       btn.textContent = 'Enviar Solicitação';
     }
   }
+
+  // no celular pequeno o aviso podia nascer fora da vista, dentro da janela que rola (27/12/2026)
+  new MutationObserver(() => document.getElementById('msg-form').scrollIntoView({ block: 'nearest' })).observe(document.getElementById('msg-form'), { childList: true });
 
   // ── Init ──────────────────────────────────────────────────
   carregar();
