@@ -341,9 +341,9 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
   const periodoDaTela = modoPeriodo === 'mes' ? `${mesNome(mes)}/${ano}` : `${dataDocBR(dataDe)} a ${dataDocBR(dataAte)}`;
   const filtrosDaTela = { periodo: periodoDaTela, ...rotuloComissaoTecnicos({ modoFatura, filtroOrigem }) };
   const mudouDepois = !!rotuloCalculo && JSON.stringify(rotuloCalculo) !== JSON.stringify(filtrosDaTela);
-  const podeAprovar = (aprov: unknown) => podeAutorizar && !aprov && modoPeriodo === 'mes' && modoFatura === 'faturada';
+  const daParaAprovar = (aprov: unknown) => podeAutorizar && !aprov && modoPeriodo === 'mes' && modoFatura === 'faturada';
 
-  const botaoAprovar = (tec: Calculado, pequeno: boolean) => podeAprovar(jaAprovado(tec.tecnicoId)) && (
+  const botaoAprovar = (tec: Calculado, pequeno: boolean) => daParaAprovar(jaAprovado(tec.tecnicoId)) && (
     <Botao variante="primario" pequeno={pequeno} icone={mdiCheck} onClick={()=>aprovar(tec)} disabled={aprovando===tec.tecnicoId}>
       {aprovando===tec.tecnicoId ? 'Aprovando…' : 'Aprovar'}
     </Botao>
@@ -518,7 +518,7 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
               <div className="acn-rh-ficha" data-comissao={t.tecnicoId}>
                 <TituloVn selos={aprov && <Selo familia="ok" ponto={false}>Aprovado por {aprov.aprovado_por}</Selo>} sub={`Incide em ${t.incideEm} · ${quantidade(t)}`}>{t.tecnicoNome}</TituloVn>
                 <DadosVn dados={[{ rotulo: 'Comissão', valor: fmtMoeda(t.totalComissao) }, { rotulo: 'Base', valor: fmtMoeda(t.totalBase) }, { rotulo: 'Percentual', valor: `${t.percentual}%` }]} />
-                {podeAprovar(aprov) && <AcoesVn>{botaoAprovar(t, false)}</AcoesVn>}
+                {daParaAprovar(aprov) && <AcoesVn>{botaoAprovar(t, false)}</AcoesVn>}
                 <ParteVn titulo="OPs e OSs do período">{tabelaDosItens(t)}</ParteVn>
               </div>
             );
