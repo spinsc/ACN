@@ -14,12 +14,13 @@ import { mesDaContaAReceber, noMesFechado, SELO_CHEGOU_DEPOIS } from './Fechamen
 import { confirmar } from './Feedback';
 import { baixarPlanilha } from './ExportarPlanilha';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
-import { OPCOES_DO_FILTRO_DE_EMPRESA, filtroDeEmpresaValido, rotuloDaEmpresa, TODAS_AS_EMPRESAS, type FiltroDeEmpresa } from './Empresas';
+import { OPCOES_DO_FILTRO_DE_EMPRESA, filtroDeEmpresaValido, passaNoFiltroDeEmpresa, rotuloDaEmpresa, TODAS_AS_EMPRESAS, type FiltroDeEmpresa } from './Empresas';
 import {
   DIAS_SEM_ACEITE, MOSTRAR, reservadaNoBordero, ROTULO_DO_MOSTRAR, passoNoOrgao, aberta, dataBR, filtrarContas, formatarDoc, formatarReais, grupoDaConta, ordenarContas, resumoDoReceber,
   saldoEmCentavos, seloDaConta, somaEmTexto, temParcial, textoDaNota, textoDoOnde, vencida, type ContaReceber, type Mostrar, type ReceberLido,
 } from './ContasAReceber';
 import { lerContasDoReceber, lerReceberDoBanco, refazerReceber } from './ContasAReceberDados';
+import { lerCobrancasDaLocacao, type CobrancasLidas } from './LocacaoDados';
 import type { UsuarioLogado } from './UsuarioLogado';
 import BorderosTela, { type PassoDoBordero } from './BorderosTela';
 import { JanelaDaCargaDoFocco } from './CargaDoFoccoTela';
@@ -63,18 +64,26 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
   const [prazoEmEdicao, setPrazoEmEdicao] = useState<PrazoEmEdicao | null>(null);
   const [conferindo, setConferindo] = useState(false);
   const [fechamentos, setFechamentos] = useState<{ lista: Fechamento[]; erro: boolean }>({ lista: [], erro: false });
+  const [locacao, setLocacao] = useState<CobrancasLidas>({ cobrancas: [], pendencias: [], erro: '' });
 
   const carregar = useCallback(async () => {
     setCarregando(true);
-    const [l, c, fc] = await Promise.all([lerReceberDoBanco(), lerContasDoReceber(),
-      lerFechamentos().then(lista => ({ lista, erro: false }), () => ({ lista: [] as Fechamento[], erro: true }))]);
-    setLida(l); setContas(c); setFechamentos(fc); setCarregando(false);
+    const [l, c, fc, loc] = await Promise.all([lerReceberDoBanco(), lerContasDoReceber(),
+      lerFechamentos().then(lista => ({ lista, erro: false }), () => ({ lista: [] as Fechamento[], erro: true })), lerCobrancasDaLocacao()]);
+    setLida(l); setContas(c); setFechamentos(fc); setLocacao(loc); setCarregando(false);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
 
   const lido = lida?.lido ?? null;
   const hoje = lido?.hoje || hojeISO();
-  const todos = useMemo(() => lido?.titulos ?? [], [lido]);
+  // a conta de locação leva o detalhe da cobrança (como foi calculada e se o registro mudou depois)
+  const todos = useMemo(() => {
+    const porReceber = new Map(locacao.cobrancas.map(k => [k.receber_id, k]));
+    return (lido?.titulos ?? []).map(t => (t.origem === 'locacao' ? { ...t, locacao: porReceber.get(t.id) ?? null } : t));
+  }, [lido, locacao]);
+  const aConferir = todos.filter(t => t.locacao?.conferir && passaNoFiltroDeEmpresa(t.empresa, empresa));
+  const semCobrar = locacao.pendencias.filter(p => passaNoFiltroDeEmpresa(p.empresa, empresa));
+  const frasePendencia = (p: typeof semCobrar[number], meses: string[]) => `${p.contrato} ${p.cliente_nome} (${meses.join(', ')})`;
   const apelidos = useMemo(() => Object.fromEntries(contas.contas.map(c => [c.id, c.apelido])), [contas]);
   const resumo = useMemo(() => resumoDoReceber(todos, hoje, empresa), [todos, hoje, empresa]);
   const filtradas = useMemo(() => ordenarContas(filtrarContas(todos, { mostrar, empresa, busca, hoje })), [todos, mostrar, empresa, busca, hoje]);
@@ -126,7 +135,7 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
   const explicacao = (
     <details className="acn-cap-como">
       <summary>Como funciona</summary>
-      <div className="acn-ajuda">As contas nascem sozinhas do <strong>XML das notas emitidas</strong> guardado no Conferidor do Fiscal (cada parcela; a nota sem parcela vira uma conta). Sem data na nota, vale o <strong>prazo do cliente</strong>. A nota de serviço se lança à mão. No <strong>órgão público</strong> (marcado no prazo do cliente ou no cadastro fiscal), anote o <strong>aceite</strong> e a <strong>liquidação</strong>: o vencimento passa a contar do aceite. O que venceu antes de {dataBR(lido?.inicio || '2026-12-01')} fica em <strong>Antes do início</strong>, fora dos totais.</div>
+      <div className="acn-ajuda">A <strong>locação de rádios</strong> nasce sozinha no dia 1, pelo que o Telecom registrou no mês anterior. As outras contas nascem sozinhas do <strong>XML das notas emitidas</strong> guardado no Conferidor do Fiscal (cada parcela; a nota sem parcela vira uma conta). Sem data na nota, vale o <strong>prazo do cliente</strong>. A nota de serviço se lança à mão. No <strong>órgão público</strong> (marcado no prazo do cliente ou no cadastro fiscal), anote o <strong>aceite</strong> e a <strong>liquidação</strong>: o vencimento passa a contar do aceite. O que venceu antes de {dataBR(lido?.inicio || '2026-12-01')} fica em <strong>Antes do início</strong>, fora dos totais.</div>
     </details>
   );
   const numeros = (
@@ -163,7 +172,7 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
         sub={[textoDaNota(t), t.vencimento ? `vence ${dataBR(t.vencimento)}` : 'sem data', rotuloDaEmpresa(t.empresa)].join(' · ')}
         extra={<span className="acn-cap-item"><strong className="acn-num">{formatarReais(saldoEmCentavos(t))}</strong>{temParcial(t) && <span>de {reais(t.valor)}</span>}{passo && <em>{passo}</em>}{reservadaNoBordero(t) && <em>No borderô {t.bordero}</em>}
           {t.onde !== 'carteira' && <em>{t.onde === 'antecipado' ? apelidos[t.conta_id || ''] || 'banco' : textoDoOnde(t, apelidos)}</em>}{t.entre_empresas && <em>entre as empresas</em>}
-          {t.xml_guardado && aberta(t) && <Selo familia="atencao" ponto={false}>XML guardado</Selo>}{chegouDepois(t) && <Selo familia="erro" ponto={false}>{SELO_CHEGOU_DEPOIS}</Selo>}</span>} />
+          {t.xml_guardado && aberta(t) && <Selo familia="atencao" ponto={false}>XML guardado</Selo>}{chegouDepois(t) && <Selo familia="erro" ponto={false}>{SELO_CHEGOU_DEPOIS}</Selo>}{t.locacao?.conferir && <Selo familia="erro" ponto={false}>Conferir a locação</Selo>}</span>} />
     );
   };
   const muitas = filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando as {LIMITE_NA_TELA} primeiras de {filtradas.length}. Use a busca; a planilha leva todas.</Faixa>;
@@ -198,6 +207,10 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
     )} faixas={<>
       {lida?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as contas a receber ({lida.erro}).</Faixa>}
       {aviso && aviso.texto && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>}
+      {locacao.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as cobranças da locação ({locacao.erro}): o detalhe delas e o aviso de "conferir" não aparecem.</Faixa>}
+      {aConferir.length > 0 && <div className="acn-cap-espera" data-teste="locacao-conferir"><Faixa tom="erro">Locação: o registro mudou depois da cobrança. Confira {aConferir.map(t => <React.Fragment key={t.id}> <button type="button" className="acn-cap-link" onClick={() => { setAviso(null); if (naLista) setAberto(t.id); else setNaJanela(t.id); }}>{t.numero}</button></React.Fragment>)}.</Faixa></div>}
+      {semCobrar.some(p => p.sem_preco.length) && <div className="acn-cap-espera" data-teste="locacao-sem-preco"><Faixa tom="erro">Locação sem preço, não cobrada: {semCobrar.filter(p => p.sem_preco.length).map(p => frasePendencia(p, p.sem_preco)).join('; ')}. Informado o preço no contrato, a cobrança sai na próxima rodada do dia 1.</Faixa></div>}
+      {semCobrar.some(p => p.a_gerar.length) && <div className="acn-cap-espera" data-teste="locacao-a-gerar"><Faixa tom="atencao">Locação a cobrar na próxima rodada do dia 1: {semCobrar.filter(p => p.a_gerar.length).map(p => frasePendencia(p, p.a_gerar)).join('; ')}.</Faixa></div>}
       {fechamentos.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível conferir os meses fechados: a marca de mês fechado não aparece (a trava continua valendo ao gravar).</Faixa>}
       {!semLeitura && resumo.semAceite > 0 && <div className="acn-cap-espera">
         <Faixa tom="erro" acao={<Botao pequeno onClick={() => setMostrar('semaceite')}>Ver as sem aceite</Botao>}>{resumo.semAceite} conta(s) de órgão público sem aceite há mais de {DIAS_SEM_ACEITE} dias. Cobre o aceite e anote o dia na conta.</Faixa>
@@ -234,7 +247,7 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
                     <td className="acn-nowrap">{textoDaNota(t)}{t.xml_guardado && aberta(t) ? <div><Selo familia="atencao" ponto={false}>XML guardado</Selo></div> : null}</td>
                     <td>{rotuloDaEmpresa(t.empresa)}</td>
                     <td className="acn-nowrap">{t.vencimento ? dataBR(t.vencimento) : '—'}</td>
-                    <td><Selo familia={seloDaConta(t, hoje).familia} ponto={false}>{seloDaConta(t, hoje).texto}</Selo>{passoNoOrgao(t) ? <div className="acn-fraco">{passoNoOrgao(t)}</div> : null}{chegouDepois(t) && <div><Selo familia="erro" ponto={false}>{SELO_CHEGOU_DEPOIS}</Selo></div>}{reservadaNoBordero(t) ? <div className="acn-fraco">No borderô {t.bordero}</div> : null}{t.onde !== 'carteira' ? <div className="acn-fraco">{t.onde === 'antecipado' ? apelidos[t.conta_id || ''] || 'banco' : textoDoOnde(t, apelidos)}</div> : null}</td>
+                    <td><Selo familia={seloDaConta(t, hoje).familia} ponto={false}>{seloDaConta(t, hoje).texto}</Selo>{passoNoOrgao(t) ? <div className="acn-fraco">{passoNoOrgao(t)}</div> : null}{chegouDepois(t) && <div><Selo familia="erro" ponto={false}>{SELO_CHEGOU_DEPOIS}</Selo></div>}{t.locacao?.conferir && <div><Selo familia="erro" ponto={false}>Conferir a locação</Selo></div>}{reservadaNoBordero(t) ? <div className="acn-fraco">No borderô {t.bordero}</div> : null}{t.onde !== 'carteira' ? <div className="acn-fraco">{t.onde === 'antecipado' ? apelidos[t.conta_id || ''] || 'banco' : textoDoOnde(t, apelidos)}</div> : null}</td>
                     <td className="acn-dir acn-num acn-nowrap">{formatarReais(saldoEmCentavos(t))}{temParcial(t) ? <div className="acn-fraco">de {reais(t.valor)}</div> : null}</td>
                     <td><div className="acn-fcad-acoes"><Botao pequeno variante={t.vencimento_a_confirmar && aberta(t) && !t.antes_do_inicio ? 'primario' : 'secundario'} onClick={() => { setAviso(null); setNaJanela(t.id); }}>Abrir…</Botao></div></td>
                   </tr>

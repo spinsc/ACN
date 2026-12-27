@@ -4,8 +4,9 @@
   "titulo": "Manual do Financeiro",
   "descricao": "Para quem cuida do Financeiro: contas a pagar (conta bancária, programar, aprovar, dar baixa com comprovante, conta sem nota, contas fixas e assinaturas, e previsão dos pedidos), contas a receber (prazo por cliente, borderô de antecipação e recebimento), fluxo de caixa previsto, faturamento e gastos por empresa, pendências, pagamentos de terceiros, conciliação bancária, cartões de crédito (faturas e estornos esperados), Mercado Livre, centros de custo, notas de entrada, demandas e tarefas.",
   "ordem": 7,
-  "atualizadoEm": "2026-12-26",
+  "atualizadoEm": "2026-12-27",
   "mudancas": [
+    { "data": "2026-12-27", "texto": "Contas a receber: a locação de rádios nasce sozinha no dia 1, mostra como foi calculada, pede para conferir quando o registro muda depois e avisa o contrato sem preço. Uma foto nova." },
     { "data": "2026-12-26", "texto": "Cartões, Mercado Livre, Notas de entrada e Veículos com o visual novo: abrem em Lista, com a fatura, a compra, a nota ou o carro escolhido ao lado; o botão Tabela traz tudo como antes. Nas janelas, o botão principal vem primeiro. Nada mudou no que cada botão faz. Duas fotos novas e a das Notas de entrada refeita." },
     { "data": "2026-12-26", "texto": "Pagamentos de terceiros, Tarefas e Pendências com o visual novo. Pagamentos continua em quadro e ganhou a Lista, com o pedido ao lado; Tarefas continua em quadro, com a Agenda; Pendências abre em Lista, com o resumo da viagem ao lado, ou em Tabela. Nada mudou no que cada botão faz. Fotos refeitas." },
     { "data": "2026-12-26", "texto": "Fluxo de caixa, Custo por OP e Conciliação bancária com o visual novo: abrem em Lista, com o período, a OP ou o lançamento escolhido ao lado; o botão Tabela traz tudo como antes. Na Conciliação, o sinal ✨ virou o selo Tem sugestão, e esses lançamentos vêm primeiro. Por empresa e as Contas bancárias também mudaram de aparência. Nada mudou no que cada botão faz. Fotos refeitas." },

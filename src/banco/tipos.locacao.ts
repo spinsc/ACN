@@ -27,6 +27,11 @@ export type Database = {
       locacao_movimento_gravar: { Args: { p: Json }; Returns: Json }
       locacao_conserto_gravar: { Args: { p: Json }; Returns: Json }
       locacao_radio_historico: { Args: { p_radio: string }; Returns: Json }
+      locacao_financeiro_ler: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      locacao_cobranca_conferir: { Args: { p: Json }; Returns: Json }
     }
     Enums: {
       [_ in never]: never

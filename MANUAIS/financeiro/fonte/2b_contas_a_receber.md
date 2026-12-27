@@ -11,6 +11,8 @@ Todo o dinheiro que os clientes têm de pagar, num lugar só. A aba aparece para
 - nota que mistura venda com remessa ou retorno vira uma conta só com o valor dos itens de venda, marcada **valor a confirmar**;
 - remessa, devolução e nota cancelada **não** geram conta.
 
+A **locação de rádios** também nasce sozinha, no dia 1 (ver **Locação de rádios**, abaixo).
+
 A **nota de serviço** o arquivo não guarda: ela se **lança à mão**. No alto da tela uma faixa conta quantas notas informadas nas OPs ainda não têm o XML guardado; **Ver quais** mostra a lista.
 
 ![A tela Contas a receber em Lista: as contas à esquerda e os números no meio](img/23-contas-a-receber.jpg)
@@ -132,6 +134,18 @@ A lista mostra também o **Pago em média**: quantos dias cada cliente levou de 
 ![A janela Prazos dos clientes](img/26-prazos-dos-clientes.jpg)
 
 **O que acontece:** as contas abertas daquele cliente que ainda não têm data confirmada são recalculadas e ficam **a confirmar**; as próximas notas já nascem com o prazo. Data que uma pessoa confirmou não muda.
+
+## Locação de rádios
+
+Todo **dia 1**, o sistema lança a cobrança do mês que passou de cada contrato de locação (registrado no Telecom › Locação), com a origem **Locação**, a empresa do contrato e o vencimento no dia combinado no contrato. Nada é enviado ao cliente e não há nota fiscal. A conta mostra **como foi calculada** (preço, dias e cada rádio pela série) e o botão **Abrir o contrato** (para quem tem a aba Telecom).
+
+![A conta de uma locação, com o detalhe da cobrança](img/39-conta-de-locacao.jpg)
+
+O que o Financeiro faz:
+
+- **Corrigir o valor** ou **Cancelar a conta**, com o motivo, se a cobrança não estiver certa;
+- quando o Telecom registra algo com data de um mês já cobrado, ou muda o preço para trás, a conta **não muda sozinha**: aparece a faixa vermelha e o selo **Conferir a locação**, com quanto daria hoje. Corrija o valor ou clique em **Está certa, deixar assim**;
+- **Locação sem preço, não cobrada** (faixa vermelha): falta alguém informar o preço no contrato. Depois disso, os meses que faltaram saem no próximo dia 1.
 
 ## Lançar uma conta à mão e conferir com as notas
 
