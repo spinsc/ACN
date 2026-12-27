@@ -118,6 +118,8 @@ html body .acn-vn.acn-admv .acn-tag:not(#acn) { font-size: 12px !important; }
 .acn-admv .acn-txt-ok { color: var(--acn-vn-bom); }
 
 @media (max-width: 899.98px) {
+  /* com a ficha aberta, a tela é dela: a busca e os filtros voltam com "Voltar à lista" */
+  .acn-adm-cheio[data-ficha] > .acn-adm-topo { display: none; }
   .acn-admv .acn-relv-corpo { grid-template-columns: minmax(0, 1fr); }
   .acn-adm-topo { padding: 12px 14px 10px; }
   .acn-adm-rola { padding: 12px 14px var(--acn-folga-flutuantes); }
@@ -130,3 +132,11 @@ html body .acn-vn.acn-admv .acn-tag:not(#acn) { font-size: 12px !important; }
   .acn-admv .acn-fer-form > div { flex: 1 1 42%; }
   .acn-admv .acn-fer-form .acn-input { width: 100%; }
 }
+
+/* a regra geral das tabelas e dos botões antigos pesa mais: aqui ela perde */
+html body .acn-vn.acn-admv :is(.acn-mx-tab, .acn-hp-tab) th:not(#acn), html body .acn-vn.acn-admv .acn-mx-tab th.acn-mx-v > div:not(#acn) { font-size: 12px !important; text-transform: none; letter-spacing: 0; }
+html body .acn-vn.acn-admv .acn-perm-grupo-botoes > button:not(#acn) { min-height: 32px; padding: 0 6px; font-size: 13px !important; color: var(--acn-vn-link); }
+@media (pointer: coarse) { html body .acn-vn.acn-admv .acn-perm-grupo-botoes > button:not(#acn) { min-height: 40px; } }
+html body .acn-vn.acn-admv :is(.acn-adm-pag, .acn-adm-topo) .acn-vn-titulo > p:not(#acn) { font-weight: 400; }
+.acn-usr table:not(.acn-tab-cartoes) td.acn-forte { min-width: 150px; overflow-wrap: normal; word-break: normal; }
+.acn-usr table:not(.acn-tab-cartoes) td.acn-usr-email { min-width: 180px; }

@@ -190,7 +190,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
   const definirSenha = async (usuarioId: string, nova: string): Promise<string> => {
     const logado = eu();
     let r: Livre;
-    try { r = await supabase.rpc('auth_admin_definir_senha', { p_admin_id: logado?.id, p_admin_senha: senhaAdmin, p_usuario_id: usuarioId, p_nova: nova }); } catch (e: unknown) { r = { error: e }; }
+    try { r = await supabase.rpc('auth_admin_definir_senha', { p_admin_id: logado?.id as string, p_admin_senha: senhaAdmin, p_usuario_id: usuarioId, p_nova: nova }); } catch (e: unknown) { r = { error: e }; }
     if (r.error) return explicarErroDoBanco(r.error);
     if (!r.data?.ok) {
       return r.data?.erro === 'sem_permissao' ? 'Sua senha de Admin não confere (ou você não é Admin).' : r.data?.erro === 'senha_curta' ? 'A senha precisa ter no mínimo 4 caracteres.' : `o servidor recusou (${r.data?.erro || 'erro'}).`;
@@ -233,7 +233,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
     if (novo) {
       // confere a senha do Admin ANTES de criar, para não deixar um usuário criado sem senha por causa de um erro de digitação
       let c: Livre;
-      try { c = await supabase.rpc('auth_confirmar_senha', { p_usuario_id: eu()?.id, p_senha: senhaAdmin }); } catch (e: unknown) { c = { error: e }; }
+      try { c = await supabase.rpc('auth_confirmar_senha', { p_usuario_id: eu()?.id as string, p_senha: senhaAdmin }); } catch (e: unknown) { c = { error: e }; }
       if (c.error) { mostrarAviso('Não foi possível conferir a sua senha de Admin: ' + explicarErroDoBanco(c.error), 'erro'); return false; }
       if (c.data !== true) { mostrarAviso('Sua senha de Admin não confere.', 'erro'); return false; }
       // a senha nunca vai para a tabela de usuários (16d: a coluna deixou de existir): o usuário nasce sem senha e ela é definida pela função do servidor, que guarda só o resumo
@@ -360,7 +360,8 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
   const renomeando = !novo && !!modal?.u && String(form.nome || '').trim() !== String(modal.u.nome || '').trim();
 
   const visiveis = usuarios.filter(u => combinaBusca([u.nome, u.email, u.perfil, u.whatsapp], busca));
-  const abasDe = (u: Usuario): string[] => (Array.isArray(u.abas_permitidas) ? u.abas_permitidas : TODAS_AS_ABAS);
+  // lista vazia vale todas (a regra do menu e do banco); antes aqui aparecia "0 abas"
+  const abasDe = (u: Usuario): string[] => (Array.isArray(u.abas_permitidas) && u.abas_permitidas.length > 0 ? u.abas_permitidas : TODAS_AS_ABAS);
   const textoDasAbas = (u: Usuario) => { const n = contarAbas(abasDe(u)); return n >= IDS_DAS_ABAS.length ? 'Todas as abas' : n + ' abas'; };
   const seletorDePerfil = (u: Usuario) => (
     <select className="acn-input acn-usr-perfil" data-acn-nao-suja="" aria-label={`Perfil de ${u.nome}`} value={u.perfil || ''} disabled={travado} onChange={e => alterarPerfil(u, e.target.value)}>
@@ -390,6 +391,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
         { rotulo: 'Gestor', valor: u.gestor_id ? (gestor?.nome || 'cadastro não encontrado') : 'nenhum' },
       ]} />
       <ParteVn titulo={`Telas que pode abrir · ${textoDasAbas(u)}`}>
+        {u.perfil === 'Admin' && <p className="acn-ajuda">O Admin abre todas as telas, mesmo as que não estão marcadas aqui.</p>}
         <div className="acn-pcp-caixa">
           {GRUPOS_DE_ABAS.map(g => {
             const tem = g.abas.filter(a => abas.includes(a.id));
@@ -405,7 +407,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
   const vazio = usuarios.length === 0 ? <div className="acn-empty">Nenhum usuário cadastrado.</div> : visiveis.length === 0 ? <div className="acn-empty">Ninguém com esta busca.</div> : null;
 
   return (
-    <section className="acn-adm-cheio acn-usr">
+    <section className="acn-adm-cheio acn-usr" data-ficha={escolhido !== null && visao === 'lista' && ver === 'lista' && !erro && !erroModelos ? '' : undefined}>
       <header className="acn-adm-topo">
         <TituloVn selos={lido && !erro ? <Selo familia="neutro" ponto={false}>{usuarios.length}</Selo> : undefined}
           acoes={visao === 'lista' ? <Botao variante="primario" icone={mdiPlus} disabled={travado} onClick={abrirNovo}>Novo usuário</Botao> : undefined}>Usuários do Sistema</TituloVn>

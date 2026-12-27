@@ -93,7 +93,7 @@ export function PainelNotificacoes({ perfis = [] }: { perfis?: string[] }) {
   };
 
   // os perfis padrão, os que existem em usuários ativos e os que já têm responsável
-  const perfisDaLista = [...new Set([...perfis, ...usuariosAtivos.map((u) => u.perfil).filter(Boolean), ...responsaveis.map((r) => r.perfil)])];
+  const perfisDaLista = [...new Set([...perfis, ...usuariosAtivos.map((u) => u.perfil).filter((x): x is string => !!x), ...responsaveis.map((r) => r.perfil)])];
   const travado = !!erro || !lido || ocupado;
 
   return (

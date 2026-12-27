@@ -15,7 +15,7 @@
 //  • a lista pega no máximo 300 registros e não avisava; duas leituras seguidas podiam terminar na ordem errada; antes da primeira leitura a tela dizia "Lixeira vazia".
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { bancoAdmin as supabase } from './banco';
+import { bancoAdmin as supabase, bancoDinamico } from './banco';   // a tabela a restaurar é a da cópia, escolhida na hora
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { confirmar, mostrarAviso } from './Feedback';
@@ -46,7 +46,7 @@ const LABEL_TABELA: Record<string, string> = {
 };
 const rotuloDaTabela = (t: string) => LABEL_TABELA[t] || t;
 
-const fmtDtH = (d: string) => d
+const fmtDtH = (d: string | null) => d
   ? new Date(d).toLocaleDateString('pt-BR') + ' ' + new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
   : '—';
 
@@ -122,7 +122,7 @@ export function PainelLixeira() {
       if (!await confirmar(`Restaurar este registro para "${nome}"?`)) return;
       setOcupado(item.id);
       // insert, e não upsert: se o registro já existe, a cópia velha não pode sobrescrever o que está lá
-      const ins = await supabase.from(item.tabela).insert([{ ...item.dados }]);
+      const ins = await bancoDinamico.from(item.tabela).insert([{ ...item.dados }]);
       if (ins.error) {
         mostrarAviso(ins.error.code === '23505' || /duplicate key/i.test(ins.error.message || '')
           ? `Não foi possível restaurar: esse registro já existe de novo em "${nome}" (talvez já tenha sido restaurado ou recriado). Nada foi sobrescrito.`
@@ -185,7 +185,7 @@ export function PainelLixeira() {
             </tr></thead>
             <tbody>
               {visiveis.map(item => {
-                const tempo = tempoRestante(item.deletado_em, agora);
+                const tempo = tempoRestante(item.deletado_em!, agora);
                 const resumo = resumoDoRegistro(item);
                 return (
                   <tr key={item.id} className={tempo.expirado ? 'acn-lix-expirado' : ''}>

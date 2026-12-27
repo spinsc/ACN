@@ -210,7 +210,7 @@ export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, stri
     : visiveis.length === 0 ? <div className="acn-empty">Nenhum perfil com esta busca.</div> : null;
 
   return (
-    <section className="acn-adm-cheio acn-perf">
+    <section className="acn-adm-cheio acn-perf" data-ficha={escolhido !== null && ver === 'lista' && !erro ? '' : undefined}>
       <header className="acn-adm-topo">
         <TituloVn selos={lido && !erro ? <Selo familia="neutro" ponto={false}>{perfis.length}</Selo> : undefined}
           sub={<>As telas e permissões padrão de cada perfil. Em <strong>Usuários</strong>, "Aplicar permissões do perfil" copia o que está aqui para a pessoa. Mudar ou excluir um perfil não altera quem já o recebeu.</>}
