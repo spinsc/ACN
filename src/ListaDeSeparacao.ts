@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { linhasEmOrdemDeArvore } from './BomEmArvore';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { ordenarPorLocal } from './LocalDeEstoque';   // 14/12/2026: a lista na ordem do caminho
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
@@ -33,19 +34,13 @@ export function htmlDaListaDeSeparacao(opl: Opl, linhas: Livre[], setor = 'Almox
           <td class="c"><span class="caixa"></span></td>
         </tr>`; }).join('');
   return `<html><head><meta charset="utf-8"><title>Lista de separação — OP ${esc(opl?.opl)}</title>
-    <style>
-      body { font-family: Arial, sans-serif; font-size: 12px; padding: 24px; color: #000; }
-      h2 { color: #1a3a52; border-bottom: 2px solid #1a3a52; padding-bottom: 6px; margin: 0 0 10px; }
+    <style>${CSS_DO_PAPEL}
+      body { padding: 24px; }
       .cab { margin-bottom: 12px; line-height: 1.6; }
-      table { width: 100%; border-collapse: collapse; }
-      th { background: #1a3a52; color: #fff; padding: 7px 8px; text-align: left; font-size: 11px; }
-      td { padding: 8px; border-bottom: 1px solid #cbd5e1; font-size: 12px; vertical-align: top; }
-      .c { text-align: center; width: 40px; } .loc { width: 90px; font-weight: bold; white-space: nowrap; } .cod { width: 90px; font-family: monospace; } .q { width: 110px; text-align: right; font-weight: bold; white-space: nowrap; }
-      .desc { color: #475569; font-size: 10px; margin-top: 2px; }
-      tr.filha td { padding-top: 5px; padding-bottom: 5px; font-size: 11px; background: #f8fafc; } tr.filha td.nome { padding-left: 26px; } .seta { color: #64748b; }
-      .caixa { display: inline-block; width: 16px; height: 16px; border: 1.5px solid #000; }
-      .rodape { margin-top: 24px; font-size: 10px; color: #6b7280; }
-      tr { page-break-inside: avoid; }
+      td { padding: 8px; }
+      .c { text-align: center; width: 40px; } .loc { width: 90px; font-weight: bold; white-space: nowrap; } .cod { width: 90px; } .q { width: 110px; text-align: right; font-weight: bold; white-space: nowrap; }
+      tr.filha td { padding-top: 5px; padding-bottom: 5px; font-size: 11px; background: #f7f9fa; } tr.filha td.nome { padding-left: 26px; } .seta { color: #52606b; }
+      .rodape { margin-top: 24px; }
     </style></head>
     <body>
       <h2>Lista de separação — OP ${esc(opl?.opl)}</h2>
@@ -56,7 +51,7 @@ export function htmlDaListaDeSeparacao(opl: Opl, linhas: Livre[], setor = 'Almox
       </div>
       <table>
         <thead><tr><th class="c">#</th>${temLocal ? '<th>Local</th>' : ''}<th>Código</th><th>Item</th><th class="q">Quantidade</th><th class="c">Separado</th></tr></thead>
-        <tbody>${linhasHtml || '<tr><td colspan="${temLocal ? 6 : 5}">Esta OP não tem itens na lista de material (BOM).</td></tr>'}</tbody>
+        <tbody>${linhasHtml || `<tr><td colspan="${temLocal ? 6 : 5}">Esta OP não tem itens na lista de material (BOM).</td></tr>`}</tbody>
       </table>
       <div class="rodape">Emitido em ${agora.toLocaleString('pt-BR')}</div>
       <script>window.onload=()=>window.print();</script>

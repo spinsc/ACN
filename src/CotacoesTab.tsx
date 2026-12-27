@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { LETRA_DO_PAPEL } from './VisualNovoImpresso';
 import { escDados } from './EscaparHtml';
 import { confirmarRemocao } from './Feedback';
 import { bancoCotacoes as supabase } from './banco';
@@ -135,9 +136,9 @@ function gerarPropostaHTML(cotacao: Formacao, proposta: Proposta, { orgaoCliente
   <div class="bloco">
     <h2>&#128247; Fotos do Produto</h2>
     <div style="display:flex;flex-wrap:wrap;gap:12px">
-      ${todasFotos.map((url: unknown) => `<img src="${url}" style="height:120px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0" />`).join('')}
+      ${todasFotos.map((url: unknown) => `<img src="${url}" style="height:120px;object-fit:cover;border-radius:6px;border:1px solid #c5ced5" />`).join('')}
     </div>
-    ${itens.some((it: Livre) => it.catalogo_url) ? `<p style="margin-top:8px;font-size:9pt"><a href="${itens.find((it: Livre)=>it.catalogo_url)?.catalogo_url}" target="_blank" style="color:#1e3a5f">&#128196; Ver cat\u00e1logo completo do produto</a></p>` : ''}
+    ${itens.some((it: Livre) => it.catalogo_url) ? `<p style="margin-top:8px;font-size:9pt"><a href="${itens.find((it: Livre)=>it.catalogo_url)?.catalogo_url}" target="_blank" style="color:#0f5f78">&#128196; Ver cat\u00e1logo completo do produto</a></p>` : ''}
   </div>` : '';
 
   return `<!DOCTYPE html>
@@ -146,34 +147,34 @@ function gerarPropostaHTML(cotacao: Formacao, proposta: Proposta, { orgaoCliente
   <meta charset="UTF-8">
   <title>Proposta Comercial — ${cotacao.numero_cotacao || ''}</title>
   <style>
-    * { box-sizing:border-box; margin:0; padding:0; }
-    body { font-family:'Segoe UI',Arial,sans-serif; color:#1e293b; font-size:11pt; }
+    * { box-sizing:border-box; margin:0; padding:0; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    body { font-family:${LETRA_DO_PAPEL}; color:#14222b; font-size:11pt; }
     .page { max-width:780px; margin:0 auto; padding:32px 28px; }
-    .header { display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #1e3a5f; padding-bottom:16px; margin-bottom:22px; }
+    .header { display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #0f5f78; padding-bottom:16px; margin-bottom:22px; }
     .logos { display:flex; align-items:center; gap:16px; }
     .logos img { height:44px; object-fit:contain; }
     .header-info { text-align:right; }
-    .header-info h1 { font-size:17pt; font-weight:800; color:#1e3a5f; }
-    .header-info p { font-size:9pt; color:#475569; }
-    .bloco { background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px 18px; margin-bottom:16px; }
-    .bloco h2 { font-size:9pt; font-weight:800; color:#64748b; text-transform:uppercase; letter-spacing:.5px; margin-bottom:10px; }
+    .header-info h1 { font-size:17pt; font-weight:800; color:#0f5f78; }
+    .header-info p { font-size:9pt; color:#52606b; }
+    .bloco { background:#f7f9fa; border:1px solid #d8e0e5; border-radius:8px; padding:14px 18px; margin-bottom:16px; }
+    .bloco h2 { font-size:9pt; font-weight:800; color:#52606b; text-transform:uppercase; letter-spacing:.5px; margin-bottom:10px; }
     .grade { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
-    .grade .campo label { font-size:8pt; color:#94a3b8; font-weight:700; }
-    .grade .campo p { font-size:11pt; font-weight:600; color:#1e293b; }
+    .grade .campo label { font-size:8pt; color:#52606b; font-weight:700; }
+    .grade .campo p { font-size:11pt; font-weight:600; color:#14222b; }
     table { width:100%; border-collapse:collapse; margin-bottom:16px; }
-    thead { background:#1e3a5f; color:#fff; }
+    thead { background:#e7f2f5; color:#0b3f50; border-bottom:2px solid #0f5f78; }
     thead th { padding:8px 10px; font-size:9pt; font-weight:600; }
-    tbody tr:nth-child(even) { background:#f1f5f9; }
-    tbody td { padding:7px 10px; font-size:10pt; border-bottom:1px solid #e2e8f0; }
-    .total-row { background:#1e3a5f !important; color:#fff; }
+    tbody tr:nth-child(even) { background:#f7f9fa; }
+    tbody td { padding:7px 10px; font-size:10pt; border-bottom:1px solid #d8e0e5; }
+    .total-row { background:#0f5f78 !important; color:#fff; }
     .total-row td { padding:9px 10px; font-weight:800; font-size:11pt; }
     .financeiro { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:16px; }
-    .fin-card { border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px; text-align:center; }
-    .fin-card.destaque { background:#1e3a5f; color:#fff; border-color:#1e3a5f; }
-    .fin-card label { font-size:8pt; font-weight:700; opacity:.7; display:block; margin-bottom:4px; }
+    .fin-card { border:1px solid #d8e0e5; border-radius:8px; padding:12px 14px; text-align:center; }
+    .fin-card.destaque { background:#0f5f78; color:#fff; border-color:#0f5f78; }
+    .fin-card label { font-size:8pt; font-weight:700; display:block; margin-bottom:4px; }
     .fin-card span { font-size:16pt; font-weight:800; }
-    .rodape { border-top:2px solid #e2e8f0; padding-top:16px; margin-top:8px; font-size:9pt; color:#64748b; display:flex; justify-content:space-between; align-items:flex-end; }
-    .assinatura { border-top:1px solid #94a3b8; width:200px; text-align:center; padding-top:6px; font-size:9pt; }
+    .rodape { border-top:2px solid #d8e0e5; padding-top:16px; margin-top:8px; font-size:9pt; color:#52606b; display:flex; justify-content:space-between; align-items:flex-end; }
+    .assinatura { border-top:1px solid #14222b; width:200px; text-align:center; padding-top:6px; font-size:9pt; }
     @media print {
       body { font-size:10pt; }
       .page { padding:18px 14px; }
@@ -237,7 +238,7 @@ function gerarPropostaHTML(cotacao: Formacao, proposta: Proposta, { orgaoCliente
         </tr>
         <tr>
           <td colspan="4" style="text-align:right">Desconto</td>
-          <td style="text-align:right;color:#dc2626">- ${fmtBRL(descVal)}</td>
+          <td style="text-align:right;color:#9c1b18">- ${fmtBRL(descVal)}</td>
         </tr>
         <tr class="total-row">
           <td colspan="4" style="text-align:right">VALOR TOTAL COM DESCONTO</td>

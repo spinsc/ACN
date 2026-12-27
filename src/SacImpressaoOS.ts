@@ -6,6 +6,7 @@
 const fmtDataSAC = (d: string) => !d ? '—' : /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? String(d).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
 
 import { escDados } from './EscaparHtml';
+import { LETRA_DO_PAPEL } from './VisualNovoImpresso';
 import { urlDoArquivo } from './ArquivoPrivado';
 import type { Livre } from './LivreTipos';
 
@@ -14,14 +15,14 @@ import type { Livre } from './LivreTipos';
 export async function gerarPdfDaOS(os: Livre, STATUS_COR: unknown) {
   const w = window.open('', '_blank');
   if (!w) { alert('Permita pop-ups neste site para gerar o PDF.'); return; }
-  w.document.write('<p style="font-family:sans-serif;color:#475569">Preparando a folha da OS…</p>');
+  w.document.write('<p style="font-family:\'Segoe UI\',Arial,sans-serif;color:#52606b">Preparando a folha da OS…</p>');
   os = { ...os,
     assinatura_aprovacao_url: os.assinatura_aprovacao_url ? await urlDoArquivo(os.assinatura_aprovacao_url) : os.assinatura_aprovacao_url,
     assinatura_saida_url: os.assinatura_saida_url ? await urlDoArquivo(os.assinatura_saida_url) : os.assinatura_saida_url };
   os = escDados(os);   // tudo o que foi digitado entra na folha como texto, nunca como código
   const fmtDt  = fmtDataSAC;
   // o técnico escreve à mão o que o cadastro não tem (pedido do usuário em 05/11/2026): uma linha em branco no lugar do traço
-  const campoEmBranco = '<span style="display:inline-block;min-width:150px;height:18px;border-bottom:1px solid #1e293b"></span>';
+  const campoEmBranco = '<span style="display:inline-block;min-width:150px;height:18px;border-bottom:1px solid #14222b"></span>';
   const fmtVal = (v: unknown) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—';
   const cor = (STATUS_COR as Livre)[os.status] || '#94a3b8';
 
@@ -92,41 +93,41 @@ export async function gerarPdfDaOS(os: Livre, STATUS_COR: unknown) {
     <title>OS ${os.numero_os}</title>
     <style>
       *{margin:0;padding:0;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-      body{font-family:Arial,sans-serif;color:#1e293b;background:white;padding:20px;font-size:13px}
+      body{font-family:${LETRA_DO_PAPEL};line-height:1.2;color:#14222b;background:white;padding:20px;font-size:13px}
       @page{size:A4;margin:12mm}
       @media print{body{padding:0}}
       /* a folha inteira: o conteúdo cresce e empurra a assinatura para o pé da página (268mm = A4 menos as margens, com folga para não abrir uma segunda folha em branco) */
       .pagina{min-height:268mm;display:flex;flex-direction:column}
       .conteudo{flex:1}
-      .cab{background:#0f766e;color:white;padding:18px 20px;border-radius:4px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center}
+      .cab{background:#10342c;color:white;padding:18px 20px;border-radius:4px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center}
       .cab .nome{font-weight:700;font-size:24px}
-      .cab .sub{font-size:13px;opacity:.9}
+      .cab .sub{font-size:13px}
       .cab .num{font-weight:700;font-size:26px;text-align:right}
       .cab .ab{font-size:12px;text-align:right}
       .status{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
-      .status span{padding:4px 14px;border-radius:20px;font-size:13px;background:#e2e8f0}
-      .status .st{color:white;font-weight:700}
-      .sec{margin-bottom:16px;border:1px solid #cbd5e1;border-radius:4px;overflow:hidden;break-inside:avoid}
-      .sec-t{background:#f1f5f9;padding:8px 12px;font-weight:700;font-size:13px;color:#0f766e;border-bottom:1px solid #cbd5e1}
-      .sec-ok{border-color:#86efac}
-      .sec-ok .sec-t{background:#f0fdf4;color:#166534;border-color:#86efac}
+      .status span{padding:4px 14px;border-radius:20px;font-size:13px;background:#e8edf0}
+      .status .st{padding:2px 12px;border:2px solid;background:#fff;color:#14222b;font-weight:700}   /* a cor da etapa vai no contorno: a letra branca não se lia no amarelo nem no azul claro */
+      .sec{margin-bottom:16px;border:1px solid #c5ced5;border-radius:4px;overflow:hidden;break-inside:avoid}
+      .sec-t{background:#e7f2f5;padding:8px 12px;font-weight:700;font-size:13px;color:#0b3f50;border-bottom:1px solid #c5ced5}
+      .sec-ok{border-color:#2e8b57}
+      .sec-ok .sec-t{background:#dcf0e4;color:#135c32;border-color:#2e8b57}
       table{width:100%;border-collapse:collapse}
-      td,th{padding:7px 10px;font-size:13px;text-align:left;vertical-align:top;border-bottom:1px solid #e2e8f0}
+      td,th{padding:7px 10px;font-size:13px;text-align:left;vertical-align:top;border-bottom:1px solid #d8e0e5}
       tr:last-child td,tr:last-child th{border-bottom:0}
-      .campos th{font-weight:600;color:#64748b;width:150px}
-      .equip thead th{background:#f1f5f9;font-size:12px}
-      .equip .zebra td{background:#f8fafc}
+      .campos th{font-weight:600;color:#52606b;width:150px}
+      .equip thead th{background:#e8edf0;font-size:12px}
+      .equip .zebra td{background:#f7f9fa}
       .chips{padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px}
       .chip{font-size:12px;padding:3px 10px;border-radius:20px;border:1px solid}
-      .chip-sim{background:#dcfce7;color:#166534;border-color:#86efac}
-      .chip-nao{background:#fee2e2;color:#991b1b;border-color:#fca5a5}
+      .chip-sim{background:#dcf0e4;color:#135c32;border-color:#2e8b57}
+      .chip-nao{background:#fbe3e2;color:#9c1b18;border-color:#b3221f}
       .obs{padding:10px 12px;font-size:13px}
       .com-imagem{padding:12px;display:flex;align-items:center;gap:16px}
       .com-imagem .txt{flex:1;font-size:13px;line-height:1.6}
-      .assinatura-img{height:70px;border:1px solid #e2e8f0;border-radius:4px;background:white}
+      .assinatura-img{height:70px;border:1px solid #c5ced5;border-radius:4px;background:white}
       /* assinatura do cliente (pedido do SAC): três linhas para preencher à mão, no pé da folha; não se parte entre duas páginas */
       .fim{break-inside:avoid;page-break-inside:avoid}
-      .assin-linha{display:flex;align-items:flex-end;border-bottom:1px solid #1e293b;height:12mm;margin-top:5mm;font-size:13px;font-weight:700;letter-spacing:.3px}
+      .assin-linha{display:flex;align-items:flex-end;border-bottom:1px solid #14222b;height:12mm;margin-top:5mm;font-size:13px;font-weight:700;letter-spacing:.3px}
       .assin-alta{height:24mm}
       /* OS com orçamento, aprovação ou retirada tem mais seções: letra e espaços menores para a folha com a assinatura continuar sendo uma só */
       .denso .cab{padding:10px 16px;margin-bottom:8px}
@@ -140,7 +141,7 @@ export async function gerarPdfDaOS(os: Livre, STATUS_COR: unknown) {
       .denso .assin-linha{height:8mm;margin-top:2.5mm}
       .denso .assin-alta{height:16mm}
       .denso .rodape{margin-top:3mm}
-      .rodape{border-top:1px solid #e2e8f0;padding-top:8px;margin-top:10mm;font-size:11px;color:#94a3b8;text-align:center}
+      .rodape{border-top:1px solid #c5ced5;padding-top:8px;margin-top:10mm;font-size:11px;color:#52606b;text-align:center}
     </style>
   </head><body>
    <div class="pagina${os.valor_orcamento || os.aprovado || os.data_saida ? ' denso' : ''}">
@@ -160,7 +161,7 @@ export async function gerarPdfDaOS(os: Livre, STATUS_COR: unknown) {
 
     <!-- Status -->
     <div class="status">
-      <span class="st" style="background:${cor}">${os.status}</span>
+      <span class="st" style="border-color:${cor}">${os.status}</span>
       <span>${os.tipo_servico}</span>
       ${os.tipo_projeto?`<span>${os.tipo_projeto}</span>`:''}
     </div>
@@ -213,7 +214,7 @@ export async function gerarPdfDaOS(os: Livre, STATUS_COR: unknown) {
       <div class="sec-t">OBSERVAÇÕES</div>
       <div class="obs">
         ${os.observacoes?`<div>${os.observacoes}</div>`:''}
-        ${os.observacoes_lab?`<div style="margin-top:6px;color:#0891b2"><strong>Diagnóstico Lab:</strong> ${os.observacoes_lab}</div>`:''}
+        ${os.observacoes_lab?`<div style="margin-top:6px;color:#0b4c61"><strong>Diagnóstico Lab:</strong> ${os.observacoes_lab}</div>`:''}
       </div>
     </div>` : ''}
 

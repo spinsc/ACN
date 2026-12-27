@@ -7,6 +7,7 @@
 // circula no galpão. Mesmo jeito da lista de separação do Almoxarifado (ListaDeSeparacao.ts): a janela abre antes de qualquer espera.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 export type ItemDaFolha = { codigo: string; nome: string; descricao: string; comprado: number; jaChegou: number; aConferir: number; unidade: string };
 export type FolhaDeConferencia = {
   numeroPedido: string; numeroOc: string; fornecedor: string; para: string; previsao: string; nome: string; comprador: string;
@@ -63,22 +64,18 @@ function folhaHtml(f: FolhaDeConferencia, n: number, total: number, agora: Date)
 export function htmlDasListasDeConferencia(folhas: FolhaDeConferencia[], agora: Date = new Date()): string {
   const titulo = folhas.length === 1 ? `Conferência — ${folhas[0].numeroPedido}` : `Conferência de ${folhas.length} recebimentos`;
   return `<html><head><meta charset="utf-8"><title>${esc(titulo)}</title>
-    <style>
-      body { font-family: Arial, sans-serif; font-size: 12px; padding: 20px; color: #000; }
-      h2 { color: #1a3a52; border-bottom: 2px solid #1a3a52; padding-bottom: 6px; margin: 0 0 10px; font-size: 16px; }
+    <style>${CSS_DO_PAPEL}
+      body { padding: 20px; }
       .cab { margin-bottom: 10px; line-height: 1.6; }
-      .aviso { border: 1.5px solid #b91c1c; color: #b91c1c; padding: 4px 8px; margin-top: 4px; font-weight: bold; }
-      table { width: 100%; border-collapse: collapse; }
-      th { background: #1a3a52; color: #fff; padding: 6px 7px; text-align: left; font-size: 11px; }
-      td { padding: 9px 7px; border-bottom: 1px solid #94a3b8; font-size: 12px; vertical-align: top; }
-      .c { text-align: center; width: 28px; } .cod { width: 80px; font-family: monospace; }
-      .q { width: 80px; text-align: right; white-space: nowrap; } .forte { font-weight: bold; }
-      .escrever { width: 90px; border-left: 1px solid #94a3b8; } .obs { width: 150px; border-left: 1px solid #94a3b8; }
-      .desc { color: #475569; font-size: 10px; margin-top: 2px; }
-      .caixa { display: inline-block; width: 15px; height: 15px; border: 1.5px solid #000; }
-      .pe { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-top: 22px; font-size: 12px; } .pe .largo { flex-basis: 100%; margin-top: 8px; }
-      .rodape { margin-top: 16px; font-size: 10px; color: #6b7280; }
-      tr { page-break-inside: avoid; } .quebra { page-break-after: always; }
+      .aviso { border: 1.5px solid #b3221f; background: #fdf0f0; color: #9c1b18; padding: 4px 8px; margin-top: 4px; font-weight: bold; }
+      th, td { padding-left: 6px; padding-right: 6px; } td { padding-top: 9px; padding-bottom: 9px; border-bottom-color: #9fb0ba; }
+      .c { text-align: center; width: 28px; } .cod { width: 60px; }
+      .q { width: 62px; text-align: right; white-space: nowrap; } .forte { font-weight: bold; }
+      .escrever { width: 78px; border-left: 1px solid #9fb0ba; } .obs { width: 100px; border-left: 1px solid #9fb0ba; }
+      .caixa { width: 15px; height: 15px; }
+      .pe { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-top: 22px; } .pe .largo { flex-basis: 100%; margin-top: 8px; }
+      .rodape { margin-top: 16px; }
+      .quebra { page-break-after: always; }
     </style></head>
     <body>${folhas.map((f, i) => folhaHtml(f, i + 1, folhas.length, agora)).join('')}
       <script>window.onload=()=>window.print();</script>

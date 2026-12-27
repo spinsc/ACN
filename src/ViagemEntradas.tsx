@@ -3,6 +3,7 @@
 // Estavam dentro do ViagensTab.tsx; saíram para cá em 09/12/2026, quando o Simulador passou a precisar delas, para as duas telas não dependerem uma da outra. Nada mudou no comportamento.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { Botao, ItemDeLista, Faixa } from './Interface';
 import Icone from './Icone';
 import { buscarEndereco, buscarVariosEnderecos, linhasDeEnderecos, nomeCurto, type PernaDaRota, type Ponto } from './ViagemRota';
@@ -144,7 +145,7 @@ export function abrirImpressao(v: Livre, r: ResultadoViagem, opcoes: { titulo?: 
   const roteiroTexto = esc(textoDoRoteiro(v, montarRoteiro(v))).replace(/\n/g, '<br>').replace(/ {2}/g, '&nbsp;&nbsp;');
   const pernas = (v.rota?.pernas || []).map((p: PernaDaRota) => `<tr><td>${esc(nomeCurto(p.de))}</td><td>${esc(nomeCurto(p.para))}</td><td style="text-align:right">${fmtKm(p.km)}</td><td style="text-align:right">${fmtHoras(p.horas)}</td></tr>`).join('');
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
-    <style>body{font-family:Arial,sans-serif;font-size:13px;color:#111;margin:24px}h2{margin:0 0 12px}table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #ccc;padding:5px 8px;text-align:left}th{background:#f1f5f9}</style></head>
+    <style>${CSS_DO_PAPEL}body{font-size:13px;margin:24px}table{margin:12px 0}td,th{border:1px solid #c5ced5;padding:5px 8px}</style></head>
     <body><h2>${esc(titulo)}</h2><div>${texto}</div>${roteiroTexto ? `<h3>Roteiro dia a dia</h3><div>${roteiroTexto}</div>` : ''}${pernas ? `<h3>Trechos</h3><table><thead><tr><th>De</th><th>Para</th><th>Distância</th><th>Tempo</th></tr></thead><tbody>${pernas}</tbody></table>` : ''}
     <script>window.onload=function(){window.print()}<\/script></body></html>`;
   const w = window.open('', '_blank', 'width=820,height=700');

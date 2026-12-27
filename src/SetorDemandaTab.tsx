@@ -1,4 +1,5 @@
 import { bancoDemandas as supabase } from './banco';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { escDados } from './EscaparHtml';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
 import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
@@ -673,21 +674,20 @@ function TelaDoSetor({ currentUser, setor, cor, layoutUnico = false, slotRequisi
     const fmtVal = (v: number) => v ? new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v) : null;
     const descExibida = d.descricao?.replace('[AJUSTE] ','').replace('[SAC-DIAG] ','').replace('[SAC-EXEC] ','') || '—';
     const logs: LogDaDemanda[] = d.logs_demanda || [];
-    const corStatus: Record<string,string> = { Concluido:'#22c55e', 'Em Andamento':'#3b82f6', Pendente:'#94a3b8' };
+    const corStatus: Record<string,string> = { Concluido:'#2e8b57', 'Em Andamento':'#0f5f78', Pendente:'#9fb0ba' };
     const linhaDoValor = lido.erro ? '<tr><th>Valor da Compra</th><td>não foi possível ler agora</td></tr>'
       : fmtVal(valorCompra) ? `<tr><th>Valor da Compra</th><td>${fmtVal(valorCompra)}</td></tr>` : '';
-    const html = `<html><head><title>Demanda — ${setor}</title><style>
-      body{font-family:Arial,sans-serif;font-size:12px;padding:30px;color:#000}
-      h2{color:#1a3a52;border-bottom:2px solid #1a3a52;padding-bottom:6px;margin-bottom:16px}
-      table.info{width:100%;border-collapse:collapse;margin-bottom:16px}
-      table.info th{background:#1a3a52;color:#fff;padding:7px 10px;text-align:left;font-size:11px;width:35%}
-      table.info td{padding:7px 10px;border-bottom:1px solid #e2e8f0;font-size:11px;white-space:pre-wrap}
-      .badge{display:inline-block;padding:3px 10px;border-radius:4px;color:#fff;font-weight:bold;font-size:11px}
-      .log-section h3{font-size:12px;color:#475569;border-bottom:1px solid #e2e8f0;padding-bottom:4px;margin-bottom:8px}
-      .log-item{border-left:3px solid #3b82f6;padding:6px 10px;margin-bottom:6px;font-size:10px;background:#f8fafc}
-      .log-meta{color:#6b7280;font-size:9px;margin-top:2px}
-      .footer{margin-top:24px;font-size:9px;color:#9ca3af;border-top:1px solid #e2e8f0;padding-top:8px}
-      @media print{button{display:none}}
+    const html = `<html><head><title>Demanda — ${setor}</title><style>${CSS_DO_PAPEL}
+      body{padding:30px}
+      h2{margin-bottom:16px}
+      table.info{margin-bottom:16px}
+      table.info th{padding:7px 10px;width:35%;border-bottom:1px solid #c5ced5}
+      table.info td{padding:7px 10px;font-size:11px;white-space:pre-wrap}
+      .badge{display:inline-block;padding:2px 9px;border:2px solid;border-radius:4px;font-weight:bold;font-size:11px}
+      .log-section h3{border-bottom:1px solid #c5ced5;padding-bottom:4px;margin-bottom:8px}
+      .log-item{border-left:3px solid #0f5f78;padding:6px 10px;margin-bottom:6px;font-size:10px;background:#f7f9fa}
+      .log-meta{color:#52606b;font-size:9px;margin-top:2px}
+      .footer{margin-top:24px;border-top:1px solid #c5ced5;padding-top:8px}
     </style></head><body>
       <h2>Demanda — ${setor}</h2>
       <table class="info">
@@ -697,7 +697,7 @@ function TelaDoSetor({ currentUser, setor, cor, layoutUnico = false, slotRequisi
         <tr><th>Responsável</th><td>${d.responsavel_nome||'—'}</td></tr>
         <tr><th>Descrição</th><td>${descExibida}</td></tr>
         ${d.data_inicio?`<tr><th>Data de Início</th><td>${fmtDtBR(d.data_inicio)}</td></tr>`:''}
-        <tr><th>Status</th><td><span class="badge" style="background:${corStatus[d.status||'']||'#94a3b8'}">${d.status}</span></td></tr>
+        <tr><th>Status</th><td><span class="badge" style="border-color:${corStatus[d.status||'']||'#9fb0ba'}">${d.status}</span></td></tr>
         ${d.status==='Concluido'?`<tr><th>Data de Conclusão</th><td>${fmtDtBR(d.data_conclusao)}</td></tr>`:''}
         ${d.status==='Concluido'&&d.tempo_execucao_horas?`<tr><th>Tempo de Execução</th><td>${Number(d.tempo_execucao_horas).toFixed(1)}h úteis</td></tr>`:''}
         ${d.data_prevista_recebimento?`<tr><th>Previsão de Recebimento</th><td>${fmtDataBR(d.data_prevista_recebimento)}</td></tr>`:''}

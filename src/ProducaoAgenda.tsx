@@ -1,5 +1,6 @@
 // Agendamentos de manutenção da Adaptação: as OPs que esperam data, o calendário do mês e a lista (saiu da ProducaoTab.tsx em 25/12/2026, com o visual novo; o que lê e grava é o mesmo).
 import { bancoProducao as supabase } from './banco';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { gravarSeAindaEstiver } from './PcpSeguroDados';
 import { escDados } from './EscaparHtml';
 import React, { useState, useEffect, useRef } from 'react';
@@ -144,10 +145,8 @@ export function CalendarioManutencao({ currentUser }: { currentUser: UsuarioLoga
       <td>${ag.agendado_por||'—'}</td>
     </tr>`).join('');
     const html = `<html><head><title>Agendamentos Manutenção</title>
-    <style>body{font-family:Arial,sans-serif;font-size:11px;padding:24px}h2{color:#1a3a52;border-bottom:2px solid #1a3a52;padding-bottom:6px}
-    table{width:100%;border-collapse:collapse}th{background:#1a3a52;color:#fff;padding:6px 8px;text-align:left;font-size:10px}
-    td{padding:6px 8px;border-bottom:1px solid #e2e8f0;font-size:10px}.footer{margin-top:20px;font-size:9px;color:#9ca3af}
-    @media print{button{display:none}}</style></head>
+    <style>${CSS_DO_PAPEL}body{font-size:11px;padding:24px}
+    th{font-size:10px}td{font-size:10px}.footer{margin-top:20px}</style></head>
     <body><h2>Agendamentos de Manutenção</h2>
     <table><thead><tr><th>Data</th><th>Período</th><th>OP</th><th>Chassi</th><th>Cliente</th><th>Modelo</th><th>Obs.</th><th>Agendado por</th></tr></thead>
     <tbody>${rows}</tbody></table>

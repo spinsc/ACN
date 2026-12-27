@@ -1,4 +1,5 @@
 import { bancoLogistica as supabase } from './banco';
+import { CABECA_DO_PDF, COR_DO_PDF } from './VisualNovoImpresso';
 import type { ManifestoLog, Livre } from './LogisticaTipos';
 import type { Entrega } from './ComprasEntregas';
 import type { ResultadoDoRecebimentoNaTela } from './ComprasTipos';
@@ -1252,13 +1253,10 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const fmtDtHr = (d: string | null | undefined) => d ? new Date(d).toLocaleString('pt-BR') : '—';
 
-    // Cor do tipo
-    const corTipoRGB = ({ Recebimento:[34,197,94], Envio:[59,130,246], Transferencia:[245,158,11] } as Record<string, number[]>)[m.tipo!] || [148,163,184];
-
     // Cabecalho principal
-    doc.setFillColor(30, 41, 59);
+    doc.setFillColor(...COR_DO_PDF.faixa);
     doc.rect(0, 0, 210, 22, 'F');
-    doc.setFillColor(...corTipoRGB);
+    doc.setFillColor(...COR_DO_PDF.marca);   // o tipo está escrito na faixa: a cor por tipo saiu (letra branca não se lia no verde nem no amarelo)
     doc.rect(0, 22, 210, 8, 'F');
 
     doc.setTextColor(255, 255, 255);
@@ -1273,7 +1271,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
 
     // Numero do registro (canto superior direito)
     doc.setFontSize(8); doc.setFont('helvetica', 'normal');
-    doc.setTextColor(150, 150, 150);
+    doc.setTextColor(216, 224, 229);
     doc.text(`ID: ${(m.id||'').toString().slice(0,8).toUpperCase()}`, 170, 10);
     doc.setTextColor(0, 0, 0);
 
@@ -1290,14 +1288,14 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
         ['Peso (kg)', m.peso ? `${m.peso} kg` : '—', 'Registrado por', m.criado_por_nome || m.criado_por || '—'],
         ['Observacoes', { content: m.observacoes || '—', colSpan: 3 }, '', ''],
       ],
-      headStyles: { fillColor: [30,41,59], fontSize: 10, fontStyle: 'bold', textColor: 255 },
+      headStyles: { ...CABECA_DO_PDF, fontSize: 10 },
       bodyStyles: { fontSize: 9 },
       columnStyles: {
-        0: { fontStyle: 'bold', cellWidth: 42, fillColor: [248,250,252] },
-        2: { fontStyle: 'bold', cellWidth: 42, fillColor: [248,250,252] },
+        0: { fontStyle: 'bold', cellWidth: 42, fillColor: COR_DO_PDF.zebra },
+        2: { fontStyle: 'bold', cellWidth: 42, fillColor: COR_DO_PDF.zebra },
       },
       theme: 'grid',
-      styles: { lineColor: [203,213,225], lineWidth: 0.3 },
+      styles: { lineColor: COR_DO_PDF.linha, lineWidth: 0.3 },
     });
 
     let y = doc.lastAutoTable.finalY + 8;
@@ -1306,7 +1304,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
     const fotos = Array.isArray(m.fotos) ? m.fotos : [];
     if (fotos.length > 0) {
       if (y > 200) { doc.addPage(); y = 14; }
-      doc.setFillColor(30,41,59); doc.rect(14, y, 182, 7, 'F');
+      doc.setFillColor(...COR_DO_PDF.faixa); doc.rect(14, y, 182, 7, 'F');
       doc.setTextColor(255,255,255); doc.setFontSize(9); doc.setFont('helvetica', 'bold');
       doc.text('REGISTRO FOTOGRAFICO', 16, y + 5);
       doc.setTextColor(0,0,0); doc.setFont('helvetica', 'normal');
@@ -1338,7 +1336,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
     // Bloco de assinaturas
     if (y > 235) { doc.addPage(); y = 14; }
 
-    doc.setFillColor(30,41,59); doc.rect(14, y, 182, 7, 'F');
+    doc.setFillColor(...COR_DO_PDF.faixa); doc.rect(14, y, 182, 7, 'F');
     doc.setTextColor(255,255,255); doc.setFontSize(9); doc.setFont('helvetica', 'bold');
     doc.text('ASSINATURAS', 16, y + 5);
     doc.setTextColor(0,0,0); doc.setFont('helvetica', 'normal');
@@ -1350,7 +1348,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
     doc.setFontSize(8); doc.setFont('helvetica', 'bold');
     doc.text('REMETENTE / EXPEDIDOR', 16, y + 5);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7); doc.setTextColor(100,100,100);
+    doc.setFontSize(7); doc.setTextColor(...COR_DO_PDF.apagado);
     doc.text('Nome:', 16, y + 15);
     doc.line(26, y + 15, 96, y + 15);
     doc.text('Assinatura:', 16, y + 25);
@@ -1363,7 +1361,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
     doc.setFontSize(8); doc.setFont('helvetica', 'bold');
     doc.text('DESTINATARIO / RECEBEDOR', 113, y + 5);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7); doc.setTextColor(100,100,100);
+    doc.setFontSize(7); doc.setTextColor(...COR_DO_PDF.apagado);
     doc.text('Nome:', 113, y + 15);
     doc.line(123, y + 15, 193, y + 15);
     doc.text('Assinatura:', 113, y + 25);

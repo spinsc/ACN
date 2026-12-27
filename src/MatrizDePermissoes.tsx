@@ -1,6 +1,7 @@
 // Matriz "quem tem o quê" (Admin → Usuários → Matriz; 24/11/2026, pedido do usuário na revisão de permissões): uma linha por pessoa, uma coluna por tela ou permissão extra.
 // Só lê o que a lista de usuários já carregou; não grava nada. Imprime e baixa em planilha.
 import React, { useMemo, useState } from 'react';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { mdiPrinter, mdiDownload } from '@mdi/js';
 import { Botao, Chips } from './Interface';
 import { GRUPOS_DE_ABAS, TODOS_OS_EXTRAS, extraLigada } from './PermissoesCatalogo';
@@ -67,11 +68,11 @@ export default function MatrizDePermissoes({ usuarios }: { usuarios: Livre[] }) 
     const rod = `<tr><td class="n"><b>Pessoas</b></td>${totais.map(t => `<td class="c"><b>${t}</b></td>`).join('')}</tr>`;
     const w = window.open('', '_blank');
     if (!w) return;
-    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Quem tem o quê</title><style>
-      @page { size: A3 landscape; margin: 10mm; } body { font-family: Arial, sans-serif; font-size: 10px; }
-      table { border-collapse: collapse; } th, td { border: 1px solid #bbb; padding: 2px 4px; } td.n { white-space: nowrap; font-weight: bold; } td.c { text-align: center; width: 18px; }
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Quem tem o quê</title><style>${CSS_DO_PAPEL}
+      @page { size: A3 landscape; margin: 10mm; } body { font-size: 10px; line-height: 1.2; } h3 { font-size: 16px; margin: 0 0 6px; }
+      table { width: auto; } th, td { border: 1px solid #9fb0ba; padding: 2px 4px; font-size: 10px; } td.n { white-space: nowrap; font-weight: bold; } td.c { text-align: center; width: 18px; }
       th.v { height: 150px; vertical-align: bottom; } th.v div { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-weight: normal; }
-      small { font-weight: normal; color: #555; }
+      small { font-size: 9px; font-weight: normal; color: #52606b; }
     </style></head><body><h3>Quem tem o quê — ${new Date().toLocaleDateString('pt-BR')}</h3>
       <p>✓ marcado no cadastro · ○ pode pelo perfil ou por outra regra, sem a caixa marcada</p>
       <table><thead><tr><th>Pessoa</th>${cab}</tr></thead><tbody>${corpo}${rod}</tbody></table>

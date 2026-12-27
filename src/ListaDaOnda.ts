@@ -6,6 +6,7 @@
 // Aqui só há regra pura e o desenho do papel; quem lê os endereços e abre a janela de impressão é o ImprimirDaFila.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 import { conferenciaPorItem } from './ItensAgrupados';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { compararLocais } from './LocalDeEstoque';
 import type { Opl } from './OpTipo';
 
@@ -99,18 +100,13 @@ export function htmlDaListaDaOnda(onda: Onda, locais: Readonly<Record<string, st
     opcoes.semEnderecos ? '<b>Os endereços de prateleira não foram lidos:</b> a lista está em ordem de nome.' : '',
   ].filter(Boolean);
   return `<html><head><meta charset="utf-8"><title>Lista de separação — ${onda.ops.length} OPs</title>
-    <style>
-      body { font-family: Arial, sans-serif; font-size: 12px; padding: 24px; color: #000; }
-      h2 { color: #1a3a52; border-bottom: 2px solid #1a3a52; padding-bottom: 6px; margin: 0 0 10px; }
+    <style>${CSS_DO_PAPEL}
+      body { padding: 24px; }
       .cab { margin-bottom: 12px; line-height: 1.6; }
-      table { width: 100%; border-collapse: collapse; }
-      th { background: #1a3a52; color: #fff; padding: 7px 8px; text-align: left; font-size: 11px; }
-      td { padding: 8px; border-bottom: 1px solid #cbd5e1; font-size: 12px; vertical-align: top; }
-      .c { text-align: center; width: 40px; } .loc { width: 80px; font-weight: bold; white-space: nowrap; } .cod { width: 70px; font-family: monospace; } .q { width: 80px; text-align: right; font-weight: bold; white-space: nowrap; }
+      td { padding: 8px; }
+      .c { text-align: center; width: 40px; } .loc { width: 80px; font-weight: bold; white-space: nowrap; } .cod { width: 70px; } .q { width: 80px; text-align: right; font-weight: bold; white-space: nowrap; }
       .rep { font-size: 10px; overflow-wrap: anywhere; }
-      .caixa { display: inline-block; width: 16px; height: 16px; border: 1.5px solid #000; }
-      .rodape { margin-top: 24px; font-size: 10px; color: #6b7280; }
-      tr { page-break-inside: avoid; }
+      .rodape { margin-top: 24px; }
     </style></head>
     <body>
       <h2>Lista de separação — ${onda.ops.length} OP${onda.ops.length === 1 ? '' : 's'}</h2>

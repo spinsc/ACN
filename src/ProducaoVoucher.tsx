@@ -1,5 +1,6 @@
 // Voucher de serviços da Adaptação (saiu da ProducaoTab.tsx em 25/12/2026, com o visual novo; o que lê, grava e imprime é o mesmo).
 import { bancoProducao as supabase } from './banco';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { escDados } from './EscaparHtml';
 import React, { useState, useEffect, useRef } from 'react';
 import { confirmar } from './Feedback';
@@ -186,37 +187,35 @@ export function VoucherServicos({ currentUser }: { currentUser: UsuarioLogado })
     const total = v.valor_total != null ? v.valor_total
       : itens.reduce((s,i) => s + (Number(i.valor)||0), 0);
     const itensRows = itens.map((item, idx) => `<tr>
-      <td style="padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:11px;text-align:center;width:36px;color:#64748b">${idx+1}</td>
-      <td style="padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:11px;font-weight:600">${item.placa_chassi||'—'}</td>
-      <td style="padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:11px">${item.modelo||'—'}</td>
-      <td style="padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:11px;text-align:right;font-weight:700;color:#0f766e">${fmtVal(item.valor)}</td>
+      <td style="padding:6px 10px;border-bottom:1px solid #d8e0e5;font-size:11px;text-align:center;width:36px;color:#52606b">${idx+1}</td>
+      <td style="padding:6px 10px;border-bottom:1px solid #d8e0e5;font-size:11px;font-weight:600">${item.placa_chassi||'—'}</td>
+      <td style="padding:6px 10px;border-bottom:1px solid #d8e0e5;font-size:11px">${item.modelo||'—'}</td>
+      <td style="padding:6px 10px;border-bottom:1px solid #d8e0e5;font-size:11px;text-align:right;font-weight:700;color:#0b3f50">${fmtVal(item.valor)}</td>
     </tr>`).join('');
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Voucher ${v.numero_pvop}</title>
-    <style>
-      body { font-family: Arial, sans-serif; color: #1e293b; padding: 28px; font-size: 12px; }
-      .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid #0f766e; padding-bottom: 12px; margin-bottom: 18px; }
+    <style>${CSS_DO_PAPEL}
+      body { padding: 28px; }
+      .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid #0f5f78; padding-bottom: 12px; margin-bottom: 18px; }
       .logo { height: 56px; object-fit: contain; }
       .title { text-align: center; flex: 1; padding: 0 16px; }
-      .badge { background: #0f766e; color: white; padding: 4px 16px; border-radius: 20px; font-size: 13px; font-weight: 700; }
-      .section { border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 14px; overflow: hidden; }
-      .sec-title { background: #f8fafc; padding: 7px 12px; font-weight: 700; font-size: 11px; color: #0f766e; border-bottom: 1px solid #e2e8f0; text-transform: uppercase; letter-spacing: .4px; }
-      .info-table { width: 100%; border-collapse: collapse; }
-      .info-table td { padding: 6px 10px; border-bottom: 1px solid #f1f5f9; font-size: 11px; }
-      .info-table td:first-child { width: 150px; font-weight: 600; color: #64748b; }
-      .itens-table { width: 100%; border-collapse: collapse; }
-      .itens-table thead th { background: #1e293b; color: #cbd5e1; padding: 7px 10px; font-size: 10px; text-align: left; }
+      .badge { background: #0f5f78; color: white; padding: 4px 16px; border-radius: 20px; font-size: 13px; font-weight: 700; }
+      .section { border: 1px solid #c5ced5; border-radius: 6px; margin-bottom: 14px; overflow: hidden; }
+      .sec-title { background: #e7f2f5; padding: 7px 12px; font-weight: 700; font-size: 11px; color: #0b3f50; border-bottom: 1px solid #c5ced5; text-transform: uppercase; letter-spacing: .4px; }
+      .info-table td { padding: 6px 10px; border-bottom: 1px solid #d8e0e5; font-size: 11px; }
+      .info-table td:first-child { width: 150px; font-weight: 600; color: #52606b; }
+      .itens-table thead th { background: #e8edf0; color: #14222b; padding: 7px 10px; font-size: 10px; border-bottom: 1px solid #9fb0ba; }
       .itens-table thead th:last-child { text-align: right; }
-      .total-row td { background: #f0fdf4; padding: 8px 10px; font-weight: 800; font-size: 13px; color: #166534; }
-      .footer { border-top: 2px solid #0f766e; padding-top: 10px; margin-top: 16px; display: flex; align-items: center; justify-content: space-between; }
-      .footer-text { font-size: 9.5px; color: #64748b; line-height: 1.7; }
+      .total-row td { background: #dcf0e4; padding: 8px 10px; font-weight: 800; font-size: 13px; color: #135c32; border-bottom: 0; }
+      .footer { border-top: 2px solid #0f5f78; padding-top: 10px; margin-top: 16px; display: flex; align-items: center; justify-content: space-between; }
+      .footer-text { line-height: 1.7; }
       .footer-logo { height: 50px; object-fit: contain; }
       @media print { body { padding: 16px; } }
     </style></head><body>
     <div class="header">
       <img src="${window.location.origin}${base}logo.svg" class="logo" alt="ACN" onerror="this.style.display='none'" />
       <div class="title">
-        <div style="font-size:11px;color:#64748b;letter-spacing:1px;text-transform:uppercase">Voucher de Serviço</div>
-        <div style="font-size:20px;font-weight:800;color:#1e293b">${v.numero_pvop}</div>
+        <div style="font-size:11px;color:#52606b;letter-spacing:1px;text-transform:uppercase">Voucher de Serviço</div>
+        <div style="font-size:20px;font-weight:800;color:#14222b">${v.numero_pvop}</div>
       </div>
       <span class="badge">VOUCHER</span>
     </div>
@@ -241,7 +240,7 @@ export function VoucherServicos({ currentUser }: { currentUser: UsuarioLogado })
           <th>Modelo</th>
           <th style="text-align:right">Valor do Serviço</th>
         </tr></thead>
-        <tbody>${itensRows || '<tr><td colspan="4" style="padding:12px;text-align:center;color:#9ca3af;font-size:11px">Nenhum item</td></tr>'}</tbody>
+        <tbody>${itensRows || '<tr><td colspan="4" style="padding:12px;text-align:center;color:#52606b;font-size:11px">Nenhum item</td></tr>'}</tbody>
         <tfoot>
           <tr class="total-row">
             <td colspan="3" style="text-align:right">VALOR TOTAL:</td>
@@ -251,17 +250,17 @@ export function VoucherServicos({ currentUser }: { currentUser: UsuarioLogado })
       </table>
     </div>
 
-    <div style="border:1px dashed #94a3b8;border-radius:6px;padding:12px;text-align:center;margin-bottom:14px;font-size:10px;color:#64748b">
+    <div style="border:1px dashed #52606b;border-radius:6px;padding:12px;text-align:center;margin-bottom:14px;font-size:10px;color:#52606b">
       Este voucher é válido para o(s) serviço(s) especificado(s) acima e deve ser apresentado ao prestador no ato da realização.
     </div>
 
     <div class="footer">
       <div class="footer-text">
-        <strong style="color:#0f766e">ACN Sinal Verde</strong><br/>
+        <strong style="color:#0b3f50">ACN Sinal Verde</strong><br/>
         Rua Osvaldo Souza, 104 — Aririu, Palhoça - SC — CEP 88135-028<br/>
         (48) 3240-0336 &nbsp;|&nbsp; acn@acn.com.br<br/>
         @ledflex_br &nbsp;|&nbsp; instagram.com/ledflex_br<br/>
-        <span style="color:#94a3b8">Emitido em ${new Date().toLocaleString('pt-BR')} por ${v.criado_por || '—'}</span>
+        <span style="color:#52606b">Emitido em ${new Date().toLocaleString('pt-BR')} por ${v.criado_por || '—'}</span>
       </div>
       <img src="${window.location.origin}${base}motorola.png" class="footer-logo" alt="Motorola" onerror="this.style.display='none'" />
     </div>

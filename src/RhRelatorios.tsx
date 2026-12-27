@@ -1,6 +1,7 @@
 // RH › Relatórios: as horas lançadas (individual, por período e consolidado), os uniformes e os relatórios que a pessoa monta. Saiu do RHTab.tsx em 26/12/2026 (etapa 22 do visual novo):
 // os três eram quadros empilhados; agora cada um é uma parte. O que já foi escolhido numa parte continua lá ao passar por outra.
 import React, { useRef, useState } from 'react';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { mdiAccountOutline, mdiCalendarRange, mdiChartBoxOutline, mdiPrinterOutline } from '@mdi/js';
 import { Botao, Chips, Selo } from './Interface';
 import type { DepartamentoRH } from './RhDepartamentos';
@@ -124,13 +125,10 @@ function RelatorioUniformes({ funcionarios }: { funcionarios: Funcionario[] }) {
     const resumo = grupos.map(g => `<div class="gr"><div class="gt">${g.rotulo} — ${g.pessoas.length} pessoa(s)</div>${blocos(g.totais)}</div>`).join('') +
       (grupos.length > 1 ? `<div class="gr"><div class="gt">TOTAL GERAL — ${lista.length} pessoa(s)</div>${blocos(totais)}</div>` : '');
     const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Relatorio de Uniformes</title>` +
-      `<style>body{font-family:Arial,sans-serif;font-size:11px;margin:25px;}h2{text-align:center;font-size:14px;margin-bottom:2px}` +
-      `.sub{text-align:center;font-size:10px;color:#555;margin-bottom:14px;}.bloco{margin:3px 0;font-size:11px}.resumo{border:1px solid #cbd5e1;padding:8px 10px;margin-bottom:14px}` +
-      `.gr{margin-bottom:8px}.gt{font-weight:bold;font-size:10px;letter-spacing:.4px;color:#334155;margin-bottom:2px}` +
-      `table{width:100%;border-collapse:collapse;}th{background:#1e293b;color:#fff;padding:6px 8px;text-align:left;font-size:10px;}` +
-      `td{padding:5px 8px;border-bottom:1px solid #e2e8f0;font-size:11px;}.c{text-align:center}th.c{text-align:center}.ass{width:160px}` +
-      `tr.grp td{background:#e2e8f0;font-weight:bold;font-size:10px;letter-spacing:.4px}` +
-      `@media print{body{margin:12mm;}}</style></head><body>` +
+      `<style>${CSS_DO_PAPEL}body{font-size:11px;margin:25px}h2{font-size:16px}.sub{font-size:10px;color:#52606b;margin-bottom:14px}.bloco{margin:3px 0;font-size:11px}.resumo{border:1px solid #c5ced5;border-radius:6px;padding:8px 10px;margin-bottom:14px}` +
+      `.gr{margin-bottom:8px}.gt{font-weight:bold;font-size:10px;letter-spacing:.4px;color:#0b3f50;margin-bottom:2px}` +
+      `th{font-size:10px}td{padding:5px 8px;font-size:11px}.c{text-align:center}th.c{text-align:center}.ass{width:160px}` +
+      `tr.grp td{background:#e8edf0;font-weight:bold;font-size:10px;letter-spacing:.4px}@media print{body{margin:12mm}}</style></head><body>` +
       `<h2>ACN SINAL VERDE — TAMANHOS DE UNIFORME</h2>` +
       `<div class="sub">${lista.length} colaborador(es)${tipo !== 'todos' ? ' · ' + escHtml(tipo) : ''}${semSexo > 0 ? ' · ' + semSexo + ' sem sexo informado' : ''} · Emitido em ${new Date().toLocaleString('pt-BR')}</div>` +
       `<div class="resumo">${resumo}</div>` +

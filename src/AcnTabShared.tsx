@@ -1,4 +1,5 @@
 import { OndeDoPedido } from './PedirCadastroDoItem';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { nomeDoPedido } from './NomeDoPedido';
 import { baseOplDe } from './BaseDoLote';
 import { BotaoPausarOp, FaixaOpPausada, SeloPausa } from './PausaDaOpTela';
@@ -569,8 +570,8 @@ export function ResumoLoteModal({ opl, onClose, verValores = true }: { opl: stri
       <td>${escHtml(tecnico(u) || '—')}</td><td>${escHtml(u.resumo_servicos || '—')}</td>
       <td>${fmtDataCurta(u.data_prevista_entrega)}</td>${verValores ? `<td style="text-align:right">${fmtBRL(u.valor_total)}</td>` : ''}</tr>`).join('');
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Resumo do lote ${escHtml(base)}</title>
-      <style>body{font-family:Arial,sans-serif;font-size:11px;margin:18px}h2{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:10px}
-      th,td{border:1px solid #cbd5e1;padding:4px 6px;vertical-align:top}th{background:#0f172a;color:#fff;font-size:10px;text-align:left}</style></head><body>
+      <style>${CSS_DO_PAPEL}body{font-size:11px;margin:18px}table{margin-top:10px}
+      th,td{border:1px solid #c5ced5;padding:4px 6px}th{font-size:10px}td:first-child,td[style]{white-space:nowrap}</style></head><body>
       <h2>Resumo do lote — OP ${escHtml(base)}</h2>
       <div>${escHtml(lista[0]?.cliente_nome || '')} · ${lista.length} unidade(s) · progresso médio ${pctMedio}%${verValores ? ` · valor total ${fmtBRL(total)}` : ''}</div>
       <div style="margin-top:4px">${Object.entries(porStatus).map(([k, n]) => escHtml(k) + ': ' + n).join(' · ')}</div>

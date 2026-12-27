@@ -1,4 +1,5 @@
 import { departamentoPrincipal } from './RhDepartamentos';
+import { CABECA_DO_PDF, COR_DO_PDF } from './VisualNovoImpresso';
 
 // o modelo do documento (seções, tabelas, avisos) e as linhas que o compõem são objetos montados aqui e lidos por nome na emissão: chave aberta de propósito
 type Solto = { [campo: string]: any }; // any-ok: objetos do documento montados e lidos por nome
@@ -243,39 +244,39 @@ export async function emitirDocumento(modelo: ModeloDoDocumento, { salvar = true
   const tabela = (head: string[], body: unknown[][], { rodape, destaque, colunasDir = [], larguras }: Solto = {}) => {
     autoTable(doc, {
       head: [head], body: rodape ? [...body, rodape] : body, startY: y, theme: 'grid', margin: { left: L, right: L },
-      headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 7, cellPadding: 1.6 },
-      bodyStyles: { fontSize: 7, cellPadding: 1.4, textColor: 20 },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
+      headStyles: { ...CABECA_DO_PDF, fontSize: 7, cellPadding: 1.6 },
+      bodyStyles: { fontSize: 7, cellPadding: 1.4, textColor: COR_DO_PDF.tinta },
+      alternateRowStyles: { fillColor: COR_DO_PDF.zebra },
       columnStyles: Object.fromEntries(head.map((_, c: number) => [c, { ...(colunasDir.includes(c) ? { halign: 'right' } : {}), ...(larguras ? { cellWidth: larguras[c] } : {}) }])),
       didParseCell: (d) => {
-        if (rodape && d.section === 'body' && d.row.index === body.length) { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = [226, 232, 240]; }
-        if (destaque && d.section === 'body' && d.row.index === body.length - 1 && destaque === 'subtotal') { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = [241, 245, 249]; }
+        if (rodape && d.section === 'body' && d.row.index === body.length) { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = COR_DO_PDF.total; }
+        if (destaque && d.section === 'body' && d.row.index === body.length - 1 && destaque === 'subtotal') { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = COR_DO_PDF.clara; }
       },
     });
     y = doc.lastAutoTable.finalY + 4;
   };
 
-  texto('ACN SINAL VERDE', { tam: 9, negrito: true, cor: [15, 118, 110] });
+  texto('ACN SINAL VERDE', { tam: 9, negrito: true, cor: COR_DO_PDF.marca });
   texto(modelo.titulo, { tam: 14, negrito: true });
-  texto(modelo.periodo, { tam: 11, negrito: true, cor: [51, 65, 85] });
-  texto(modelo.emitido, { tam: 8, cor: [100, 100, 100] });
+  texto(modelo.periodo, { tam: 11, negrito: true, cor: COR_DO_PDF.texto });
+  texto(modelo.emitido, { tam: 8, cor: COR_DO_PDF.apagado });
   y += 1;
-  modelo.criterio.forEach((c: string) => texto(c, { tam: 8, cor: [71, 85, 105] }));
-  (modelo.avisos || []).forEach((a: string) => texto(`⚠ ${a}`, { tam: 8, negrito: true, cor: [180, 83, 9] }));
+  modelo.criterio.forEach((c: string) => texto(c, { tam: 8, cor: COR_DO_PDF.apagado }));
+  (modelo.avisos || []).forEach((a: string) => texto(`⚠ ${a}`, { tam: 8, negrito: true, cor: COR_DO_PDF.atencao }));
   y += 2;
 
   // resumo
-  texto('RESUMO', { tam: 10, negrito: true, cor: [15, 118, 110] });
+  texto('RESUMO', { tam: 10, negrito: true, cor: COR_DO_PDF.marca });
   if (modelo.tipo === 'vendedores') {
     tabela(modelo.resumo.head, modelo.resumo.body, { rodape: modelo.resumo.rodape, colunasDir: [3, 4, 5], larguras: [55, 40, 80, 15, 42, 41] });
   } else {
     tabela(modelo.resumo.head, [...modelo.resumo.body], { rodape: modelo.resumo.rodape, colunasDir: [3, 4, 5, 6], larguras: LARG_RESUMO_TEC });
     if (modelo.resumo.porDepto.length > 1) {
-      texto('Total por departamento', { tam: 8, negrito: true, cor: [51, 65, 85] });
+      texto('Total por departamento', { tam: 8, negrito: true, cor: COR_DO_PDF.texto });
       tabela(['Departamento', 'Técnicos', '', '', '', 'Base', 'Comissão', ''], modelo.resumo.porDepto, { colunasDir: [5, 6], larguras: LARG_RESUMO_TEC });
     }
     if (modelo.grupos) {
-      texto(modelo.grupos.titulo.toUpperCase(), { tam: 10, negrito: true, cor: [15, 118, 110] });
+      texto(modelo.grupos.titulo.toUpperCase(), { tam: 10, negrito: true, cor: COR_DO_PDF.marca });
       tabela(modelo.grupos.head, modelo.grupos.body, { colunasDir: [2, 3, 4, 5], larguras: [25, 95, 22, 28, 28, 45] });
     }
   }
@@ -284,25 +285,25 @@ export async function emitirDocumento(modelo: ModeloDoDocumento, { salvar = true
   const secao = (s: Solto, colunasDir: number[], larguras: number[]) => {
     nova(24);
     texto(s.titulo, { tam: 9.5, negrito: true });
-    if (s.info) texto(s.info, { tam: 7.5, cor: [100, 100, 100] });
+    if (s.info) texto(s.info, { tam: 7.5, cor: COR_DO_PDF.apagado });
     tabela(s.head, [...s.body, s.subtotal], { destaque: 'subtotal', colunasDir, larguras });
   };
   if (modelo.tipo === 'vendedores') {
-    if (modelo.secoes.length) texto('DETALHE POR VENDEDOR', { tam: 10, negrito: true, cor: [15, 118, 110] });
+    if (modelo.secoes.length) texto('DETALHE POR VENDEDOR', { tam: 10, negrito: true, cor: COR_DO_PDF.marca });
     modelo.secoes.forEach((s: Solto) => secao(s, [6, 7, 8], [34, 70, 32, 26, 30, 26, 24, 10, 21]));
   } else {
     modelo.secoesPorDepto.forEach((g: Solto) => {
       if (!g.tecnicos.length) return;
       nova(24);
-      texto(`DEPARTAMENTO: ${g.depto} — base ${reais(g.base)} · comissão ${reais(g.comissao)}`, { tam: 10, negrito: true, cor: [15, 118, 110] });
+      texto(`DEPARTAMENTO: ${g.depto} — base ${reais(g.base)} · comissão ${reais(g.comissao)}`, { tam: 10, negrito: true, cor: COR_DO_PDF.marca });
       g.tecnicos.forEach((s: Solto) => secao(s, [8, 9, 10, 11], [9, 18, 22, 44, 26, 20, 24, 18, 22, 20, 20, 22]));
     });
   }
 
   if (modelo.atencao) {
     nova(28);
-    texto(modelo.atencao.titulo, { tam: 9.5, negrito: true, cor: [180, 83, 9] });
-    texto(modelo.atencao.info, { tam: 7.5, cor: [100, 100, 100] });
+    texto(modelo.atencao.titulo, { tam: 9.5, negrito: true, cor: COR_DO_PDF.atencao });
+    texto(modelo.atencao.info, { tam: 7.5, cor: COR_DO_PDF.apagado });
     tabela(modelo.atencao.head, modelo.atencao.body, { colunasDir: [modelo.atencao.head.length - 1], larguras: modelo.tipo === 'vendedores' ? [34, 62, 40, 60, 28, 28, 21] : [12, 32, 90, 38, 28, 30, 43] });
   }
 
@@ -310,7 +311,7 @@ export async function emitirDocumento(modelo: ModeloDoDocumento, { salvar = true
 
   const paginas = doc.getNumberOfPages();
   for (let p = 1; p <= paginas; p++) {
-    doc.setPage(p); doc.setFontSize(7); doc.setTextColor(130);
+    doc.setPage(p); doc.setFontSize(7); doc.setTextColor(...COR_DO_PDF.apagado);
     doc.text(`${modelo.titulo} — ${modelo.periodo}`, L, 205);
     doc.text(`página ${p} de ${paginas}`, 297 - L, 205, { align: 'right' });
   }
