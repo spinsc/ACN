@@ -1,6 +1,6 @@
 # Plano — Locação de rádios
 
-**Situação:** proposto em 26/12/2026 e aprovado no mesmo dia ("Pode começar"). **Fatia L1 construída, aplicada no banco e publicada em 26/12 com o OK do Matheus** (ensaio completo no banco real, 49 de 49, tudo desfeito); falta o uso real. **Fatia L2 (troca, conserto, perda e histórico) construída em 26/12, falta aplicar `supabase/sql/locacao_l2.sql` e publicar** (com o OK dele). L3 e L4 não começaram.
+**Situação:** proposto em 26/12/2026 e aprovado no mesmo dia ("Pode começar"). **Fatia L1 construída, aplicada no banco e publicada em 26/12 com o OK do Matheus** (ensaio completo no banco real, 49 de 49, tudo desfeito); falta o uso real. **Fatia L2 (troca, conserto, perda e histórico) aplicada no banco e publicada em 26/12 com o OK do Matheus** (ensaio completo no banco real, 41 de 41, tudo desfeito); falta o uso real. L3 e L4 não começaram.
 
 ## 1. O que é
 
