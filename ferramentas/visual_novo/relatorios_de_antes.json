@@ -1,0 +1,941 @@
+{
+ "dia": "2026-12-27",
+ "servico": {
+  "tabelas": [
+   {
+    "colunas": [
+     "Tipo",
+     "Número",
+     "Qtd",
+     "Veículo",
+     "Cliente",
+     "Status",
+     "Observações"
+    ],
+    "linhas": [
+     "OP | D0911.2612 | 1 | Furgão Inventado🔧 ZZCHASSI11🚘 ZZZ0A11 | PREFEITURA DE CIDADE MODELO | Em espera PCP | Atenção: confirmar a cor inventada",
+     "OP | D0912.2612 | 1 | Furgão Inventado🔧 ZZCHASSI12🚘 ZZZ0A12 | PREFEITURA DE CIDADE MODELO | Aguardando almox | Almoxarifado: falta um parafuso inventado",
+     "OP | D0913.2612 | 1 | Furgão Inventado🔧 ZZCHASSI13🚘 ZZZ0A13 | PREFEITURA DE CIDADE MODELO | Em produção | —",
+     "OP | D0914.2612 | 1 | Furgão Inventado🔧 ZZCHASSI14🚘 ZZZ0A14 | PREFEITURA DE CIDADE MODELO | Devolvida comercial | Devolução: falta o endereço",
+     "OP | D0915.2612 | 1 | Furgão Inventado🔧 ZZCHASSI15🚘 ZZZ0A15 | PREFEITURA DE CIDADE MODELO | Devolvida PCP | Devolução PCP: lista errada",
+     "OP | A0921.2612 | 2 | Furgão Inventadosem chassiZZZ0A21 | PREFEITURA DE CIDADE MODELO | 1x Aguardando início1x Em produção | A0921.2612/02: Devolução Produção: peça não instala",
+     "OP | D0923.2612 | 1 | Furgão Inventado🔧 ZZCHASSI23🚘 ZZZ0A23 | PREFEITURA DE CIDADE MODELO | Cancelado | —",
+     "OS | OS-0931/2026 | 1 | Rádio InventadoSN-1— | GUARDA DE CIDADE MODELO | Em execução | não liga | Laboratório: placa queimada"
+    ]
+   }
+  ],
+  "numeros": [
+   "Unidades em Serviço = 9",
+   "OPs = 7",
+   "OSs = 1",
+   "Lotes Agrupados = 1"
+  ],
+  "botoes": [
+   "Baixar Planilha (.xlsx)",
+   "Todos",
+   "Somente OPs",
+   "Somente OSs"
+  ],
+  "campos": []
+ },
+ "opls": {
+  "tabelas": [
+   {
+    "colunas": [
+     "Data Entrada",
+     "OP",
+     "Veículo",
+     "Tipo Projeto",
+     "Status",
+     "Prev. Entrega",
+     "Engenharia",
+     "Produção"
+    ],
+    "linhas": [
+     "17/12/2026 | D0911.2612 | Furgão Inventado🔧 ZZCHASSI11🚘 ZZZ0A11 | Adaptação | Em espera PCP | 08/01/2027 | — | —",
+     "17/12/2026 | D0912.2612 | Furgão Inventado🔧 ZZCHASSI12🚘 ZZZ0A12 | Adaptação | Aguardando almox | 24/12/2026 | — | —",
+     "17/12/2026 | D0913.2612 | Furgão Inventado🔧 ZZCHASSI13🚘 ZZZ0A13 | Adaptação | Em produção | 08/01/2027 | Enzo Engenheiro | Téo Técnico",
+     "07/12/2026 | D0914.2612 | Furgão Inventado🔧 ZZCHASSI14🚘 ZZZ0A14 | Adaptação | Devolvida comercial | 26/12/2026 | — | —",
+     "12/12/2026 | D0915.2612 | Furgão Inventado🔧 ZZCHASSI15🚘 ZZZ0A15 | Adaptação | Devolvida PCP | — | — | —",
+     "17/12/2026 | D0916.2612 | Furgão Inventado🔧 ZZCHASSI16🚘 ZZZ0A16 | Adaptação | Aguardando liberação comercial | 08/01/2027 | — | Téo Técnico",
+     "17/12/2026 | D0917.2612 | Furgão Inventado🔧 ZZCHASSI17🚘 ZZZ0A17 | Adaptação | Faturado e disponivel para entrega | 08/01/2027 | — | Nina Técnica",
+     "17/12/2026 | D0918.2612 | Furgão Inventado🔧 ZZCHASSI18🚘 ZZZ0A18 | Adaptação | Faturado | 08/01/2027 | — | —",
+     "17/12/2026 | D0919.2612 | Furgão Inventado🔧 ZZCHASSI19🚘 ZZZ0A19 | Adaptação | Faturado | 08/01/2027 | — | —",
+     "17/12/2026 | D0920.2612 | 📦 Venda para envio · 4 un. | Venda para Envio | Faturado | 08/01/2027 | — | —",
+     "17/12/2026 | A0921.2612/01 | Furgão Inventado⚠️ sem chassi🚘 ZZZ0A21 | Adaptação | Aguardando início | 08/01/2027 | — | —",
+     "17/12/2026 | A0921.2612/02 | Furgão Inventado🔧 ZZCHASSI22⚠️ sem placa | Adaptação | Em produção | 08/01/2027 | — | —",
+     "17/12/2026 | D0923.2612 | Furgão Inventado🔧 ZZCHASSI23🚘 ZZZ0A23 | Adaptação | Cancelado | 08/01/2027 | — | —"
+    ]
+   }
+  ],
+  "numeros": [
+   "Total = 13",
+   "Em Andamento = 5",
+   "Paradas/Devolvidas = 1",
+   "Finalizadas = 5",
+   "Atrasadas = 2"
+  ],
+  "botoes": [
+   "Filtrar",
+   "Todos",
+   "Em Andamento",
+   "Paradas",
+   "Finalizadas"
+  ],
+  "campos": [
+   "date:De=2026-11-27",
+   "date:Até=2026-12-27"
+  ]
+ },
+ "finalizadas": {
+  "tabelas": [
+   {
+    "colunas": [
+     "OP",
+     "Veículo",
+     "Cliente",
+     "Tipo",
+     "Status",
+     "Entrada",
+     "Prev. Entrega",
+     "Data Entrega",
+     "Responsável Prod."
+    ],
+    "linhas": [
+     "D0916.2612 | Furgão Inventado🔧 ZZCHASSI16🚘 ZZZ0A16 | PREFEITURA DE CIDADE MODELO | Adaptação | Aguardando liberação comercial | 17/12/2026 | 08/01/2027 | — | Téo Técnico",
+     "D0917.2612 | Furgão Inventado🔧 ZZCHASSI17🚘 ZZZ0A17 | PREFEITURA DE CIDADE MODELO | Adaptação | Faturado e disponivel para entrega | 17/12/2026 | 08/01/2027 | — | Nina Técnica",
+     "D0918.2612 | Furgão Inventado🔧 ZZCHASSI18🚘 ZZZ0A18 | CÂMARA DE VILA MODELO | Adaptação | Faturado | 17/12/2026 | 08/01/2027 | 26/12/2026 | —",
+     "D0919.2612 | Furgão Inventado🔧 ZZCHASSI19🚘 ZZZ0A19 | PREFEITURA DE CIDADE MODELO | Adaptação | Faturado | 17/12/2026 | 08/01/2027 | 25/12/2026 | —",
+     "D0920.2612 | 📦 Venda para envio · 4 un. | PREFEITURA DE CIDADE MODELO | Venda para Envio | Faturado | 17/12/2026 | 08/01/2027 | — | —"
+    ]
+   }
+  ],
+  "numeros": [
+   "Total Finalizadas = 5",
+   "Faturadas/Entregues = 3",
+   "Disp. Entrega = 1"
+  ],
+  "botoes": [
+   "Filtrar",
+   "Imprimir"
+  ],
+  "campos": [
+   "date:De=2026-11-27",
+   "date:Até=2026-12-27"
+  ]
+ },
+ "porsetor": {
+  "tabelas": [
+   {
+    "colunas": [
+     "OP",
+     "Veículo",
+     "Cliente",
+     "Tipo",
+     "Status",
+     "Entrada",
+     "Prev. Entrega"
+    ],
+    "linhas": [
+     "D0911.2612 | Furgão Inventado🔧 ZZCHASSI11🚘 ZZZ0A11 | PREFEITURA DE CIDADE MODELO | Adaptação | Em espera PCP | 17/12/2026 | 08/01/2027",
+     "D0912.2612 | Furgão Inventado🔧 ZZCHASSI12🚘 ZZZ0A12 | PREFEITURA DE CIDADE MODELO | Adaptação | Aguardando almox | 17/12/2026 | 24/12/2026",
+     "D0913.2612 | Furgão Inventado🔧 ZZCHASSI13🚘 ZZZ0A13 | PREFEITURA DE CIDADE MODELO | Adaptação | Em produção | 17/12/2026 | 08/01/2027",
+     "D0914.2612 | Furgão Inventado🔧 ZZCHASSI14🚘 ZZZ0A14 | PREFEITURA DE CIDADE MODELO | Adaptação | Devolvida comercial | 07/12/2026 | 26/12/2026",
+     "D0915.2612 | Furgão Inventado🔧 ZZCHASSI15🚘 ZZZ0A15 | PREFEITURA DE CIDADE MODELO | Adaptação | Devolvida PCP | 12/12/2026 | —",
+     "D0916.2612 | Furgão Inventado🔧 ZZCHASSI16🚘 ZZZ0A16 | PREFEITURA DE CIDADE MODELO | Adaptação | Aguardando liberação comercial | 17/12/2026 | 08/01/2027",
+     "D0917.2612 | Furgão Inventado🔧 ZZCHASSI17🚘 ZZZ0A17 | PREFEITURA DE CIDADE MODELO | Adaptação | Faturado e disponivel para entrega | 17/12/2026 | 08/01/2027",
+     "A0921.2612/01 | Furgão Inventado⚠️ sem chassi🚘 ZZZ0A21 | PREFEITURA DE CIDADE MODELO | Adaptação | Aguardando início | 17/12/2026 | 08/01/2027",
+     "A0921.2612/02 | Furgão Inventado🔧 ZZCHASSI22⚠️ sem placa | PREFEITURA DE CIDADE MODELO | Adaptação | Em produção | 17/12/2026 | 08/01/2027"
+    ]
+   }
+  ],
+  "numeros": [
+   "PCP/Almox = 3",
+   "Produção = 3",
+   "Comercial/Fiscal = 3",
+   "Manutenção = 0",
+   "Atrasadas = 2"
+  ],
+  "botoes": [
+   "Todos",
+   "PCP/Almox",
+   "Produção",
+   "Comercial/Fiscal",
+   "Manutenção",
+   "Imprimir"
+  ],
+  "campos": []
+ },
+ "atrasadas": {
+  "tabelas": [
+   {
+    "colunas": [
+     "OP",
+     "Veículo",
+     "Cliente",
+     "Setor Atual",
+     "Status",
+     "Prev. Entrega",
+     "Atraso"
+    ],
+    "linhas": [
+     "D0912.2612 | Furgão Inventado🔧 ZZCHASSI12🚘 ZZZ0A12 | PREFEITURA DE CIDADE MODELO | PCP/Almox | Aguardando almox | 24/12/2026 | 3d",
+     "D0914.2612 | Furgão Inventado🔧 ZZCHASSI14🚘 ZZZ0A14 | PREFEITURA DE CIDADE MODELO | Comercial | Devolvida comercial | 26/12/2026 | 1d"
+    ]
+   }
+  ],
+  "numeros": [
+   "PCP/Almox = 1",
+   "Produção = 0",
+   "Comercial = 1"
+  ],
+  "botoes": [
+   "Imprimir"
+  ],
+  "campos": []
+ },
+ "paradas": {
+  "tabelas": [
+   {
+    "colunas": [
+     "OP",
+     "Veículo",
+     "Cliente",
+     "Motivo",
+     "Entrada",
+     "Prev. Entrega",
+     "Dias Parada"
+    ],
+    "linhas": [
+     "D0914.2612 | Furgão Inventado🔧 ZZCHASSI14🚘 ZZZ0A14 | PREFEITURA DE CIDADE MODELO | Devolvida comercial | 07/12/2026 | 26/12/2026 | 20d",
+     "D0915.2612 | Furgão Inventado🔧 ZZCHASSI15🚘 ZZZ0A15 | PREFEITURA DE CIDADE MODELO | Devolvida PCP | 12/12/2026 | — | 15d"
+    ]
+   }
+  ],
+  "numeros": [
+   "Devolvida PCP = 1",
+   "Devolvida Comercial = 1",
+   "Retrabalho = 0",
+   "Aguardando Agendamento Manutenção = 0"
+  ],
+  "botoes": [
+   "Imprimir"
+  ],
+  "campos": []
+ },
+ "recebenv": {
+  "tabelas": [
+   {
+    "colunas": [
+     "Nº Pedido",
+     "Descrição",
+     "Fornecedor",
+     "Qtd",
+     "Prev. Recebimento",
+     "Valor",
+     "Status"
+    ],
+    "linhas": [
+     "PC-09402 | Lâmpada inventada | Outra Inventada | 3 | 22/12/2026 | R$ 80,00 | Recebido",
+     "PC-09401 | Cabo inventado | Fornecedor Inventado | 10 | 25/12/2026 | R$ 150,50 | Comprado"
+    ]
+   }
+  ],
+  "numeros": [],
+  "botoes": [
+   "Filtrar",
+   "Imprimir",
+   "Recebimentos de Mercadoria (2)",
+   "Envios/Entregas (4)"
+  ],
+  "campos": [
+   "date:De=2026-11-27",
+   "date:Até=2026-12-27"
+  ]
+ },
+ "avulsas": {
+  "tabelas": [
+   {
+    "colunas": [
+     "Data",
+     "Setor",
+     "Descrição",
+     "Status",
+     "Responsável",
+     "Tempo"
+    ],
+    "linhas": [
+     "25/12/2026 | Chicotes | demanda inventada 2 | Em andamento | — | —",
+     "23/12/2026 | Chicotes | demanda inventada 4 | Pendente | — | —",
+     "21/12/2026 | Compras | demanda inventada 6 | Pendente | — | —"
+    ]
+   }
+  ],
+  "numeros": [
+   "Chicotes = 2",
+   "Compras = 1"
+  ],
+  "botoes": [
+   "Filtrar",
+   "Imprimir"
+  ],
+  "campos": [
+   "date:De=2026-11-27",
+   "date:Até=2026-12-27"
+  ]
+ },
+ "area": {
+  "tabelas": [
+   {
+    "colunas": [
+     "Data",
+     "OP",
+     "Descrição",
+     "Status",
+     "Responsável",
+     "Abertura",
+     "Conclusão",
+     "Tempo"
+    ],
+    "linhas": [
+     "26/12/2026 | D0911.2612 | demanda inventada 1 | Pendente | Téo Técnico | 26/12/2026, 12:00:00 | — | —",
+     "25/12/2026 | — | demanda inventada 2 | Em andamento | — | 25/12/2026, 12:00:00 | — | —",
+     "24/12/2026 | D0911.2612 | demanda inventada 3 | Concluído | Téo Técnico | 24/12/2026, 12:00:00 | 27/12/2026, 06:00:00 | 30.0h",
+     "23/12/2026 | — | demanda inventada 4 | Pendente | — | 23/12/2026, 12:00:00 | — | —"
+    ]
+   }
+  ],
+  "numeros": [
+   "Total = 4",
+   "Pendentes = 2",
+   "Em Andamento = 1",
+   "Concluídas = 1",
+   "Atrasadas >48h = 1",
+   "Paradas >8h = 2",
+   "Tempo Médio = 30.0h"
+  ],
+  "botoes": [
+   "Chicotes",
+   "Serralheria",
+   "Laboratorio",
+   "Compras",
+   "Filtrar"
+  ],
+  "campos": [
+   "date:De=2026-11-27",
+   "date:Até=2026-12-27"
+  ]
+ },
+ "producao": {
+  "tabelas": [
+   {
+    "colunas": [
+     "OP",
+     "Veículo",
+     "Tipo",
+     "Status",
+     "Técnicos",
+     "Início Prod.",
+     "Fim Prod.",
+     "Tempo"
+    ],
+    "linhas": [
+     "D0913.2612 | Furgão Inventado🔧 ZZCHASSI13🚘 ZZZ0A13 | Adaptação | Em produção | Téo Técnico, Nina Técnica | 25/12/2026, 12:00:00 | — | —",
+     "D0916.2612 | Furgão Inventado🔧 ZZCHASSI16🚘 ZZZ0A16 | Adaptação | Aguardando liberação comercial | — | 21/12/2026, 12:00:00 | 23/12/2026, 12:00:00 | 18.5h"
+    ]
+   },
+   {
+    "colunas": [
+     "OP",
+     "Veículo",
+     "Tipo",
+     "Status",
+     "Técnicos",
+     "Início Prod.",
+     "Fim Prod.",
+     "Tempo"
+    ],
+    "linhas": [
+     "D0917.2612 | Furgão Inventado🔧 ZZCHASSI17🚘 ZZZ0A17 | Adaptação | Faturado e disponivel para entrega | — | — | — | 60.0h"
+    ]
+   }
+  ],
+  "numeros": [
+   "Total OPs = 3",
+   "Em Produção = 1",
+   "Concluídas = 2",
+   "Tempo Médio = 39.3h",
+   "Executores = 2"
+  ],
+  "botoes": [
+   "Filtrar",
+   "Agrupar: ON"
+  ],
+  "campos": [
+   "date:De=2026-11-27",
+   "date:Até=2026-12-27"
+  ]
+ },
+ "centrocusto": {
+  "tabelas": [
+   {
+    "colunas": [
+     "Pedido",
+     "Descrição",
+     "Fornecedor",
+     "Status",
+     "Data",
+     "Valor"
+    ],
+    "linhas": [
+     "PC-09401 | Cabo inventado | Fornecedor Inventado | Comprado | 18/12/2026 | R$ 150,50",
+     "— | Luz inventada | Fin Inventado | Despesa avulsa | 22/12/2026 | R$ 99,90",
+     "TOTAL FAB-001 > FAB-001.01 — Oficina Inventada | R$ 250,40"
+    ]
+   },
+   {
+    "colunas": [
+     "Pedido",
+     "Descrição",
+     "Fornecedor",
+     "Status",
+     "Data",
+     "Valor"
+    ],
+    "linhas": [
+     "PC-09401 | Cabo inventado | Fornecedor Inventado | Comprado | 18/12/2026 | R$ 150,50",
+     "— | Luz inventada | Fin Inventado | Despesa avulsa | 22/12/2026 | R$ 99,90",
+     "TOTAL FAB-001 — Fábrica Inventada | R$ 250,40"
+    ]
+   },
+   {
+    "colunas": [
+     "Pedido",
+     "Descrição",
+     "Fornecedor",
+     "Status",
+     "Data",
+     "Valor"
+    ],
+    "linhas": [
+     "PC-09402 | Lâmpada inventada | Outra Inventada | Recebido | 15/12/2026 | R$ 80,00",
+     "TOTAL Texto antigo | R$ 80,00"
+    ]
+   }
+  ],
+  "numeros": [
+   "CENTROS COM LANÇAMENTOS = 3",
+   "TOTAL GERAL (COMPRAS + DESPESAS) = R$ 330,40",
+   "LANÇAMENTOS TOTAL = 3"
+  ],
+  "botoes": [],
+  "campos": []
+ },
+ "comissoes": {
+  "tabelas": [
+   {
+    "colunas": [
+     "OP",
+     "Cliente",
+     "Vendedor na OP",
+     "Motivo",
+     "Valor Total",
+     "NF em"
+    ],
+    "linhas": [
+     "D0919.2612 | PREFEITURA DE CIDADE MODELO | Ivo Sem Cadastro | vendedor sem comissão cadastrada no RH (Recebe comissão) | R$ 3.000,00 | 01/12/2026",
+     "D0920.2612 | PREFEITURA DE CIDADE MODELO | — | OP sem vendedor (responsável comercial vazio) | R$ 4.000,00 | 01/12/2026"
+    ]
+   },
+   {
+    "colunas": [
+     "OP",
+     "Cliente",
+     "Tipo",
+     "Valor Total",
+     "%",
+     "Comissão",
+     "NF em"
+    ],
+    "linhas": [
+     "D0917.2612 | PREFEITURA DE CIDADE MODELO | — | R$ 1.000,00 | 2% | R$ 20,00 | 01/12/2026",
+     "D0918.2612 | CÂMARA DE VILA MODELO | Revenda | R$ 2.000,00 | 1,5%* | R$ 30,00 | 01/12/2026"
+    ]
+   }
+  ],
+  "numeros": [
+   "Total Faturado (Base) = R$ 3.000,00",
+   "Total Comissões = R$ 50,00",
+   "OPs Faturadas = 4"
+  ],
+  "botoes": [
+   "Vendedores",
+   "Produção, Serralheria e Adaptação",
+   "Emitir documento detalhado (PDF)"
+  ],
+  "campos": [
+   "month:Mês de Referência=2026-12"
+  ]
+ },
+ "markup": {
+  "tabelas": [
+   {
+    "colunas": [
+     "Vendedor",
+     "Funil",
+     "Propostas",
+     "Markup Médio",
+     "●",
+     "●",
+     "●",
+     "●",
+     "🥇"
+    ],
+    "linhas": [
+     "Vera Vendedora | Comercial/CRM | 1 | 0.0% | 1 | 0 | 0 | 0 | 0",
+     "Olga Operadora | Licitações | 1 | 0.0% | 1 | 0 | 0 | 0 | 0"
+    ]
+   }
+  ],
+  "numeros": [],
+  "botoes": [
+   "Todos",
+   "Todos",
+   "Comercial/CRM",
+   "Licitações"
+  ],
+  "campos": [
+   "month:Mês de Referência=2026-12"
+  ]
+ },
+ "devolucoes": {
+  "tabelas": [
+   {
+    "colunas": [
+     "Veículo",
+     "Devoluções",
+     "OPs",
+     "Por categoria",
+     "Últimas"
+    ],
+    "linhas": [
+     "Furgão Inventado | 2 | 2 | Quantidade errada: 1Item faltando na lista: 1 | Ver 2",
+     "Moto Inventada | 1 | 1 | O PCP corrigiu: 1 | Ver 1"
+    ]
+   }
+  ],
+  "numeros": [
+   "Devoluções = 3",
+   "OPs diferentes = 3",
+   "Veículos = 2",
+   "Mais comum = Item faltando na lista (1)",
+   "Sem categoria = 0"
+  ],
+  "botoes": [
+   "Últimos 30 dias",
+   "Últimos 90 dias",
+   "Últimos 180 dias",
+   "Ver 2",
+   "Ver 1"
+  ],
+  "campos": []
+ },
+ "cargapcp": {
+  "tabelas": [
+   {
+    "colunas": [
+     "Semana",
+     "Chegaram ao PCP",
+     "Liberadas ao kiting",
+     "Foram à produção",
+     "Entrou − saiu"
+    ],
+    "linhas": [
+     "21/12 a 27/12 em curso | 0 | 2 OPs · 2 unidadesAdaptação: 2 | 1 OP · 1 unidadeAdaptação: 1 | -2",
+     "14/12 a 20/12 | 13 OPs · 16 unidadesAdaptação: 12Venda para Envio: 1 | 1 OP · 1 unidadeAdaptação: 1 | 0 | +12",
+     "07/12 a 13/12 | 0 | 0 | 0 | 0",
+     "30/11 a 06/12 | 0 | 0 | 0 | 0",
+     "23/11 a 29/11 | 0 | 0 | 0 | 0",
+     "16/11 a 22/11 | 0 | 0 | 0 | 0",
+     "09/11 a 15/11 | 0 | 0 | 0 | 0",
+     "02/11 a 08/11 | 0 | 0 | 0 | 0",
+     "26/10 a 01/11 | 0 | 0 | 0 | 0",
+     "19/10 a 25/10 | 0 | 0 | 0 | 0",
+     "12/10 a 18/10 | 0 | 0 | 0 | 0",
+     "05/10 a 11/10 | 0 | 0 | 0 | 0"
+    ]
+   }
+  ],
+  "numeros": [
+   "Chegam por semana = 1,2 = OPs, média de 11 semanas fechadas",
+   "Saem para o kiting = 0,1 = OPs por semana, na mesma média",
+   "Vão à produção = 0 = OPs por semana, na mesma média",
+   "Semana em curso = 0 / 2 = chegaram / liberadas ao kiting até agora"
+  ],
+  "botoes": [
+   "Todos",
+   "Adaptação",
+   "Venda para Envio"
+  ],
+  "campos": []
+ },
+ "bomcerta": {
+  "tabelas": [
+   {
+    "colunas": [
+     "Mês",
+     "OPs liberadas",
+     "Voltaram",
+     "BOM certa",
+     "Devoluções",
+     ""
+    ],
+    "linhas": [
+     "dez/2026 (até hoje) | 3 | 2 | 33,3% | 2 | Ver este mês",
+     "nov/2026 | 0 | 0 | — | 0 | Ver este mês",
+     "out/2026 | 0 | 0 | — | 0 | Ver este mês",
+     "set/2026 | 0 | 0 | — | 0 | Ver este mês",
+     "ago/2026 | 0 | 0 | — | 0 | Ver este mês",
+     "jul/2026 | 0 | 0 | — | 0 | Ver este mês"
+    ]
+   },
+   {
+    "colunas": [
+     "Veículo",
+     "OPs liberadas",
+     "Voltaram",
+     "BOM certa",
+     "Por categoria"
+    ],
+    "linhas": [
+     "Furgão Inventado | 3 | 2 | 33,3% | Quantidade errada: 1Item faltando na lista: 1"
+    ]
+   },
+   {
+    "colunas": [
+     "Item",
+     "Vezes",
+     "OPs",
+     "Veículos",
+     "Por categoria"
+    ],
+    "linhas": [
+     "PARAFUSO INVENTADO (cód 9305) | 1 | 1 | Furgão Inventado | Item faltando na lista: 1"
+    ]
+   }
+  ],
+  "numeros": [
+   "BOM certa de primeira = 33,3% = 1 de 3 OPs liberadas não voltaram ao PCP.",
+   "OPs liberadas = 3 = ao kiting, no período",
+   "Voltaram ao PCP = 2 = por erro da lista, uma vez cada OP",
+   "Devoluções = 2 = que contam (uma OP pode voltar mais de uma vez)"
+  ],
+  "botoes": [
+   "Últimos 30 dias",
+   "dez/2026 (até hoje)",
+   "nov/2026",
+   "out/2026",
+   "set/2026",
+   "ago/2026",
+   "jul/2026",
+   "Ver este mês",
+   "Ver este mês",
+   "Ver este mês",
+   "Ver este mês",
+   "Ver este mês",
+   "Ver este mês"
+  ],
+  "campos": []
+ },
+ "custohora": {
+  "tabelas": [
+   {
+    "colunas": [
+     "Departamento",
+     "Pessoas",
+     "Horas instaladas",
+     "Custo da folha",
+     "R$/hora (folha)",
+     "Custo com 0% de encargos",
+     "R$/hora (com encargos)"
+    ],
+    "linhas": [
+     "COMERCIAL | 1 | 193,6 h | R$ 2.200,00 | R$ 11,36 | R$ 2.200,00 | R$ 11,36",
+     "PRODUÇÃO | 2 | 387,2 h | R$ 2.200,00 | R$ 11,36 | R$ 2.200,00 | R$ 11,36",
+     "SERRALHERIA | 1 | 88,0 h | R$ 2.200,00 | R$ 25,00 | R$ 2.200,00 | R$ 25,00",
+     "Total CLT | 4 | 668,8 h | R$ 6.600,00 | R$ 13,89 | R$ 6.600,00 | R$ 13,89"
+    ]
+   },
+   {
+    "colunas": [
+     "Departamento",
+     "Pessoas",
+     "Horas instaladas",
+     "Custo dos serviços",
+     "R$/hora"
+    ],
+    "linhas": [
+     "PRODUÇÃO | 1 | 193,6 h | R$ 5.000,00 | R$ 25,83",
+     "Total terceiros | 1 | 193,6 h | R$ 5.000,00 | R$ 25,83"
+    ]
+   }
+  ],
+  "numeros": [
+   "Horas instaladas (total) = 862,4 h",
+   "Pessoas no mês = 4 CLT · 1 terceiros",
+   "Custo total (CLT com 0% de encargos + terceiros) = R$ 11.600,00",
+   "Custo da hora geral = R$ 17,34"
+  ],
+  "botoes": [
+   "Imprimir",
+   "Baixar planilha",
+   "Mostrar"
+  ],
+  "campos": [
+   "month:Mês de referência=2026-12",
+   "text:Encargos sobre a folha CLT (%)=0"
+  ]
+ },
+ "comissoes-producao": {
+  "tabelas": [
+   {
+    "colunas": [
+     "Tipo",
+     "Nº",
+     "Cliente",
+     "NF",
+     "Concluída",
+     "NF emitida",
+     "Entrega",
+     "Valor Total",
+     "Mão de Obra",
+     "Base",
+     "Comissão"
+    ],
+    "linhas": [
+     "OP | D0917.2612 | PREFEITURA DE CIDADE MODELO | 9017 | 22/12/2026 | 01/12/2026 | — | R$ 1.000,00 | R$ 100,00 | R$ 1.000,00 | R$ 10,00",
+     "OS | OS-0931/2026 | GUARDA DE CIDADE MODELO | — | 24/12/2026 | 01/12/2026 | — | R$ 700,00 | R$ 70,00 | R$ 700,00 | R$ 7,00"
+    ]
+   },
+   {
+    "colunas": [
+     "Tipo",
+     "Nº",
+     "Cliente",
+     "NF",
+     "Concluída",
+     "NF emitida",
+     "Entrega",
+     "Valor Total",
+     "Mão de Obra",
+     "Base",
+     "Comissão"
+    ],
+    "linhas": [
+     "OPAPOIO | D0917.2612 | PREFEITURA DE CIDADE MODELO | 9017 | 22/12/2026 | 01/12/2026 | — | R$ 1.000,00 | R$ 100,00 | R$ 100,00 | R$ 0,10",
+     "OP | D0918.2612 | CÂMARA DE VILA MODELO | 9018 | — | 01/12/2026 | 26/12/2026 | R$ 2.000,00 | R$ 200,00 | R$ 2.000,00 | R$ 0,00"
+    ]
+   }
+  ],
+  "numeros": [
+   "Base de cálculo = R$ 3.700,00",
+   "Total Comissões = R$ 17,10",
+   "Técnicos = 2",
+   "OPs/OSs = 3"
+  ],
+  "botoes": [
+   "Vendedores",
+   "Produção, Serralheria e Adaptação",
+   "Faturada",
+   "A Faturar",
+   "Emitir documento detalhado (PDF)"
+  ],
+  "campos": [
+   "month:Mês de Referência=2026-12",
+   "select-one:Origem=todos"
+  ]
+ },
+ "recebenv-envios": {
+  "tabelas": [
+   {
+    "colunas": [
+     "OP",
+     "Veículo",
+     "Cliente",
+     "Tipo",
+     "Status",
+     "Data Entrega"
+    ],
+    "linhas": [
+     "D0917.2612 | Furgão Inventado🔧 ZZCHASSI17🚘 ZZZ0A17 | PREFEITURA DE CIDADE MODELO | Adaptação | Faturado e disponivel para entrega | —",
+     "D0918.2612 | Furgão Inventado🔧 ZZCHASSI18🚘 ZZZ0A18 | CÂMARA DE VILA MODELO | Adaptação | Faturado | 26/12/2026",
+     "D0919.2612 | Furgão Inventado🔧 ZZCHASSI19🚘 ZZZ0A19 | PREFEITURA DE CIDADE MODELO | Adaptação | Faturado | 25/12/2026",
+     "D0920.2612 | 📦 Venda para envio · 4 un. | PREFEITURA DE CIDADE MODELO | Venda para Envio | Faturado | —"
+    ]
+   }
+  ],
+  "numeros": [],
+  "botoes": [
+   "Filtrar",
+   "Imprimir",
+   "Recebimentos de Mercadoria (2)",
+   "Envios/Entregas (4)"
+  ],
+  "campos": [
+   "date:De=2026-11-27",
+   "date:Até=2026-12-27"
+  ]
+ },
+ "producao-junto": {
+  "tabelas": [
+   {
+    "colunas": [
+     "OP",
+     "Veículo",
+     "Tipo",
+     "Status",
+     "Executor",
+     "Técnicos",
+     "Início Prod.",
+     "Tempo"
+    ],
+    "linhas": [
+     "D0913.2612 | Furgão Inventado🔧 ZZCHASSI13🚘 ZZZ0A13 | Adaptação | Em produção | Téo Técnico | Téo Técnico, Nina Técnica | 25/12/2026, 12:00:00 | —",
+     "D0916.2612 | Furgão Inventado🔧 ZZCHASSI16🚘 ZZZ0A16 | Adaptação | Aguardando liberação comercial | Téo Técnico | — | 21/12/2026, 12:00:00 | 18.5h",
+     "D0917.2612 | Furgão Inventado🔧 ZZCHASSI17🚘 ZZZ0A17 | Adaptação | Faturado e disponivel para entrega | Nina Técnica | — | — | 60.0h"
+    ]
+   }
+  ],
+  "numeros": [
+   "Total OPs = 3",
+   "Em Produção = 1",
+   "Concluídas = 2",
+   "Tempo Médio = 39.3h",
+   "Executores = 2"
+  ],
+  "botoes": [
+   "Filtrar",
+   "Agrupar: OFF"
+  ],
+  "campos": [
+   "date:De=2026-11-27",
+   "date:Até=2026-12-27"
+  ]
+ },
+ "custohora-pessoas": {
+  "tabelas": [
+   {
+    "colunas": [
+     "Departamento",
+     "Pessoas",
+     "Horas instaladas",
+     "Custo da folha",
+     "R$/hora (folha)",
+     "Custo com 0% de encargos",
+     "R$/hora (com encargos)"
+    ],
+    "linhas": [
+     "COMERCIAL | 1 | 193,6 h | R$ 2.200,00 | R$ 11,36 | R$ 2.200,00 | R$ 11,36",
+     "PRODUÇÃO | 2 | 387,2 h | R$ 2.200,00 | R$ 11,36 | R$ 2.200,00 | R$ 11,36",
+     "SERRALHERIA | 1 | 88,0 h | R$ 2.200,00 | R$ 25,00 | R$ 2.200,00 | R$ 25,00",
+     "Total CLT | 4 | 668,8 h | R$ 6.600,00 | R$ 13,89 | R$ 6.600,00 | R$ 13,89"
+    ]
+   },
+   {
+    "colunas": [
+     "Departamento",
+     "Pessoas",
+     "Horas instaladas",
+     "Custo dos serviços",
+     "R$/hora"
+    ],
+    "linhas": [
+     "PRODUÇÃO | 1 | 193,6 h | R$ 5.000,00 | R$ 25,83",
+     "Total terceiros | 1 | 193,6 h | R$ 5.000,00 | R$ 25,83"
+    ]
+   },
+   {
+    "colunas": [
+     "Nome",
+     "Tipo",
+     "Departamento",
+     "De",
+     "Até",
+     "Dias úteis",
+     "Horas por dia",
+     "Horas",
+     "Custo do mês cheio",
+     "Custo no período"
+    ],
+    "linhas": [
+     "Vera Vendedora | CLT | COMERCIAL | 01/12/2026 | 31/12/2026 | 22 | 8,8 h | 193,6 h | R$ 2.200,00 | R$ 2.200,00",
+     "Lia Sem Custo | CLT | PRODUÇÃO | 01/12/2026 | 31/12/2026 | 22 | 8,8 h | 193,6 h | — | —",
+     "Téo Técnico | CLT | PRODUÇÃO | 01/12/2026 | 31/12/2026 | 22 | 8,8 h | 193,6 h | R$ 2.200,00 | R$ 2.200,00",
+     "Otto Terceiro | Terceiro | PRODUÇÃO | 01/12/2026 | 31/12/2026 | 22 | 8,8 h | 193,6 h | R$ 5.000,00 | R$ 5.000,00",
+     "Nina Técnica | CLT | SERRALHERIA | 01/12/2026 | 31/12/2026 | 22 | 4,0 h * | 88,0 h | R$ 2.200,00 | R$ 2.200,00"
+    ]
+   }
+  ],
+  "numeros": [
+   "Horas instaladas (total) = 862,4 h",
+   "Pessoas no mês = 4 CLT · 1 terceiros",
+   "Custo total (CLT com 0% de encargos + terceiros) = R$ 11.600,00",
+   "Custo da hora geral = R$ 17,34"
+  ],
+  "botoes": [
+   "Imprimir",
+   "Baixar planilha",
+   "Esconder"
+  ],
+  "campos": [
+   "month:Mês de referência=2026-12",
+   "text:Encargos sobre a folha CLT (%)=0"
+  ]
+ },
+ "dashboard": {
+  "tabelas": [
+   {
+    "colunas": [
+     "Setor",
+     "Indicador",
+     "Meta",
+     "Tolerância",
+     "Realizado",
+     "Status",
+     "Diretriz"
+    ],
+    "linhas": [
+     "Engenharia | Lead time liberação BOM | 8 h | 16 h | 20 h | Crítico | Parâmetros normais mantidos.",
+     "PCP até o kiting | Da chegada ao PCP até liberar o kiting: mediana dos últimos 30 dias (horas úteis) | 8 h | 24 h | 7 h | No prazo | Triagem e distribuição em fluxo.",
+     "PCP kit à produção | Do kit pronto até liberar a produção: mediana dos últimos 30 dias (horas úteis) | 4 h | 8 h | 3 h | No prazo | Triagem e distribuição em fluxo.",
+     "Compras | Solicitação × efetivação do pedido | 24 h | 72 h | — | Sem dados | Velocidade de compras.",
+     "Almoxarifado | Tempo do kit: mediana dos últimos 30 dias (horas úteis) | 8 h | 24 h | 6 h | No prazo | Separação operacional.",
+     "Chicotes | Tempo fabricação (pedido × entrega) | 48 h | 96 h | 30 h | No prazo | Linha de chicotes.",
+     "Laboratório | Solicitação × devolução | 24 h | 72 h | 70 h | Atenção | Bancada de ensaios.",
+     "Produção | Lead time execução (início × fim) | 16 h | 48 h | 39,3 h | Atenção | Execução de linha.",
+     "Logística | Despacho × retorno | 48 h | 120 h | 90 h | Atenção | Manifestos em movimento.",
+     "Serralheria | Mobilização + execução (total) | 24 h | 72 h | 50 h | Atenção | Mobilização e execução.",
+     "Fiscal | Liberação comercial × emissão NF | 2 h | 6 h | 1,5 h | No prazo | Faturamento síncrono."
+    ]
+   }
+  ],
+  "numeros": [
+   "No prazo = 5 = indicadores dentro da meta",
+   "Em atenção = 4 = acima da meta",
+   "Crítico = 1 = acima da tolerância",
+   "Sem dados = 1 = sem registro no período",
+   "BOM certa de primeira = 33,3% = 1 de 3 OPs liberadas não voltaram ao PCP.",
+   "OPs liberadas = 3 = ao kiting, no período",
+   "Voltaram ao PCP = 2 = por erro da lista, uma vez cada OP",
+   "Devoluções = 2 = que contam (uma OP pode voltar mais de uma vez)",
+   "Pendentes = 1 = aguardando parecer do Telecom",
+   "Disputa vencida = 1 = pendentes com a data já passada",
+   "Disputa em 7 dias = 0 = pendentes com data próxima",
+   "Concluídas (30 d) = 1 = pareceres dos últimos 30 dias"
+  ],
+  "botoes": [
+   "Ver o relatório"
+  ],
+  "campos": []
+ }
+}
