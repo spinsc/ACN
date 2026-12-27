@@ -126,6 +126,6 @@ html body .acn-cet .acn-b.acn-cet-x { color: var(--acn-vn-apagado); }
 }
 /* as quatro partes não cabem numa linha do celular: duas por linha, todas à vista */
 @media (max-width: 700px) {
-  html body .acn-cet .acn-cet-partes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; overflow: visible; }
-  html body .acn-cet .acn-cet-partes > button:not(#acn) { white-space: normal; justify-content: center; }
+  html body .acn-vn.acn-cet .acn-chips.acn-cet-partes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; overflow: visible; }
+  html body .acn-vn.acn-cet .acn-chips.acn-cet-partes > button:not(#acn) { white-space: normal; justify-content: center; }
 }

@@ -264,3 +264,7 @@ html body .acn-vn .acn-chat-fab-n:not(#acn) { top: -5px; right: -5px; display: b
 
 /* com a gaveta aberta, o que flutua no canto sai de cima do rodapé dela (no toque, o responsivo.css já tirava) */
 html body:has(.acn-gav) :is(.aviso-widget, .acn-cta-pilha, .acn-chat-fab):not(#acn) { display: none !important; }
+
+/* o 💬 é redondo: o canto vazio em volta dele não pode segurar o clique do que está embaixo */
+.acn-chat-raiz { pointer-events: none; }
+.acn-chat-raiz > * { pointer-events: auto; }

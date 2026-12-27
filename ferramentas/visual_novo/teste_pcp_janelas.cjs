@@ -174,7 +174,7 @@ async function resumo() {
       return dados.simular(url, r); };
     const c = await entrar({ largura: 1440, altura: 900, simular: sim, usuario: { ...USUARIO_ADMIN, perfil: ve ? 'Admin' : 'Vendedor', abas_permitidas: ve ? null : ['crm'], ver_valores: ve } }), q = c.page;
     try {
-      await q.goto(BASE + '#/crm/opls', { waitUntil: 'domcontentloaded' }); await esperarSistema(q); await espera(3500);
+      await q.goto(BASE + '#/crm/opls?ver=tabela', { waitUntil: 'domcontentloaded' }); await esperarSistema(q); await espera(3500);
       await q.evaluate(() => { const b = [...document.querySelectorAll('button[aria-haspopup], button[aria-label*="ções"]')].filter(e => e.getClientRects().length && e.closest('tr')); b[0]?.click(); }); await espera(500);
       await clicar(q, '[role=menuitem]', 'Resumo do lote', 1500); await foto(q, 'resumo-crm-' + ve); const x = await texto(q, R);
       confere(`resumo no Comercial (${ve ? 'vê' : 'não vê'} valores): as ações do lote`, /Liberar 4 ao Fiscal/.test(x) && /Pedido de compra do lote/.test(x), x.slice(0, 600));

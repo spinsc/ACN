@@ -41,3 +41,19 @@ Feita sobre `origin/main` 60e9bb52 (27/12/2026). **Nenhum arquivo de tela mudou*
 - **Como se provou:** a revisão independente refez a lista por outro método; o que ficou é idêntico ao de antes em seletor, declarações e ordem; e um vigia, ligado em todos os testes de tela, não viu nenhuma dessas classes aparecer.
 - **Continuam no lugar** as classes sem o prefixo `acn-` (`index.css` e o começo do `design.css`: `modal-overlay`, `sec-card`, `form-group`…), que ainda são usadas, e os componentes sem uso listados acima, que ficam para o usuário decidir.
 - **Componentes que nenhum inventário citava pelo nome** (`LocacaoTela`, `MarkupTermometro`, `CampoTelefone`, `DevolucaoNaEdicao`, `RichTextInput` e outros vinte) foram conferidos: são peças de telas já migradas, e nenhum abre janela no desenho antigo.
+
+## Terceira fatia: a última volta no celular e no escuro
+
+Feita sobre `origin/main` 3fd8c345 (27/12/2026). Só estilo; nenhum arquivo de tela mudou. As 165 telas e abas do menu foram abertas e medidas em celular, celular pequeno, tablet e notebook.
+
+| O que estava errado | Onde | Conserto |
+|---|---|---|
+| Lista/Tabela (e Quadro/Agenda) espremido até virar um risco | celular: Cartões, Centros de custo, Tarefas, Colaboradores, Comissões | `.acn-vn-visao` não encolhe; `visual-novo.css` |
+| Texto da faixa de aviso numa tira de uma palavra por linha, ao lado do botão | celular, todas as telas com "Tentar de novo" | a faixa quebra de linha; `visual-novo.css` |
+| Linha única de tabela ("Nenhum…") empurrada para a direita | celular, tabelas em cartões | recuo igual dos dois lados; `visual-novo.css` |
+| Busca do cabeçalho com 36 px de altura | tablet | 40 px; `visual-novo-casca.css` |
+| "Ctrl K" em letra 11 | computador | letra 12; `visual-novo-casca.css` |
+| O canto vazio em volta do 💬 segurava o clique do que estava embaixo (Editar venda) | todas | só o botão redondo recebe o clique; `visual-novo-paineis.css` |
+| "+ Adicionar" da última coluna embaixo do 💬 | quadro do Comercial, menos no celular | folga no fim da rolagem; `visual-novo-comercial.css` |
+
+Os três testes que falhavam estavam atrás do sistema: a aba Locação é nova, Notas de entrada e Veículos usam a moldura do Fiscal, e a lista do Comercial hoje abre em Lista. A lista de telas do `restos.cjs` era escrita à mão e deixava de fora Demandas gerais, Dossiê NFC, Painel TV e Comissões; agora sai do código.

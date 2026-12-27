@@ -409,3 +409,6 @@ html body .modal-overlay.acn-nop-ov { z-index: 2000; }
 html body .acn-vn .acn-nop-vn .acn-input.acn-pdv-qtd:not(#acn) { width: 130px; }
 html body .acn-vn .acn-lot { --acn-lot-cor: var(--acn-vn-acao); --acn-lot-cor-escura: var(--acn-vn-texto); }
 html body .acn-vn .acn-lot-selo { color: #fff; }
+
+/* rolado até o fim, o "+ Adicionar" da última coluna sai de baixo do 📌 e do 💬 */
+@media (max-width: 1919px) { .acn-crm-vn .acn-vn-quadro:not(.acn-adp-celular *) { padding-right: 84px; } }

@@ -26,7 +26,7 @@ async function abrirEm(rota, o = {}) {
   if (o.escuro) { await p.evaluate(() => document.body.classList.add('dark')); await espera(400); }
   return { ...t, p, b };
 }
-const J = '.acn-vn-janela ', ITEM = '.acn-vn-item-abrir', DET = '.acn-vn-detalhe ', TOPO = '.acn-pcp-topo ', VISAO = '.acn-fin .acn-vn-visao button', ABA = '.acn-fin [role=tab]';
+const J = '.acn-vn-janela ', ITEM = '.acn-vn-item-abrir', DET = '.acn-vn-detalhe ', TOPO = '.acn-pcp-topo ', VISAO = '.acn-fin .acn-vn-visao button', ABA = ':is(.acn-fin, .acn-fis-moldura) .acn-vn-abas [role=tab]';
 const naUltima = (p, s) => p.evaluate((q, v) => { const j = [...document.querySelectorAll('.acn-vn-janela')].filter(eval(v)).pop(); return j ? [...j.querySelectorAll(q)].map(e => (e.innerText.trim() || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ')) : []; }, s, V);
 const clicarNaUltima = async (p, t, ms = 500) => { const ok = await ate(() => p.evaluate((q, v) => { const j = [...document.querySelectorAll('.acn-vn-janela')].filter(eval(v)).pop(); const e = j && [...j.querySelectorAll('button')].find(b => [b.innerText.trim(), b.getAttribute('aria-label') || ''].some(x => x.replace(/\s+/g, ' ').startsWith(q))); if (!e || e.disabled) return false; e.click(); return true; }, t, V)); if (!ok) throw new Error(`na janela, sem ${t}: ${(await naUltima(p, 'button')).join(' | ')}`); await espera(ms); };
 const item = async (p, t) => { if (!await ate(() => p.evaluate((s, x) => { const e = [...document.querySelectorAll(s)].find(i => i.innerText.includes(x)); e?.click(); return !!e; }, ITEM, t))) throw new Error('sem ' + t); await espera(700); };

@@ -61,7 +61,7 @@ html body .acn-header .acn-busca-campo input:not(#acn)::placeholder { color: var
 .acn-busca-status { font-size: 12px; color: var(--acn-vn-apagado); }
 html body .acn-header .acn-busca-limpar:not(#acn) { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--acn-vn-apagado); cursor: pointer; }
 html body .acn-header .acn-busca-limpar:hover:not(#acn) { background: var(--acn-vn-neutro-fundo); color: var(--acn-vn-tinta); }
-html body .acn-header .acn-kbd:not(#acn) { padding: 1px 6px; border: 1px solid var(--acn-vn-borda) !important; border-radius: 4px; background: var(--acn-vn-folha) !important; color: var(--acn-vn-apagado) !important; font: 500 11px 'IBM Plex Mono', ui-monospace, monospace; white-space: nowrap; }
+html body .acn-header .acn-kbd:not(#acn) { padding: 1px 6px; border: 1px solid var(--acn-vn-borda) !important; border-radius: 4px; background: var(--acn-vn-folha) !important; color: var(--acn-vn-apagado) !important; font: 500 12px 'IBM Plex Mono', ui-monospace, monospace; white-space: nowrap; }
 html body .acn-header .acn-busca-resultados:not(#acn) { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 9999; max-height: min(520px, calc(100dvh - 80px)); overflow-y: auto; border: 1px solid var(--acn-vn-borda) !important; border-radius: 10px; background: var(--acn-vn-folha) !important; box-shadow: 0 18px 48px rgba(16, 32, 40, .22); }
 .acn-busca-vazio { padding: 18px 14px; color: var(--acn-vn-apagado); font-size: 14px; text-align: center; }
 .acn-busca-grupo { display: flex; align-items: center; gap: 7px; position: sticky; top: 0; padding: 7px 14px 6px; border-bottom: 1px solid var(--acn-vn-linha-2); background: var(--acn-vn-folha-2); color: var(--acn-vn-apagado); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
@@ -186,3 +186,6 @@ html body .acn-senha-jan .acn-senha-campo input:not(#acn) { width: 100%; min-wid
 /* Com os 92 px do trilho, a coluna do quadro do SAC no tablet deitado ficou menor que o texto do cartão (a mesma correção que o cartão de lote já tem no design.css) */
 
 @media print { .acn-vn.acn-vn-trilho, .acn-vn.acn-vn-pe, .acn-vn.acn-sidebar, .acn-mob-overlay { display: none !important; } html body .acn-vn.acn-header:not(#acn) { display: none !important; } }
+
+/* toque (tablet): a busca do cabeçalho com o alvo de 40 px dos outros campos */
+@media (hover: none) and (pointer: coarse) and (min-width: 700px) { html body .acn-header .acn-busca-campo:not(#acn) { height: 42px; } }
