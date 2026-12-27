@@ -614,17 +614,17 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   if (abaFin === 'fluxo_de_caixa') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><TelaSobDemanda><FluxoDeCaixaTela currentUser={currentUser} /></TelaSobDemanda></TelaVn>;
   if (abaFin === 'conciliacao') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><ConciliacaoBancaria currentUser={currentUser} /></TelaVn>;
   if (abaFin === 'custoop') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><CustoPorOp currentUser={currentUser} /></TelaVn>;
+  if (abaFin === 'pendencias') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><PendenciasDoFinanceiro currentUser={currentUser} /></TelaVn>;
+  if (abaFin === 'pagamentos') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><PagamentosTerceirosTab currentUser={currentUser} /></TelaVn>;
+  if (abaFin === 'kanban') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><FinanceiroKanban currentUser={currentUser} /></TelaVn>;
   if (abaFin !== 'centros') {
     return (
       <TelaVn rola className="acn-fin acn-finv" abas={abas}>
-        {abaFin === 'pendencias' && <PendenciasDoFinanceiro currentUser={currentUser} />}
         {abaFin === 'por_empresa' && <TelaSobDemanda><VisaoPorEmpresaTela currentUser={currentUser} /></TelaSobDemanda>}
-        {abaFin === 'pagamentos' && <PagamentosTerceirosTab currentUser={currentUser} />}
         {abaFin === 'entrada' && <TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} /></TelaSobDemanda>}
         {abaFin === 'cartoes' && <TelaSobDemanda><CartoesTela currentUser={currentUser} /></TelaSobDemanda>}
         {abaFin === 'mercado_livre' && <TelaSobDemanda><MercadoLivreTela currentUser={currentUser} tela="financeiro" /></TelaSobDemanda>}
         {abaFin === 'veiculos' && <TelaSobDemanda><FiscalVeiculosTela currentUser={currentUser} tela="financeiro" /></TelaSobDemanda>}
-        {abaFin === 'kanban' && <FinanceiroKanban currentUser={currentUser} />}
         {abaFin === 'demandas' && (<>
           <Faixa tom="info" acao={<Botao pequeno onClick={() => setAbaFin('pagamentos')}>Abrir Pagamentos de terceiros</Botao>}>
             O pedido de pagamento de serviço de terceiro não nasce mais aqui: ele chega como cartão na aba Pagamentos de terceiros, com a nota fiscal anexada.
