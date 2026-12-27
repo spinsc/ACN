@@ -77,7 +77,7 @@ Clicar no botão que está ligado desliga o filtro. A **busca** acha por título
 |---|---|
 | **Enviado** | Número do PV (4 dígitos), temperatura e a data do próximo contato |
 | **Empenhado** | A empresa que fatura (ACN ou Detech) e o PV |
-| **Faturado** | Todas as OPs do card faturadas |
+| **Faturado** | Todas as OPs do card faturadas e entregues. Quando a entrega da última é confirmada, o card vai sozinho |
 | **Perdido** ou **Desistência** | O motivo, escolhido na lista |
 
 ![A janela Enviar Proposta, com PV, temperatura e próximo contato](img/03-enviar-proposta.jpg)

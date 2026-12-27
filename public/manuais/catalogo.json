@@ -746,8 +746,12 @@
     "titulo": "Manual do Comercial",
     "descricao": "Como o Comercial trabalha no sistema, com fotos: o quadro de vendas, o card do cliente, ganhar a venda e abrir a OP, a fila das OPs em aberto (devolvidas, liberar ao Fiscal, confirmar entrega), mudar ou desistir de uma venda e o relatório.",
     "ordem": 8,
-    "atualizadoEm": "2026-12-26",
+    "atualizadoEm": "2026-12-27",
     "mudancas": [
+      {
+        "data": "2026-12-27",
+        "texto": "O card passa sozinho de Empenhado para Faturado quando a entrega da última OP dele é confirmada. Os que já estavam entregues foram movidos."
+      },
       {
         "data": "2026-12-26",
         "texto": "Editar a OP: a NFS-e e a Empresa da nota de serviço passaram a ser gravadas (apareciam na janela e o salvar não as guardava). Quem digitou antes deve conferir."
