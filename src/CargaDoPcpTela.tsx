@@ -7,6 +7,7 @@ import { Botao, Chips, Faixa, Selo, hojeISO } from './Interface';
 import {
   ultimasSemanas, contarPorSemana, tiposEncontrados, mediaDasSemanasFechadas, saldoDaSemana, textoDoNumero, primeiroDiaDaCarga, type OpDaCarga, type Contagem, SEM_TIPO,
 } from './CargaDoPcp';
+import { CabecaDoRelatorio, Numeros } from './RelatoriosPecas';
 import { lerCargaDoPcp } from './CargaDoPcpDados';
 
 const SEMANAS_MOSTRADAS = 12;
@@ -58,18 +59,16 @@ export default function CargaDoPcpTela() {
   const atual = linhas.find((l) => l.semana.emCurso);
 
   return (
-    <div className="sec-card" data-teste="rel-carga-pcp">
-      <div className="sec-hdr"><span>Carga do PCP por semana</span></div>
-      <div className="sec-body">
+    <div data-teste="rel-carga-pcp">
+      <CabecaDoRelatorio titulo="Carga do PCP por semana">
+        {tipos.length > 1 && <Chips rotulo="Tipo de projeto" ativo={tipoValido} onChange={setTipo} itens={[{ id: 'todos', rotulo: 'Todos' }, ...tipos.map((t) => ({ id: t, rotulo: t }))]} />}
+      </CabecaDoRelatorio>
         <div className="acn-ajuda">
           Quantas OPs <strong>chegam</strong> ao PCP e quantas <strong>saem</strong> dele em cada semana (de segunda a domingo), por tipo de projeto. É só contagem: o sistema <strong>não diz o que cabe</strong> numa
           semana, porque isso depende de BOX e equipes que a Produção ainda não informou. &quot;Chegaram&quot; é a entrada na fila do PCP; &quot;liberadas ao kiting&quot; é quando o PCP libera a lista de material; &quot;foram à
           produção&quot; é quando ele libera a produção. A OP que nasce direto no Telecom (rádio sem veículo) não passa pelo PCP e não entra. A semana em curso aparece, mas fica fora da média.
           Unidades = a quantidade da OP (sem quantidade conta 1).
         </div>
-        {tipos.length > 1 && (
-          <div className="acn-filtros"><Chips rotulo="Tipo de projeto" ativo={tipoValido} onChange={setTipo} itens={[{ id: 'todos', rotulo: 'Todos' }, ...tipos.map((t) => ({ id: t, rotulo: t }))]} /></div>
-        )}
         {erro && (
           <Faixa tom="erro" acao={<Botao pequeno onClick={lerDeNovo}>Tentar de novo</Botao>}>
             Não foi possível ler as OPs do PCP ({erro}). Isto NÃO quer dizer que não chegou nenhuma.
@@ -77,12 +76,12 @@ export default function CargaDoPcpTela() {
         )}
         {carregando ? <div className="acn-empty">Carregando…</div> : erro || !ops ? null : (
           <>
-            <div className="acn-kpis" data-teste="carga-kpis">
-              <div className="acn-kpi"><span className="rot">Chegam por semana</span><span className="val acn-num" data-teste="carga-media-chegam">{textoDoNumero(media.chegam)}</span><span className="sub">OPs, média de {media.semanas} semanas fechadas</span></div>
-              <div className="acn-kpi"><span className="rot">Saem para o kiting</span><span className="val acn-num" data-teste="carga-media-kiting">{textoDoNumero(media.saemParaKiting)}</span><span className="sub">OPs por semana, na mesma média</span></div>
-              <div className="acn-kpi"><span className="rot">Vão à produção</span><span className="val acn-num">{textoDoNumero(media.vaoParaProducao)}</span><span className="sub">OPs por semana, na mesma média</span></div>
-              <div className="acn-kpi"><span className="rot">Semana em curso</span><span className="val acn-num" data-teste="carga-atual">{atual ? `${atual.chegaram.ops} / ${atual.liberadas.ops}` : '—'}</span><span className="sub">chegaram / liberadas ao kiting até agora</span></div>
-            </div>
+            <Numeros teste="carga-kpis" itens={[
+              { l: 'Chegam por semana', v: textoDoNumero(media.chegam), sub: `OPs, média de ${media.semanas} semanas fechadas`, teste: 'carga-media-chegam' },
+              { l: 'Saem para o kiting', v: textoDoNumero(media.saemParaKiting), sub: 'OPs por semana, na mesma média', teste: 'carga-media-kiting' },
+              { l: 'Vão à produção', v: textoDoNumero(media.vaoParaProducao), sub: 'OPs por semana, na mesma média' },
+              { l: 'Semana em curso', v: atual ? `${atual.chegaram.ops} / ${atual.liberadas.ops}` : '—', sub: 'chegaram / liberadas ao kiting até agora', teste: 'carga-atual' },
+            ]} />
             <div className="acn-rolagem">
               <table className="acn-tabela acn-densa" data-teste="carga-semanas">
                 <thead><tr><th>Semana</th><th>Chegaram ao PCP</th><th>Liberadas ao kiting</th><th>Foram à produção</th><th>Entrou − saiu</th></tr></thead>
@@ -104,7 +103,6 @@ export default function CargaDoPcpTela() {
             </div>
           </>
         )}
-      </div>
     </div>
   );
 }

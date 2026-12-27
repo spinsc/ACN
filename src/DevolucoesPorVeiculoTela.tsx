@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Chips, Faixa, Selo, Botao } from './Interface';
 import { TODAS_AS_CATEGORIAS, agruparPorVeiculo, rotuloDaCategoria, type LinhaDeDevolucao } from './Devolucao';
 import { lerDevolucoesAoPcp } from './DevolucoesDados';
+import { CabecaDoRelatorio, Numeros, NumeroDaOp } from './RelatoriosPecas';
 import { motivoComItens } from './DevolucaoItens';   // PCP 3.5 (23/12/2026): a leitura passou a ser compartilhada com o relatório "BOM certa"
 
 const PERIODOS = [{ id: '30', rotulo: 'Últimos 30 dias', dias: 30 }, { id: '90', rotulo: 'Últimos 90 dias', dias: 90 }, { id: '180', rotulo: 'Últimos 180 dias', dias: 180 }];
@@ -37,14 +38,14 @@ export default function DevolucoesPorVeiculoTela() {
   const semCategoria = porCategoria.sem || 0;
 
   return (
-    <div className="sec-card" data-teste="rel-devolucoes">
-      <div className="sec-hdr"><span>Devoluções ao PCP, por veículo</span></div>
-      <div className="sec-body">
+    <div data-teste="rel-devolucoes">
+      <CabecaDoRelatorio titulo="Devoluções ao PCP, por veículo">
+        <Chips rotulo="Período" ativo={periodo} onChange={setPeriodo} itens={PERIODOS.map((p) => ({ id: p.id, rotulo: p.rotulo }))} />
+      </CabecaDoRelatorio>
         <div className="acn-ajuda">
           Mostra onde a OP volta ao PCP e por quê. Veículo que aparece muito, com a mesma categoria, é sinal de estrutura a corrigir uma vez só (regra do veículo, chicote, quantidade).
           As devoluções de antes da categoria entram como &quot;sem categoria&quot;.
         </div>
-        <div className="acn-filtros"><Chips rotulo="Período" ativo={periodo} onChange={setPeriodo} itens={PERIODOS.map((p) => ({ id: p.id, rotulo: p.rotulo }))} /></div>
         {estado.erro && (
           <Faixa tom="erro" acao={<Botao pequeno onClick={() => setTentativa((n) => n + 1)}>Tentar de novo</Botao>}>
             Não foi possível ler as devoluções ({estado.erro}). Isto NÃO quer dizer que não houve devolução.
@@ -55,13 +56,13 @@ export default function DevolucoesPorVeiculoTela() {
           <div className="acn-empty">Nenhuma OP voltou ao PCP neste período.</div>
         ) : (
           <>
-            <div className="acn-kpis">
-              <div className="acn-kpi"><span className="rot">Devoluções</span><span className="val acn-num">{estado.linhas.length}</span></div>
-              <div className="acn-kpi"><span className="rot">OPs diferentes</span><span className="val acn-num">{ops}</span></div>
-              <div className="acn-kpi"><span className="rot">Veículos</span><span className="val acn-num">{grupos.length}</span></div>
-              <div className="acn-kpi"><span className="rot">Mais comum</span><span className="val acn-num">{maisComum ? `${rotuloDaCategoria(maisComum[0])} (${maisComum[1]})` : '—'}</span></div>
-              <div className="acn-kpi"><span className="rot">Sem categoria</span><span className="val acn-num">{semCategoria}</span></div>
-            </div>
+            <Numeros itens={[
+              { l: 'Devoluções', v: estado.linhas.length },
+              { l: 'OPs diferentes', v: ops },
+              { l: 'Veículos', v: grupos.length },
+              { l: 'Mais comum', v: maisComum ? `${rotuloDaCategoria(maisComum[0])} (${maisComum[1]})` : '—' },
+              { l: 'Sem categoria', v: semCategoria },
+            ]} />
             <div className="acn-rolagem">
               <table className="acn-tabela acn-densa">
                 <thead><tr><th>Veículo</th><th>Devoluções</th><th>OPs</th><th>Por categoria</th><th>Últimas</th></tr></thead>
@@ -84,7 +85,7 @@ export default function DevolucoesPorVeiculoTela() {
                       </tr>
                       {aberto === g.chave && g.ultimas.map((l, i) => (
                         <tr key={`${g.chave}-${i}`} className="acn-linha-marca">
-                          <td>{l.opl || '—'}</td>
+                          <td><NumeroDaOp opl={l.opl} /></td>
                           <td colSpan={2}>{dataBR(l.criado_em)}{l.origem ? ` · ${l.origem}` : ''}{l.criado_por_nome ? ` · ${l.criado_por_nome}` : ''}</td>
                           <td colSpan={2}><strong>{rotuloDaCategoria(l.categoria)}:</strong> {motivoComItens(l.motivo, l.itens)}</td>
                         </tr>
@@ -96,7 +97,6 @@ export default function DevolucoesPorVeiculoTela() {
             </div>
           </>
         )}
-      </div>
     </div>
   );
 }

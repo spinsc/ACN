@@ -5,31 +5,20 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { mdiPrinterOutline, mdiFileExcelOutline } from '@mdi/js';
+import { mdiFileExcelOutline } from '@mdi/js';
 import { bancoGeral as supabase } from './banco';
 import { Botao, Faixa, hojeISO } from './Interface';
 import { lerDepartamentos, anexarDepartamentos } from './RhDepartamentos';
 import {
   montarRelatorio, custoDaHora, custoComEncargos, lerEncargos, fmtHoras, fmtReais, JORNADA_TEXTO, JORNADA_HORAS_POR_DIA,
 } from './CustoMaoDeObra';
+import { BlocoVn } from './VisualNovoBloco';
+import { BotaoImprimir, CabecaDoRelatorio, Numeros } from './RelatoriosPecas';
 import type { Livre } from './LivreTipos';
 
 const NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const rotuloMes = (mes: string) => { const m = /^(\d{4})-(\d{2})$/.exec(mes || ''); return m ? `${NOMES_MES[+m[2] - 1]} de ${m[1]}` : 'o período'; };
 const diaBR = (iso: string) => (iso ? iso.split('-').reverse().join('/') : '');
-
-function Indicadores({ itens }: { itens: Livre[] }) {
-  return (
-    <div className="acn-kpis">
-      {itens.map((k) => (
-        <div key={k.l} className="acn-kpi">
-          <span className="rot"><i style={{ background: k.tom || 'var(--acn-neutral)' }} />{k.l}</span>
-          <span className="val acn-num">{k.v}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export default function CustoMaoDeObraTela() {
   const [mes, setMes] = useState(hojeISO().slice(0, 7));
@@ -89,21 +78,20 @@ export default function CustoMaoDeObraTela() {
   const horasComCustoGeral = rel ? rel.totalClt.horasComCusto + rel.totalTerceiro.horasComCusto : 0;
 
   return (
-    <div>
-      <div className="sec-card">
-        <div className="acn-filtros acn-filtros-campos">
+    <>
+      <CabecaDoRelatorio titulo="Custo da mão de obra" acoes={<>
+        <BotaoImprimir />
+        <Botao variante="secundario" icone={mdiFileExcelOutline} onClick={baixarPlanilha} disabled={!rel || loading || !!erro && !funcs.length}>Baixar planilha</Botao>
+      </>}>
           <div className="form-group">
             <label className="acn-label">Mês de referência</label>
-            <input type="month" className="acn-input" value={mes} onChange={e => setMes(e.target.value)} />
+            <input type="month" className="acn-input" aria-label="Mês de referência" value={mes} onChange={e => setMes(e.target.value)} />
           </div>
           <div className="form-group">
             <label className="acn-label">Encargos sobre a folha CLT (%)</label>
-            <input className="acn-input acn-cmo-encargos" inputMode="decimal" value={encargosTxt} onChange={e => setEncargosTxt(e.target.value)} placeholder="Ex.: 35" />
+            <input className="acn-input acn-cmo-encargos" aria-label="Encargos sobre a folha CLT (%)" inputMode="decimal" value={encargosTxt} onChange={e => setEncargosTxt(e.target.value)} placeholder="Ex.: 35" />
           </div>
-          <Botao variante="secundario" icone={mdiPrinterOutline} onClick={() => window.print()}>Imprimir</Botao>
-          <Botao variante="secundario" icone={mdiFileExcelOutline} onClick={baixarPlanilha} disabled={!rel || loading || !!erro && !funcs.length}>Baixar planilha</Botao>
-        </div>
-      </div>
+      </CabecaDoRelatorio>
 
       {encargos === null && <Faixa tom="erro">O percentual de encargos precisa ser um número entre 0 e 300. Enquanto isso o relatório usa 0%.</Faixa>}
       {erro && <Faixa tom="erro">Não foi possível montar o relatório completo: {erro}.</Faixa>}
@@ -140,17 +128,16 @@ export default function CustoMaoDeObraTela() {
             <Faixa tom="atencao">{rel.desligadosSemData} pessoa(s) desligada(s) sem data de desligamento ficaram de fora (não dá para saber até quando contar).</Faixa>
           )}
 
-          <Indicadores itens={[
-            { l: 'Horas instaladas (total)', v: fmtHoras(totalHoras), tom: 'var(--acn-brand)' },
+          <Numeros itens={[
+            { l: 'Horas instaladas (total)', v: fmtHoras(totalHoras) },
             { l: 'Pessoas no mês', v: `${rel.totalClt.pessoas} CLT · ${rel.totalTerceiro.pessoas} terceiros` },
             { l: `Custo total (CLT com ${pct}% de encargos + terceiros)`, v: fmtReais(custoGeral) },
-            { l: 'Custo da hora geral', v: horasComCustoGeral > 0 ? fmtReais(custoGeral / horasComCustoGeral) : '—', tom: 'var(--acn-ok)' },
+            { l: 'Custo da hora geral', v: horasComCustoGeral > 0 ? fmtReais(custoGeral / horasComCustoGeral) : '—' },
           ]} />
 
           {/* CLT */}
-          <div className="sec-card">
-            <div className="sec-hdr"><span className="acn-forte">Funcionários (CLT) — {labelMes}</span></div>
-            <div className="sec-body acn-rolagem">
+          <BlocoVn titulo={`Funcionários (CLT) — ${labelMes}`}>
+            <div className="acn-rolagem">
               <table className="acn-tabela">
                 <thead><tr>
                   <th>Departamento</th><th className="acn-dir">Pessoas</th><th className="acn-dir">Horas instaladas</th>
@@ -182,12 +169,11 @@ export default function CustoMaoDeObraTela() {
               </table>
             </div>
             <div className="acn-ajuda">A folha soma salário base, adicional de cargo de confiança, insalubridade, ajuda de custo e alimentação. Os encargos (INSS, FGTS, férias, 13º) não estão no cadastro: valem o percentual digitado acima.</div>
-          </div>
+          </BlocoVn>
 
           {/* Terceiros */}
-          <div className="sec-card">
-            <div className="sec-hdr"><span className="acn-forte">Terceiros — {labelMes}</span></div>
-            <div className="sec-body acn-rolagem">
+          <BlocoVn titulo={`Terceiros — ${labelMes}`}>
+            <div className="acn-rolagem">
               <table className="acn-tabela">
                 <thead><tr>
                   <th>Departamento</th><th className="acn-dir">Pessoas</th><th className="acn-dir">Horas instaladas</th>
@@ -214,16 +200,16 @@ export default function CustoMaoDeObraTela() {
               </table>
             </div>
             <div className="acn-ajuda">O custo do terceiro é o "Valor dos serviços" do cadastro, tratado como valor do mês, sem encargos.</div>
-          </div>
+          </BlocoVn>
 
           {/* Pessoas */}
-          <div className="sec-card">
-            <div className="sec-hdr">
-              <span className="acn-forte">Pessoas contadas ({rel.pessoas.length})</span>
-              <Botao pequeno variante="discreto" onClick={() => setMostrarPessoas(v => !v)}>{mostrarPessoas ? 'Esconder' : 'Mostrar'}</Botao>
-            </div>
+          <section className="acn-pcp-bloco">
+            <h2 className="acn-relv-pessoas">
+              <span>Pessoas contadas ({rel.pessoas.length})</span>
+              <Botao pequeno variante="discreto" aria-expanded={mostrarPessoas} onClick={() => setMostrarPessoas(v => !v)}>{mostrarPessoas ? 'Esconder' : 'Mostrar'}</Botao>
+            </h2>
             {mostrarPessoas && (
-              <div className="sec-body acn-rolagem">
+              <div className="acn-pcp-bloco-corpo acn-rolagem">
                 <table className="acn-tabela">
                   <thead><tr><th>Nome</th><th>Tipo</th><th>Departamento</th><th>De</th><th>Até</th><th className="acn-dir">Dias úteis</th><th className="acn-dir">Horas por dia</th><th className="acn-dir">Horas</th><th className="acn-dir">Custo do mês cheio</th><th className="acn-dir">Custo no período</th></tr></thead>
                   <tbody>
@@ -241,9 +227,9 @@ export default function CustoMaoDeObraTela() {
                 </table>
               </div>
             )}
-          </div>
+          </section>
         </>
       )}
-    </div>
+    </>
   );
 }

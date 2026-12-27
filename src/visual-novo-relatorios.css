@@ -1,0 +1,91 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   VISUAL NOVO — RELATÓRIOS E DASHBOARD (etapa 24): RelatoriosTab.tsx, Relatorios*.tsx, DashboardGeral.tsx e os relatórios de tela própria.
+   Toda regra sobre peça compartilhada leva `.acn-relv` (a classe das duas telas) e `.acn-vn`: não depende da ordem em que as folhas carregam.
+   ══════════════════════════════════════════════════════════════════════════ */
+/* a lista dos relatórios à esquerda e o escolhido ao lado; cada lado rola por dentro */
+.acn-relv-corpo { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 212px minmax(0, 1fr); }
+.acn-relv-lado { min-width: 0; min-height: 0; overflow-y: auto; border-right: 1px solid var(--acn-vn-linha); background: var(--acn-vn-folha); }
+html body .acn-vn.acn-relv .acn-relv-lista:not(#acn) { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 1px; padding: 8px 8px 24px; }
+html body .acn-vn.acn-relv .acn-relv-lista > h3:not(#acn) { margin: 12px 10px 3px !important; font-size: 12px !important; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--acn-vn-apagado) !important; }
+html body .acn-vn.acn-relv .acn-relv-lista > h3:first-child:not(#acn) { margin-top: 4px !important; }
+html body .acn-vn.acn-relv .acn-relv-lista > button:not(#acn) { justify-content: flex-start; min-height: 36px; padding: 6px 10px; border: 0; border-left: 4px solid transparent; border-radius: 0 7px 7px 0; background: none; color: var(--acn-vn-tinta); font-size: 14px; text-align: left; white-space: normal; }
+html body .acn-vn.acn-relv .acn-relv-lista > button:hover:not(#acn) { background: var(--acn-vn-folha-2); }
+html body .acn-vn.acn-relv .acn-relv-lista > button.on:not(#acn) { border-left-color: var(--acn-vn-link); background: var(--acn-vn-escolhido); color: var(--acn-vn-link); font-weight: 700; }
+.acn-relv-trocar { display: none; }
+.acn-relv-painel { padding: 18px 24px var(--acn-folga-flutuantes); }
+
+/* o alto do relatório */
+.acn-relv-cabeca { margin-bottom: 14px; }
+html body .acn-vn.acn-relv .acn-relv-cabeca .acn-vn-titulo h1:not(#acn) { font-size: 24px; }
+.acn-relv .acn-relv-cabeca .acn-vn-titulo > p { font-size: 14px; color: var(--acn-vn-apagado); }
+.acn-vn.acn-relv .acn-relv-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin: 12px 0 0; padding: 0; border: 0; background: none; }
+.acn-vn.acn-relv .acn-relv-filtros .form-group { flex: 0 0 auto; min-width: 0; margin: 0; }
+html body .acn-vn.acn-relv .acn-relv-filtros .acn-input:not(#acn) { min-height: 40px; box-sizing: border-box; }
+.acn-relv .acn-relv-filtros > .acn-chips { min-height: 40px; align-items: center; }
+.acn-relv-parte { margin-bottom: 14px; }
+.acn-relv-parte > .acn-ajuda { margin-top: 8px; }
+.acn-relv-painel .acn-faixa { margin: 0 0 12px; }
+.acn-relv-conta { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--acn-vn-tinta); }
+.acn-relv-painel .acn-ajuda { margin-bottom: 10px; font-size: 13px; color: var(--acn-vn-apagado); }
+
+/* os números */
+.acn-vn.acn-relv .acn-relv-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 0 0 14px; }
+html body .acn-vn.acn-relv .acn-relv-numeros > .acn-kpi:not(#acn) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; align-content: start; min-width: 0; margin: 0; padding: 9px 14px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); box-shadow: none; text-align: left; font-weight: 400; }
+html body .acn-vn.acn-relv button.acn-kpi:hover:not(#acn) { border-color: var(--acn-vn-link); background: var(--acn-vn-escolhido); }
+html body .acn-vn.acn-relv button.acn-kpi[aria-pressed=true]:not(#acn) { border-color: var(--acn-vn-link); background: var(--acn-vn-escolhido); box-shadow: inset 0 0 0 1px var(--acn-vn-link); }
+.acn-vn.acn-relv .acn-kpi > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.acn-vn.acn-relv .acn-kpi :is(.rot, .sub) { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--acn-vn-apagado); }
+.acn-vn.acn-relv .acn-kpi .val { font-size: 19px; font-weight: 700; color: var(--acn-vn-tinta); }
+html body .acn-vn.acn-relv .acn-relv-numeros > .acn-kpi[data-tom=ruim]:not(#acn) { border-color: var(--acn-vn-ruim-borda); }
+.acn-vn.acn-relv .acn-kpi[data-tom=ruim] .val { color: var(--acn-vn-ruim); }
+html body .acn-vn.acn-relv .acn-relv-numeros > .acn-kpi[data-tom=atencao]:not(#acn) { border-color: var(--acn-vn-atencao-borda); }
+.acn-vn.acn-relv .acn-kpi[data-tom=atencao] .val { color: var(--acn-vn-atencao); }
+
+/* as tabelas */
+.acn-relv table:not(.acn-tab-cartoes) td.acn-relv-veiculo { min-width: 165px; }
+html body .acn-vn.acn-relv .acn-relv-op:not(#acn) { min-height: 32px; white-space: nowrap; }
+@media (pointer: coarse) { html body .acn-vn.acn-relv .acn-relv-lista > button:not(#acn) { min-height: 40px; } }
+@media (pointer: coarse) { html body .acn-vn.acn-relv .acn-relv-op:not(#acn) { min-height: 40px; margin: 0; padding: 0; } }
+html body .acn-vn.acn-relv :is(.acn-ats-apoio, .acn-fraco):not(#acn) { color: var(--acn-vn-apagado) !important; }
+.acn-relv .acn-rel-elo svg { display: inline-block !important; vertical-align: -2px; }
+.acn-relv-soma { font-size: 14px; }
+html body .acn-vn.acn-relv .acn-tag:not(#acn) { font-size: 12px !important; }
+.acn-vn.acn-relv td .acn-selo { max-width: 100%; height: auto; white-space: normal; }
+.acn-relv-pessoas { justify-content: space-between; }
+html body .acn-vn.acn-relv .acn-pcp-bloco > h2.acn-relv-pessoas:not(#acn) { padding-left: 14px; color: var(--acn-vn-tinta); }
+.acn-relv .acn-pipe-card { border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha-2); }
+.acn-relv :is(.acn-pipe-apoio, .acn-pipe-qtd span, .acn-aprovado) { font-size: 12px; }
+.acn-vn.acn-relv .acn-com-tec { margin-bottom: 14px; border: 0; border-radius: 0; overflow: visible; }
+.acn-vn.acn-relv .acn-com-tec .acn-com-cab { margin-bottom: 8px; padding: 0; border: 0; background: none; }
+.acn-relv .acn-com-valores { font-size: 13px; }
+.acn-relv .acn-com-total { color: var(--acn-vn-tinta); }
+.acn-relv .acn-com-total.ok { color: var(--acn-vn-bom); }
+.acn-relv-barra > span > i { background: var(--acn-vn-borda-forte); }
+.acn-relv-barra[data-tom=bom] > span > i { background: var(--acn-vn-bom-borda); }
+.acn-relv-barra[data-tom=atencao] > span > i { background: var(--acn-vn-atencao-borda); }
+.acn-relv-barra[data-tom=ruim] > span > i { background: var(--acn-vn-ruim-borda); }
+
+/* tela estreita: a lista abre pelo botão com o nome do relatório */
+@media (max-width: 899.98px) {
+  .acn-relv-corpo { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .acn-relv-lado { max-height: 70vh; border-right: 0; border-bottom: 1px solid var(--acn-vn-linha); }
+  html body .acn-vn.acn-relv .acn-relv-trocar:not(#acn) { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; padding: 6px 16px; border: 0; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); font-size: 16px; font-weight: 700; text-align: left; }
+  .acn-relv-trocar small { margin-right: 6px; font-size: 13px; font-weight: 400; color: var(--acn-vn-apagado); }
+  html body .acn-vn.acn-relv .acn-relv-corpo:not([data-escolhendo]) .acn-relv-lista:not(#acn) { display: none; }
+  html body .acn-vn.acn-relv .acn-relv-lista > button:not(#acn) { min-height: 42px; }
+  .acn-relv-painel { padding: 14px 14px var(--acn-folga-flutuantes); }
+}
+@media (max-width: 639.98px) {
+  .acn-vn.acn-relv .acn-relv-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .acn-vn.acn-relv .acn-relv-filtros .form-group { flex: 1 1 130px; }
+  html body .acn-vn.acn-relv .acn-relv-filtros .form-group .acn-input:not(#acn) { width: 100%; }
+}
+
+/* papel: só o relatório, inteiro; o período escolhido sai, os botões não */
+@media print {
+  .acn-relv-lado { display: none !important; }
+  .acn-relv-corpo { display: block; }
+  .acn-relv-painel { padding: 0; }
+  .acn-relv :is(.acn-vn-titulo-acoes, .acn-relv-filtros > .acn-b, .acn-relv-filtros .acn-chips > button:not(.on)) { display: none !important; }
+  .acn-relv .acn-rolagem { overflow: visible; }
+}

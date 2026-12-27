@@ -9,7 +9,7 @@
 
 /* a barra: busca e filtros, quem tem que agir e a linha de apoio */
 .acn-cad .acn-sacv-topo .acn-vn-busca { flex: 1 1 170px; max-width: 260px; }
-html body .acn-cad .acn-sacv-topo select.acn-input:not(#acn) { flex: 0 1 128px; width: 128px; min-width: 0; }
+html body .acn-cad .acn-pcp-topo.acn-sacv-topo select.acn-input:not(#acn) { flex: 0 1 128px; width: 128px; min-width: 0; }
 .acn-sacv-topo .acn-filtros > .acn-chips:not(.acn-pcp-ordem) { flex: 0 1 auto; }
 .acn-sacv-conta { order: 4; flex: 1 1 auto; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
 .acn-sacv-topo .acn-vn-barra { row-gap: 8px; }
@@ -102,7 +102,7 @@ html body .acn-vn .acn-sacv-adicionar .acn-input:not(#acn) { flex: 1 1 240px; wi
   html body .acn-vn .acn-sacv-antigas > button:not(#acn) { flex: 0 0 78%; }
   .acn-sacv-antigas-mais { flex: 0 0 auto; }
   .acn-cad .acn-sacv-topo .acn-vn-barra .acn-vn-busca { flex: 1 1 100%; max-width: none; }
-  html body .acn-cad .acn-sacv-topo select.acn-input:not(#acn) { flex: 1 1 40%; width: auto; max-width: none; }
+  html body .acn-cad .acn-pcp-topo.acn-sacv-topo select.acn-input:not(#acn) { flex: 1 1 40%; width: auto; max-width: none; }
   .acn-sacv-conta { justify-content: flex-start; }
   .acn-sacv.acn-vn-rola > .acn-vn-conteudo { padding: 0; }
   .acn-sacv.acn-vn-rola .acn-sacv-pagina { overflow: visible; }

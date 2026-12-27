@@ -11,6 +11,8 @@ import {
   diasEntre, fraseDoCartao, mesesDoRelatorio, porItem, porPeriodo, porVeiculo, primeiroDia, resumoDoPeriodo, textoDaTaxa, textoDoItem, ultimosDias, type Resumo,
 } from './BomCertaDePrimeira';
 import { lerBomCertaDePrimeira, type DadosDaBomCerta } from './BomCertaDePrimeiraDados';
+import { BlocoVn } from './VisualNovoBloco';
+import { CabecaDoRelatorio, Numeros } from './RelatoriosPecas';
 import { abrirComoLink } from './EnderecoDoNavegador';
 import { montarEnderecoDaAba } from './Rotas';
 
@@ -56,12 +58,12 @@ function ForaDaConta({ resumo }: { resumo: Resumo }) {
 
 function Kpis({ resumo }: { resumo: Resumo }) {
   return (
-    <div className="acn-kpis">
-      <div className="acn-kpi"><span className="rot">BOM certa de primeira</span><span className="val acn-num" data-teste="bom-certa-taxa">{textoDaTaxa(resumo.taxa)}</span><span className="sub">{fraseDoCartao(resumo)}</span></div>
-      <div className="acn-kpi"><span className="rot">OPs liberadas</span><span className="val acn-num">{resumo.liberadas}</span><span className="sub">ao kiting, no período</span></div>
-      <div className="acn-kpi"><span className="rot">Voltaram ao PCP</span><span className="val acn-num">{resumo.voltaram}</span><span className="sub">por erro da lista, uma vez cada OP</span></div>
-      <div className="acn-kpi"><span className="rot">Devoluções</span><span className="val acn-num">{resumo.devolucoes}</span><span className="sub">que contam (uma OP pode voltar mais de uma vez)</span></div>
-    </div>
+    <Numeros itens={[
+      { l: 'BOM certa de primeira', v: textoDaTaxa(resumo.taxa), sub: fraseDoCartao(resumo), teste: 'bom-certa-taxa' },
+      { l: 'OPs liberadas', v: resumo.liberadas, sub: 'ao kiting, no período' },
+      { l: 'Voltaram ao PCP', v: resumo.voltaram, sub: 'por erro da lista, uma vez cada OP' },
+      { l: 'Devoluções', v: resumo.devolucoes, sub: 'que contam (uma OP pode voltar mais de uma vez)' },
+    ]} />
   );
 }
 
@@ -87,15 +89,15 @@ export default function BomCertaDePrimeiraTela() {
   const itensVistos = itens ? (todosOsItens ? itens.itens : itens.itens.slice(0, LINHAS_A_VISTA)) : [];
 
   return (
-    <div className="sec-card" data-teste="rel-bom-certa">
-      <div className="sec-hdr"><span>BOM certa de primeira</span></div>
-      <div className="sec-body">
+    <div data-teste="rel-bom-certa">
+      <CabecaDoRelatorio titulo="BOM certa de primeira">
+        <Chips rotulo="Período" ativo={periodoId} onChange={setPeriodoId} itens={periodos.map((p) => ({ id: p.id, rotulo: p.rotulo }))} />
+      </CabecaDoRelatorio>
         <div className="acn-ajuda">
           De cada 100 OPs que o PCP libera ao kiting, quantas <strong>não voltam</strong> ao PCP por erro da lista. Conta só o que é erro da lista (quantidade, item faltando ou a mais, chicote, regra do veículo,
           peça que não instala e &quot;outro&quot;); venda, rádio do Telecom, carro que não chegou e &quot;O PCP corrigiu&quot; ficam de fora. A OP que volta duas vezes conta uma. As devoluções de antes da
           categoria entram como &quot;sem categoria&quot;; os itens só aparecem nas devoluções feitas a partir de 23/12/2026.
         </div>
-        <div className="acn-filtros"><Chips rotulo="Período" ativo={periodoId} onChange={setPeriodoId} itens={periodos.map((p) => ({ id: p.id, rotulo: p.rotulo }))} /></div>
         {erro && (
           <Faixa tom="erro" acao={<Botao pequeno onClick={lerDeNovo}>Tentar de novo</Botao>}>
             Não foi possível ler as OPs liberadas e as devoluções ({erro}). Isto NÃO quer dizer que todas estejam certas.
@@ -183,7 +185,6 @@ export default function BomCertaDePrimeiraTela() {
             {itens.itens.length > LINHAS_A_VISTA && !todosOsItens && <Botao variante="discreto" pequeno onClick={() => setTodosOsItens(true)}>Mostrar os {itens.itens.length} itens</Botao>}
           </>
         )}
-      </div>
     </div>
   );
 }
@@ -194,12 +195,10 @@ export function CartaoBomCertaNoDashboard({ versao = 0 }: { versao?: number }) {
   const [{ dados, erro, carregando }, lerDeNovo] = useBomCerta(30 + 1, versao);
   const resumo = useMemo(() => (dados ? resumoDoPeriodo(dados.liberadas, dados.devolucoes, ultimosDias(hojeISO(), 30)) : null), [dados]);
   return (
-    <div className="sec-card" data-teste="dash-bom-certa">
-      <div className="sec-hdr">
-        <span className="acn-kpi-titulo">PCP — BOM certa de primeira <Selo familia="neutro" ponto={false}>últimos 30 dias</Selo></span>
-        <Botao variante="discreto" pequeno onClick={() => abrirComoLink(montarEnderecoDaAba('relatorios', ['bomcerta']))}>Ver o relatório</Botao>
-      </div>
-      <div className="sec-body">
+    <BlocoVn teste="dash-bom-certa" titulo="PCP — BOM certa de primeira" extra={<>
+      <Selo familia="neutro" ponto={false}>últimos 30 dias</Selo>
+      <Botao variante="discreto" pequeno onClick={() => abrirComoLink(montarEnderecoDaAba('relatorios', ['bomcerta']))}>Ver o relatório</Botao>
+    </>}>
         {erro && (
           <Faixa tom="erro" acao={<Botao pequeno onClick={lerDeNovo}>Tentar de novo</Botao>}>
             Não foi possível ler a BOM certa de primeira ({erro}).
@@ -213,7 +212,6 @@ export function CartaoBomCertaNoDashboard({ versao = 0 }: { versao?: number }) {
             <ForaDaConta resumo={resumo} />
           </>
         )}
-      </div>
-    </div>
+    </BlocoVn>
   );
 }
