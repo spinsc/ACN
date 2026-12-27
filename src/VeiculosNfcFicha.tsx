@@ -59,8 +59,10 @@ const LinkBotao = ({ href, icone, children }: { href: string; icone: string; chi
 
 const TOM_DO_CHAMADO: Record<string, 'bom' | 'info'> = { 'Concluído': 'bom', 'Em Atendimento': 'info' };
 
-export function FichaDoVeiculo({ veiculo, baseUrl, portalBaseUrl, enderecos, onGravarTag, onNovoToken }: {
+export function FichaDoVeiculo({ veiculo, baseUrl, portalBaseUrl, enderecos, leitura, onGravarTag, onNovoToken }: {
   veiculo: VeiculoNfc; baseUrl: string; portalBaseUrl: string; enderecos: EnderecosNfc;
+  /** muda quando a pessoa clica em Atualizar: os serviços e os chamados são relidos */
+  leitura: number;
   onGravarTag: (url: string) => void;
   /** o link do cliente mudou: a lista passa a ter o novo (sem isto, reabrir a ficha mostrava o link que já não vale) */
   onNovoToken: (token: string) => void;
@@ -113,7 +115,7 @@ export function FichaDoVeiculo({ veiculo, baseUrl, portalBaseUrl, enderecos, onG
     setChamados(data || []);
   }, [veiculo.id]);
 
-  useEffect(() => { carregarServicos(); carregarChamados(); }, [carregarServicos, carregarChamados]);
+  useEffect(() => { carregarServicos(); carregarChamados(); }, [carregarServicos, carregarChamados, leitura]);
 
   const adicionarServico = async () => {
     if (!novoServ.item_servico.trim() || salvServRef.current) return;
@@ -227,7 +229,7 @@ export function FichaDoVeiculo({ veiculo, baseUrl, portalBaseUrl, enderecos, onG
       </ParteVn>
 
       <ParteVn titulo={`Serviços e componentes instalados · ${servicos.length}`}
-        extra={<Botao pequeno icone={addingServ ? undefined : mdiPlus} onClick={() => setAddingServ(v => !v)}>{addingServ ? 'Cancelar o novo serviço' : 'Adicionar'}</Botao>}>
+        extra={<Botao pequeno icone={addingServ ? undefined : mdiPlus} onClick={() => { if (addingServ) marcarBlocoGravado(formRef.current); setAddingServ(v => !v); }}>{addingServ ? 'Cancelar o novo serviço' : 'Adicionar'}</Botao>}>
         {addingServ && (
           <div ref={formRef} className="acn-pcp-caixa acn-cad-form acn-nfcv-novo">
             <div><label className="acn-label" htmlFor="nfc-serv-item">Item / Serviço *</label>

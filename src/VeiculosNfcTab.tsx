@@ -1,6 +1,6 @@
 // Dossiê NFC veicular. Visual novo desde a etapa 23 do PLANO_VISUAL_NOVO.md (26/12/2026): Lista com o dossiê ao lado, ou Tabela.
 // A ficha está em VeiculosNfcFicha.tsx e as janelas em VeiculosNfcJanelas.tsx.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { mdiDeleteOutline, mdiPencilOutline, mdiPlus, mdiRefresh } from '@mdi/js';
 // 23/10/2026: usa o cliente compartilhado (que leva o crachá de quem entrou). Esta tela tinha um cliente PRÓPRIO só com a chave pública: desde a Etapa 17 (22/10) o banco
 // recusa essa chave para gravar em veiculos_nfc e servicos_executados_nfc e para ler oples e cadastro_produtos — salvar, editar, apagar e a busca de OP ficavam sem funcionar.
@@ -39,10 +39,14 @@ export default function VeiculosNfcTab({ currentUser }: { currentUser: UsuarioLo
   const [ver, trocaDeVisao] = useListaOuTabela('nfc');
   const isAdmin = ['Admin', 'Gerente', 'Gerente Comercial'].includes(perfilComPoderes(currentUser));
 
-  const carregarVeiculos = useCallback(async () => {
+  const mudancas = useRef(0);   // quantas gravações já entraram na lista: a leitura que começou antes de uma delas traz o dado velho e é refeita
+  const [leitura, setLeitura] = useState(0);   // Atualizar relê também os serviços e os chamados do dossiê aberto
+  const carregarVeiculos = useCallback(async (): Promise<void> => {
+    const antes = mudancas.current;
     setCarregando(true);
     const { data, error } = await supabase.from('veiculos_nfc')
       .select('*').eq('ativo', true).order('criado_em', { ascending: false });
+    if (antes !== mudancas.current) return carregarVeiculos();
     if (error) setErroLista(error.message || 'falha na consulta');   // mantém a última lista lida
     else { setErroLista(''); setListaLida(true); setVeiculos(data || []); }
     setCarregando(false);
@@ -97,7 +101,7 @@ export default function VeiculosNfcTab({ currentUser }: { currentUser: UsuarioLo
   useEffect(() => { carregarVeiculos(); carregarConfig(); }, [carregarVeiculos, carregarConfig]);
 
   // o que acabou de ser gravado vale já, antes da releitura (e se ela falhar): a ficha e o Editar não podem ficar com os dados de antes
-  const trocarNaLista = (id: string, gravado: Partial<VeiculoNfc>) => setVeiculos(vs => vs.map(v => (v.id === id ? { ...v, ...gravado } : v)));
+  const trocarNaLista = (id: string, gravado: Partial<VeiculoNfc>) => { mudancas.current++; setVeiculos(vs => vs.map(v => (v.id === id ? { ...v, ...gravado } : v))); };
 
   const naBusca = veiculos.filter(v => combinaBusca([v.chassi, v.placa, v.modelo, v.orgao_cliente, v.opl_numero], busca));
   const comGarantia = (ativa: boolean) => naBusca.filter(v => calcGarantia(v.data_fim_garantia) === ativa);
@@ -117,7 +121,7 @@ export default function VeiculosNfcTab({ currentUser }: { currentUser: UsuarioLo
     excluir: isAdmin && <Botao variante="perigo-sec" icone={mdiDeleteOutline} disabled={carregando} title="Excluir veículo e invalidar portal do cliente" onClick={() => deletarVeiculo(v)}>Excluir</Botao>,
   });
   const ficha = (v: VeiculoNfc) => (
-    <FichaDoVeiculo key={v.id} veiculo={v} baseUrl={baseUrl} portalBaseUrl={portalUrl} enderecos={enderecos}
+    <FichaDoVeiculo key={v.id} veiculo={v} baseUrl={baseUrl} portalBaseUrl={portalUrl} enderecos={enderecos} leitura={leitura}
       onGravarTag={url => setTag({ url, chassi: v.chassi })} onNovoToken={portal_token => trocarNaLista(v.id, { portal_token })} />
   );
   const naJanela = detalhe ? veiculos.find(v => v.id === detalhe) : null;
@@ -128,7 +132,7 @@ export default function VeiculosNfcTab({ currentUser }: { currentUser: UsuarioLo
         <div className="acn-pcp-topo" data-aberta={ver === 'lista' && escolhido ? '' : undefined}>
           <BarraVn direita={<>
             {trocaDeVisao}
-            <Botao variante="discreto" icone={mdiRefresh} title="Atualizar" aria-label="Atualizar" disabled={carregando} onClick={carregarVeiculos} />
+            <Botao variante="discreto" icone={mdiRefresh} title="Atualizar" aria-label="Atualizar" disabled={carregando} onClick={() => { setLeitura(n => n + 1); carregarVeiculos(); }} />
             {isAdmin && <Botao variante="primario" icone={mdiPlus} onClick={() => setModalForm('novo')}>Novo veículo</Botao>}
           </>}>
             <BuscaVn valor={busca} onChange={setBusca} dica="Buscar por chassi, placa, modelo, órgão, OP..." />
