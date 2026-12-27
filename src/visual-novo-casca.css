@@ -143,7 +143,7 @@ html body .acn-senha-jan .acn-senha-campo input:not(#acn) { width: 100%; min-wid
   /* cabeçalho verde */
   html body .acn-vn.acn-header:not(#acn) { height: 52px; gap: 10px; padding: 0 12px; border-bottom: 0 !important; background: var(--acn-vn-trilho) !important; color: #fff !important; }
   html body .acn-header .acn-vn-topo-logo:not(#acn) { display: flex; align-items: center; flex: 0 0 auto; height: 40px; min-height: 0; padding: 0 2px; border: 0; background: none; cursor: pointer; }
-  .acn-vn-topo-logo img { display: block; height: 28px; width: auto; }
+  .acn-vn-topo-logo img { display: block; height: 28px; width: 68px; }
   html body .acn-header .acn-aba-selo:not(#acn), html body .acn-header .acn-trilha-aba:not(#acn) { color: #fff !important; }
   html body .acn-header :is(.acn-trilha-secao, .acn-trilha-sep):not(#acn) { display: none !important; }
   html body .acn-header .acn-right:not(#acn) { flex: 0 0 auto; gap: 4px; }
