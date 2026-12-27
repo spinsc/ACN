@@ -75,7 +75,8 @@ const FUNCAO = {
   async cliente(b) {
     const p = await pagina(b, 'cliente'); confere('cliente: PF mostra a empresa vinculada', /Empresa Vinculada/i.test(await txt(p, J))); await clicar(p, J + ' button', 'Pessoa Jurídica'); confere('cliente: PJ mostra o nome fantasia', /Nome Fantasia/i.test(await txt(p, J)) && !/Empresa Vinculada/i.test(await txt(p, J)));
     await clicar(p, J + ' button', 'Criar e Selecionar', 700); confere('cliente: grava e escolhe', p.gravou.some(g => g.tab === 'clientes' && /Cliente Novo/i.test(g.corpo)) && await p.evaluate(() => !!window.escolheu && window.fechou), p.gravou);
-    const q = await pagina(b, 'buscacliente'); confere('buscar: a tabela com os clientes', await q.evaluate(() => document.querySelectorAll('.acn-vn-janela tbody tr').length) === 2); await clicar(q, J + ' button', 'Selecionar'); confere('buscar: escolhe', await q.evaluate(() => window.escolheu?.id) === 'c1'); await clicar(q, J + ' button', 'Criar novo'); confere('buscar: criar novo', await q.evaluate(() => window.criar === true));
+    const q = await pagina(b, 'buscacliente'); confere('buscar: a tabela com os clientes', await q.evaluate(() => document.querySelectorAll('.acn-vn-janela tbody tr').length) === 2); confere('buscar: o campo fica à vista ao rolar', await q.evaluate(() => { const c = document.querySelector('.acn-vn-janela-corpo'), l = c.querySelector('tbody'); for (let i = 0; i < 40; i++) l.append(l.rows[0].cloneNode(true)); c.scrollTop = 900; const r = c.querySelector('input').getBoundingClientRect(), e = document.elementFromPoint(r.x + 20, r.y + 10); return c.scrollTop > 300 && e === c.querySelector('input'); })); await q.evaluate(() => { document.querySelector('.acn-vn-janela-corpo').scrollTop = 0; });
+    await clicar(q, J + ' button', 'Selecionar'); confere('buscar: escolhe', await q.evaluate(() => window.escolheu?.id) === 'c1'); await clicar(q, J + ' button', 'Criar novo'); confere('buscar: criar novo', await q.evaluate(() => window.criar === true));
   },
   async compra(b) {
     const p = await pagina(b, 'compra'); confere('compra: a caixa do lote', /vale para o lote inteiro \(10 veículos\)/.test(await txt(p, J)) && /Sugerir pelo que foi vendido/.test(await txt(p, J)));
@@ -85,6 +86,7 @@ const FUNCAO = {
   async veiculo(b) {
     const p = await pagina(b, 'veiculo'); await clicar(p, J + ' button', 'Cadastrar'); confere('veículo: sem nome avisa e não grava', !p.gravou.length && /Informe a marca e o nome/.test(await txt(p, '.acn-aviso')));
     await clicar(p, J + ' button', 'não está na FIPE'); await por(p, J + ' input[placeholder^="Ex.: Yamaha"]', 'Marca'); await por(p, J + ' input[placeholder^="Ex.: Nivus"]', 'Carro Novo'); await clicar(p, J + ' .acn-modal-rodape button', 'Cadastrar', 700); confere('veículo: à mão grava', p.gravou.some(g => g.tab === 'veiculos' && /Carro Novo/.test(g.corpo)), p.gravou);
+    confere('veículo: o ano escolhido fica marcado', await p.evaluate(() => { const t = document.querySelector('#tela'), h = c => { const x = document.createElement('button'); x.className = 'acn-b acn-b-secundario acn-vcd-ano' + c; t.append(x); const s = getComputedStyle(x), v = s.backgroundColor + s.color; x.remove(); return v; }; return h('') !== h(' on'); }));
     const e = await pagina(b, 'veiculoeditar'); confere('veículo: a edição diz quantas OPs usam', /OP\(s\) ligada\(s\)/.test(await txt(e, J)) && /Salvar/.test(await txt(e, J + ' .acn-modal-rodape')), await txt(e, J));
   },
   async perguntas(b) {

@@ -24,6 +24,10 @@ Feito sobre `origin/main` 4d6ab62e (27/12/2026). Só o que ainda estava no visua
 | Solicitar compra: lote inteiro com a prévia, os campos, erro, Enviar, Cancelar | `SolicitacaoCompra.tsx` | lote só com `unidadesDoLote > 1`; desligados enquanto envia | `JanelaVn`, com X |
 | Cadastrar ou editar veículo: tipo, FIPE (marca, modelo, versão, anos), à mão, nome, anos, observações, trocar o Modelo das OPs, Salvar, Cancelar | `VeiculoCadastro.tsx` | `editando`, `manual` | `JanelaVn`, com X |
 
+Também conferidos: no veículo, "Preciso do nome exato da FIPE", "ver anos anteriores" e a contagem de OPs ligadas; na compra, "Sugerir pelo que foi vendido"; na data prometida, a linha "O carro chegou em…".
+
+**Mudança de propósito:** em Cancelamentos o clique fora não fechava (o X antigo não era reconhecido); agora fecha, como em toda janela. Ela não tem campo, nada se perde.
+
 Clique fora: todas passam pela regra geral (`JanelaFecharFora.ts`): fecha se nada mudou, pergunta se mudou.
 
 **Sem uso e deixados como estão:** `ClienteSalvarModal`, `KanbanColuna.tsx`, `App.css`, `Themecontext.tsx`, `useUnread.tsx`, `TerceirosFormularios.ts` e a `Janela` antiga de `FiscalCadastrosTela.tsx`: nenhuma tela os abre. Apagar é decisão do usuário.

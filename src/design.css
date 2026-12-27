@@ -3390,7 +3390,8 @@ html body .modal-overlay.acn-clu-ov { z-index: 3000; }
 .acn-clu-cheio { grid-column: 1 / -1; }
 .acn-clu-opcional { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--acn-muted); }
 .acn-clu-vinculado { display: flex; align-items: center; gap: 3px; margin-top: 2px; font-size: 11px; }
-.acn-clu-busca-barra { display: flex; gap: 8px; }
+/* a busca fica à vista enquanto a lista rola */
+.acn-clu-busca-barra { display: flex; gap: 8px; position: sticky; top: -12px; z-index: 2; margin-top: -12px; padding: 12px 0 8px; background: var(--acn-canvas); }
 .acn-clu-busca-lista { flex: 1; min-height: 0; overflow-y: auto; }
 .acn-clu-busca-emp { font-size: 12px; }
 .acn-clu-busca-email { max-width: 140px; word-break: break-word; }
@@ -4002,7 +4003,7 @@ html body .acn-b.acn-fv-x { position: absolute; top: 2px; right: 2px; width: 18p
 .acn-vcd-erro { font-size: 12px; color: var(--acn-bad); }
 .acn-vcd-anos { display: flex; flex-wrap: wrap; gap: 4px; }
 html body .acn-b.acn-vcd-ano { min-height: 0; height: auto; padding: 2px 8px; font-size: 11px; font-weight: 500; border-radius: 10px; }
-html body .acn-b.acn-vcd-ano.on { color: var(--acn-info); background: var(--acn-info-soft); border-color: var(--acn-info); }
+html body .acn-b.acn-vcd-ano.on:not(#acn):not(#acn) { color: var(--acn-info); background: var(--acn-info-soft); border-color: var(--acn-info); }
 html body .acn-b.acn-vcd-link { height: auto; min-height: 0; margin-top: 4px; padding: 0 2px; font-size: 11px; color: var(--acn-info); text-decoration: underline; justify-self: start; }
 .acn-vcd-anos2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .acn-vcd-ops { padding: 8px 10px; font-size: 12px; border: 1px solid var(--acn-line); border-radius: 4px; }
