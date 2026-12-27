@@ -8,15 +8,14 @@
 import { bancoGeral as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { registrarFalhaDeEnvio } from './ErroDeArquivo';
-import { caminhoDaImagem, proximaOrdem, ordenarSlides } from './InicioModelo';
+import { caminhoDaImagem, proximaOrdem, ordenarSlides, type DataDaEmpresa, type FormDaData, type FormDoSlide, type Slide } from './InicioModelo';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
 import type { Database } from './banco/tipos.geral';
 
 const BUCKET = 'acn-inicio';
 export const VALIDADE_DO_ENDERECO_S = 3600;
 
-export async function lerSlides(): Promise<{ lista: Livre[]; erro?: string }> {
+export async function lerSlides(): Promise<{ lista: Slide[]; erro?: string }> {
   const { data, error } = await supabase.from('inicio_slides').select('*').order('ordem', { ascending: true }).order('criado_em', { ascending: true });
   if (error) return { lista: [], erro: explicarErroDoBanco(error) };
   return { lista: data || [] };
@@ -33,7 +32,7 @@ export async function enderecosDasImagens(caminhos: string[]): Promise<{ mapa: R
   return { mapa };
 }
 
-const camposDoSlide = (f: Livre, usuario: UsuarioLogado) => ({
+const camposDoSlide = (f: FormDoSlide, usuario: UsuarioLogado) => ({
   titulo: String(f.titulo || '').trim(),
   legenda: String(f.legenda || '').trim() || null,
   area: String(f.area || '').trim() || null,
@@ -49,7 +48,7 @@ const camposDoSlide = (f: Livre, usuario: UsuarioLogado) => ({
 const removerImagem = async (caminho: string) => { if (!caminho) return; try { await supabase.storage.from(BUCKET).remove([caminho]); } catch { /* sobra de arquivo não atrapalha: o slide já está certo */ } };
 
 /** Slide novo: sobe a imagem primeiro; se gravar a linha falhar, tira a imagem de volta (nada fica solto). */
-export async function criarSlide(f: Livre, arquivo: File, todos: Livre[], usuario: UsuarioLogado): Promise<{ erro?: string; slide?: unknown }> {
+export async function criarSlide(f: FormDoSlide, arquivo: File, todos: Slide[], usuario: UsuarioLogado): Promise<{ erro?: string; slide?: unknown }> {
   const id = crypto.randomUUID();
   const caminho = caminhoDaImagem(id, arquivo.name);
   const up = await supabase.storage.from(BUCKET).upload(caminho, arquivo, { contentType: arquivo.type, upsert: false });
@@ -61,16 +60,16 @@ export async function criarSlide(f: Livre, arquivo: File, todos: Livre[], usuari
 }
 
 /** Edita um slide; `arquivoNovo` troca a imagem (a antiga só sai depois que a gravação deu certo). */
-export async function editarSlide(slide: Livre, f: Livre, arquivoNovo: File | null, usuario: UsuarioLogado): Promise<{ erro?: string }> {
+export async function editarSlide(slide: Slide, f: FormDoSlide, arquivoNovo: File | null, usuario: UsuarioLogado): Promise<{ erro?: string }> {
   let caminhoNovo = '';
-  const mudanca: Livre = camposDoSlide(f, usuario);
+  const mudanca: Database['public']['Tables']['inicio_slides']['Update'] = camposDoSlide(f, usuario);
   if (arquivoNovo) {
     caminhoNovo = caminhoDaImagem(slide.id, arquivoNovo.name);
     const up = await supabase.storage.from(BUCKET).upload(caminhoNovo, arquivoNovo, { contentType: arquivoNovo.type, upsert: false });
     if (up.error) return { erro: 'Não foi possível enviar a imagem: ' + registrarFalhaDeEnvio(up.error, arquivoNovo) };
     mudanca.imagem_path = caminhoNovo; mudanca.imagem_nome = arquivoNovo.name;
   }
-  const { data, error } = await supabase.from('inicio_slides').update(mudanca as Database['public']['Tables']['inicio_slides']['Update']).eq('id', slide.id).select('id');
+  const { data, error } = await supabase.from('inicio_slides').update(mudanca).eq('id', slide.id).select('id');
   if (error || !data?.length) {
     if (caminhoNovo) await removerImagem(caminhoNovo);
     return { erro: 'Não foi possível salvar o slide: ' + (error ? explicarErroDoBanco(error) : 'o slide não foi encontrado ou você não tem permissão para mudá-lo.') };
@@ -79,7 +78,7 @@ export async function editarSlide(slide: Livre, f: Livre, arquivoNovo: File | nu
   return {};
 }
 
-export async function apagarSlide(slide: Livre): Promise<{ erro?: string }> {
+export async function apagarSlide(slide: Slide): Promise<{ erro?: string }> {
   const { data, error } = await supabase.from('inicio_slides').delete().eq('id', slide.id).select('id');
   if (error || !data?.length) return { erro: 'Não foi possível apagar o slide: ' + (error ? explicarErroDoBanco(error) : 'ele não foi encontrado ou você não tem permissão.') };
   await removerImagem(slide.imagem_path);
@@ -87,7 +86,7 @@ export async function apagarSlide(slide: Livre): Promise<{ erro?: string }> {
 }
 
 /** Tira do ar (rascunho) ou volta ao ar sem mexer em mais nada. */
-export async function mudarRascunho(slide: Livre, rascunho: boolean, usuario: UsuarioLogado): Promise<{ erro?: string }> {
+export async function mudarRascunho(slide: Slide, rascunho: boolean, usuario: UsuarioLogado): Promise<{ erro?: string }> {
   const { data, error } = await supabase.from('inicio_slides').update({ rascunho, atualizado_por_nome: usuario?.nome || usuario?.email || null, atualizado_em: new Date().toISOString() }).eq('id', slide.id).select('id');
   if (error || !data?.length) return { erro: 'Não foi possível mudar o slide: ' + (error ? explicarErroDoBanco(error) : 'ele não foi encontrado ou você não tem permissão.') };
   return {};
@@ -102,25 +101,25 @@ export async function salvarOrdem(mudancas: { id: string; ordem: number }[]): Pr
 
 // ── datas da empresa ─────────────────────────────────────────────────────────────────────────────────────
 
-export async function lerDatas(desde: string): Promise<{ lista: Livre[]; erro?: string }> {
+export async function lerDatas(desde: string): Promise<{ lista: DataDaEmpresa[]; erro?: string }> {
   const { data, error } = await supabase.from('inicio_datas').select('*').gte('data', desde).order('data', { ascending: true }).order('hora', { ascending: true });
   if (error) return { lista: [], erro: explicarErroDoBanco(error) };
   return { lista: data || [] };
 }
 /** Todas as datas (as já passadas também), para a janela de quem posta. */
-export async function lerTodasAsDatas(): Promise<{ lista: Livre[]; erro?: string }> {
+export async function lerTodasAsDatas(): Promise<{ lista: DataDaEmpresa[]; erro?: string }> {
   const { data, error } = await supabase.from('inicio_datas').select('*').order('data', { ascending: false }).order('hora', { ascending: true }).limit(300);
   if (error) return { lista: [], erro: explicarErroDoBanco(error) };
   return { lista: data || [] };
 }
-export function erroDaData(f: Livre): string {
+export function erroDaData(f: FormDaData): string {
   if (!String(f?.titulo || '').trim()) return 'Escreva o que acontece nesse dia.';
   if (String(f.titulo).trim().length > 120) return 'O texto passou de 120 letras. Encurte.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(f?.data || ''))) return 'Escolha o dia.';
   if (f?.hora && !/^[0-2]\d:[0-5]\d$/.test(String(f.hora))) return 'A hora não é válida.';
   return '';
 }
-export async function gravarData(f: Livre, usuario: UsuarioLogado): Promise<{ erro?: string }> {
+export async function gravarData(f: FormDaData, usuario: UsuarioLogado): Promise<{ erro?: string }> {
   const linha = { titulo: String(f.titulo).trim(), data: f.data, hora: f.hora || null, local: String(f.local || '').trim() || null };
   if (f.id) {
     const { data, error } = await supabase.from('inicio_datas').update(linha).eq('id', f.id).select('id');
@@ -143,7 +142,8 @@ export async function apagarData(id: string): Promise<{ erro?: string }> {
  * TODOS os aniversariantes do mês de hoje, em ordem de dia (pedido do usuário em 09/11/2026: "deve aparecer todos os aniversariantes do mês"; a primeira versão mostrava só os
  * próximos 7 dias). A função do banco devolve só nome, departamento, dia, mês e `em_dias` (negativo = já fez aniversário neste mês) — nunca o ano nem a idade.
  */
-export async function lerAniversariantesDoMes(): Promise<{ lista: Livre[]; erro?: string }> {
+export type Aniversariante = Database['public']['Functions']['inicio_aniversariantes_do_mes']['Returns'][number];
+export async function lerAniversariantesDoMes(): Promise<{ lista: Aniversariante[]; erro?: string }> {
   const { data, error } = await supabase.rpc('inicio_aniversariantes_do_mes');
   if (error) return { lista: [], erro: explicarErroDoBanco(error) };
   return { lista: data || [] };

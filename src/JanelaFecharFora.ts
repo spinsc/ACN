@@ -220,6 +220,11 @@ export function detalheTemAlteracao(onde?: Element | null): boolean {
   return detalhesEm(onde).some(temAlteracao);
 }
 
+/** A tela mudou algo por um caminho que não é um campo (arquivo solto, pessoa acrescentada numa lista): conta como digitado. `de` = qualquer elemento de dentro do detalhe ou da janela. */
+export function avisarAlteracao(de: Element | null, antes: string, agora: string) {
+  de?.dispatchEvent(new CustomEvent('acn:alterado', { bubbles: true, detail: { antes, agora } }));
+}
+
 /** A tela gravou por um caminho que não é o botão Salvar (uma ação, um atalho): o que está no detalhe passa a ser o gravado. */
 export function marcarDetalheGravado(onde?: Element | null) {
   detalhesEm(onde).forEach(zerar);
