@@ -2,7 +2,7 @@
 // TODA leitura de tabela e de função do Financeiro é SIMULADA aqui: o que não está na lista vem VAZIO, para nenhum dado real aparecer numa foto. O crachá é o da conta de teste (precisa do
 // arquivo %USERPROFILE%\.acn-teste\zzteste.json, ver o CLAUDE.md). As fotos são só do miolo da tela (ou da janela), sem o cabeçalho (que tem contadores do banco de verdade).
 //   BASE=http://localhost:5173/ACN/ NODE_PATH=<node_modules com puppeteer-core> node MANUAIS/financeiro/fotos.cjs [parte]
-//   (o servidor de desenvolvimento tem de ser o DESTA pasta) partes: contas, pendencias, terceiros, conciliacao, centros, notas, demandas, tarefas, receber, empresa   (sem argumento: todas)
+//   (o servidor de desenvolvimento tem de ser o DESTA pasta) partes: contas, pendencias, terceiros, conciliacao, centros, notas, demandas, tarefas, receber, empresa, cartoes   (sem argumento: todas)
 // Saída: public/manuais/financeiro/img (o manual cita as fotos por "img/NN-nome.jpg").
 const fs = require('fs');
 const os = require('os');
@@ -518,7 +518,7 @@ const LISTA_DOS_TITULOS = '.acn-cap-aba .acn-vn-item';
     }
 
     if (quer('notas')) {
-      await ir(page, '#/financeiro/entrada'); await espera(2000);
+      await ir(page, '#/financeiro/entrada'); await page.waitForSelector('.acn-fis-entrada .acn-vn-item', { timeout: 30000 }); await espera(1500);
       await salvar(page, '18-notas', { altura: 820 });
     }
 
@@ -530,6 +530,15 @@ const LISTA_DOS_TITULOS = '.acn-cap-aba .acn-vn-item';
     if (quer('tarefas')) {
       await ir(page, '#/financeiro/kanban'); await espera(2000);
       await salvar(page, '20-tarefas', { altura: 700 });
+    }
+
+    if (quer('cartoes')) {   // 26/12/2026: Cartões e Mercado Livre, com os mesmos dados inventados do teste do visual novo
+      const banco = require(REPO + '/ferramentas/visual_novo/cartoes_dados_inventados.cjs').criar();
+      const outro = await abrir({ largura: 1366, altura: 900, usuario: EU, simular: (u, r) => banco.ler(u, r) || simularComContagem(u, r), visaoDosCadastros: 'lista' });
+      try {
+        await ir(outro.page, '#/financeiro/cartoes'); await outro.page.waitForSelector('.acn-cart .acn-vn-item', { timeout: 30000 }); await abrirTitulo(outro.page, 'Compras Inventado'); await salvar(outro.page, '37-cartoes');
+        await ir(outro.page, '#/financeiro/mercado-livre'); await outro.page.waitForSelector('.acn-ml .acn-vn-item', { timeout: 30000 }); await abrirTitulo(outro.page, 'PC-90007'); await salvar(outro.page, '38-mercado-livre');
+      } finally { await outro.browser.close(); }
     }
   } finally {
     const escritas = gravacoes.filter(g => !/ver_como_encerrar|audit_log/.test(g.url));

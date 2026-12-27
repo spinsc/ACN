@@ -1,7 +1,7 @@
 /* VISUAL NOVO: Fiscal (etapa 21 do PLANO_VISUAL_NOVO.md, 26/12/2026). A barra, as faixas e as caixas são as do PCP (visual-novo-pcp.css). */
-.acn-fis-moldura > .acn-vn-tela { flex: 1 1 auto; height: auto; min-height: 0; }
-.acn-fis-moldura:has(> .acn-vn-rola) { height: auto; min-height: 100%; }
-.acn-fis-moldura > .acn-vn-tela.acn-fis:not(.acn-vn-rola) { min-height: 560px; }
+:is(.acn-fis-moldura, .acn-fis-moldura > .acn-vn-conteudo) > .acn-vn-tela { flex: 1 1 auto; height: auto; min-height: 0; }
+.acn-fis-moldura:has(> .acn-vn-rola, > .acn-vn-conteudo > .acn-vn-rola) { height: auto; min-height: 100%; }
+:is(.acn-fis-moldura, .acn-fis-moldura > .acn-vn-conteudo) > .acn-vn-tela.acn-fis:not(.acn-vn-rola) { min-height: 560px; }
 .acn-fis .acn-pcp-faixas:empty { display: none; }
 .acn-vn-rola.acn-fis > .acn-pcp-topo { margin: 0; }
 .acn-fis .acn-vn-dados dd > small { display: block; font-size: 12px; font-weight: 400; color: var(--acn-vn-apagado); }
@@ -130,8 +130,8 @@ html body .acn-vn.acn-fis .acn-kpi.clicavel:not(#acn) { grid-template-columns: m
   html body .acn-fis .acn-pcp-topo select.acn-input:not(#acn) { flex: 1 1 90px; min-width: 0; }
 }
 @media (max-width: 639.98px) {
-  .acn-fis-moldura > .acn-vn-tela.acn-fis:not(.acn-vn-rola) { min-height: 690px; }
-  .acn-fis-moldura > .acn-vn-tela.acn-fis.acn-fis-entrada:not(.acn-vn-rola) { min-height: 730px; }   /* celular baixo: a área rola um pouco, e a lista não some embaixo dos filtros */
+  :is(.acn-fis-moldura, .acn-fis-moldura > .acn-vn-conteudo) > .acn-vn-tela.acn-fis:not(.acn-vn-rola) { min-height: 690px; }
+  :is(.acn-fis-moldura, .acn-fis-moldura > .acn-vn-conteudo) > .acn-vn-tela.acn-fis.acn-fis-entrada:not(.acn-vn-rola) { min-height: 730px; }   /* celular baixo: a área rola um pouco, e a lista não some embaixo dos filtros */
   html body .acn-vn.acn-fis td .acn-selo:not(#acn) { height: auto; max-width: 100%; white-space: normal; }
 }
 /* com uma nota aberta em tela estreita, a área de soltar também sai do caminho */

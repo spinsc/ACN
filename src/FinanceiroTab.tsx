@@ -619,8 +619,8 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   if (abaFin === 'cartoes') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><TelaSobDemanda><CartoesTela currentUser={currentUser} /></TelaSobDemanda></TelaVn>;
   if (abaFin === 'mercado_livre') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><TelaSobDemanda><MercadoLivreTela currentUser={currentUser} tela="financeiro" /></TelaSobDemanda></TelaVn>;
   // as duas abas que são do Fiscal usam a moldura dele, a mesma do Compras
-  if (abaFin === 'entrada') return <div className="acn-vn acn-vn-tela acn-fis-moldura">{abas}<TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} /></TelaSobDemanda></div>;
-  if (abaFin === 'veiculos') return <div className="acn-vn acn-vn-tela acn-fis-moldura">{abas}<TelaSobDemanda><FiscalVeiculosTela currentUser={currentUser} tela="financeiro" /></TelaSobDemanda></div>;
+  if (abaFin === 'entrada') return <TelaVn className="acn-fis-moldura" abas={abas}><TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} /></TelaSobDemanda></TelaVn>;
+  if (abaFin === 'veiculos') return <TelaVn className="acn-fis-moldura" abas={abas}><TelaSobDemanda><FiscalVeiculosTela currentUser={currentUser} tela="financeiro" /></TelaSobDemanda></TelaVn>;
   if (abaFin !== 'centros') {
     return (
       <TelaVn rola className="acn-fin acn-finv" abas={abas}>

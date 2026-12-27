@@ -23,7 +23,7 @@ import { abrirTituloNasContas } from './ContasAPagarEndereco';
 import { AcoesVn, BarraVn, CartaoVn, DadosVn, LinhaVn, TituloVn } from './VisualNovo';
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
 import { useListaOuTabela } from './VisualNovoUso';
-import { AbaFis } from './FiscalPecasVn';
+import { AbaFis, SobreFis } from './FiscalPecasVn';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './contasapagar.css';
 import './cartoes.css';
@@ -265,7 +265,7 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
     </>}>
       {naLista ? (
         <ListaDetalhe<Item> itens={itens} chave={x => x.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de cartões"
-          ferramentas={todasAsFaturas || undefined} grupos={GRUPOS} grupoDe={x => x.tipo} linha={linhaDoItem} detalhe={ficha}
+          ferramentas={<>{todasAsFaturas}<SobreFis>{dica}</SobreFis></>} grupos={GRUPOS} grupoDe={x => x.tipo} linha={linhaDoItem} detalhe={ficha}
           aviso={!lancamentos ? <div className="acn-empty">{lendo ? 'Lendo…' : 'Não foi possível ler: veja o aviso no alto.'}</div> : <>{nadaNoMes}{cuida && ver && est.nada && <p className="acn-fcad-dica">{est.nada}</p>}</>}
           semEscolha={<div className="acn-pcp-inicio acn-cap-inicio"><p>Escolha uma fatura para ver as linhas dela e fechá-la.</p>{dica}</div>} />
       ) : tabela}

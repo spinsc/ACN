@@ -16,6 +16,7 @@ import {
   type BlocoDoMl, type CompraML, type Candidata, type NotaDaCompra,
 } from './MercadoLivreRegras';
 import { lerMercadoLivre, juntarCompras, desfazerCobranca, gravarSemNota, ligarNotaDaCompra, desligarNotaDaCompra, lerCandidatasDaCompra } from './MercadoLivreDados';
+import { nomeDoPedido } from './NomeDoPedido';
 import { abrirPedidoNoCompras } from './FormacaoOrdensCompra';
 import { lerArquivoFiscal } from './FiscalXml';
 import { conferirEntrada, type NotaDeEntrada } from './FiscalEntrada';
@@ -26,13 +27,15 @@ import type { PdfLido } from './FiscalPdf';
 import { AcoesVn, BarraVn, BuscaVn, CartaoVn, DadosVn, LinhaVn, TituloVn } from './VisualNovo';
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
 import { useListaOuTabela } from './VisualNovoUso';
-import { AbaFis } from './FiscalPecasVn';
+import { AbaFis, SobreFis } from './FiscalPecasVn';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './contasapagar.css';
 import './cartoes.css';
 import './visual-novo-financeiro.css';
 import './mercadolivre.css';
 
+/** O material do pedido, sem as linhas dos itens que os pedidos antigos têm na descrição. */
+const materialDe = (c: CompraML) => (c.descricao ? nomeDoPedido({ descricao_material: c.descricao }) : '');
 const nomeDaCompra = (c: CompraML) => c.numero_pedido || c.descricao || c.fornecedor || 'compra';
 
 export default function MercadoLivreTela({ currentUser, tela }: { currentUser: UsuarioLogado; tela: 'financeiro' | 'compras' }) {
@@ -194,6 +197,10 @@ export default function MercadoLivreTela({ currentUser, tela }: { currentUser: U
     </div>
   );
 
+  // a compra que deixou de existir (outra pessoa a tirou) fecha a ficha, para não agir sobre o que ficou velho
+  const some = !!escolhida && !!compras && !compras.some(c => c.compra === escolhida);
+  useEffect(() => { if (some) setEscolhida(null); }, [some]);
+
   // ── a compra ao lado da Lista, sempre com o dado de agora
   const ficha = (vista: CompraML) => {
     const c = tudo.find(x => x.compra === vista.compra) || vista;
@@ -209,7 +216,7 @@ export default function MercadoLivreTela({ currentUser, tela }: { currentUser: U
           {c.forma === 'credito' && <LinhaVn nome="Cartão">{doCartao(c)}</LinhaVn>}
           {c.empresa && <LinhaVn nome="Empresa">{daEmpresa(c)}</LinhaVn>}
           {c.comprador && <LinhaVn nome="Quem comprou">{c.comprador}</LinhaVn>}
-          {c.tipo !== 'gasto' && c.descricao && <LinhaVn nome="Material">{c.descricao}</LinhaVn>}
+          {c.tipo !== 'gasto' && materialDe(c) && <LinhaVn nome="Material">{materialDe(c)}</LinhaVn>}
         </CartaoVn>
         {(c.notas.length > 0 || justificativa(c)) && (
           <CartaoVn titulo="A nota do vendedor">
@@ -254,9 +261,9 @@ export default function MercadoLivreTela({ currentUser, tela }: { currentUser: U
     </>}>
       {naLista ? (<>
         <ListaDetalhe<CompraML> itens={[...juntadas.flatMap(b => b.compras), ...soltas]} chave={c => c.compra} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de compras"
-          ferramentas={totais || undefined} grupos={gruposDaLista} grupoDe={c => (c.cobranca ? 'cob:' + c.cobranca.id : 'soltas')}
+          ferramentas={<>{totais}<SobreFis>{dica}</SobreFis></>} grupos={gruposDaLista} grupoDe={c => (c.cobranca ? 'cob:' + c.cobranca.id : 'soltas')}
           ladoDaLinha={c => financeiro && !c.cobranca && <label className="acn-fis-marcar">{caixaDe(c)}</label>}
-          linha={c => <ItemVn codigo={c.pedido_id ? c.numero_pedido || 'pedido' : 'à mão'} selo={seloDaNota(c) || (c.notas.length ? <Selo familia="ok" ponto={false}>Com nota</Selo> : null)} titulo={c.tipo === 'gasto' ? c.descricao : c.descricao || c.fornecedor}
+          linha={c => <ItemVn codigo={c.pedido_id ? c.numero_pedido || 'pedido' : 'à mão'} selo={seloDaNota(c) || (c.notas.length ? <Selo familia="ok" ponto={false}>Com nota</Selo> : null)} titulo={c.tipo === 'gasto' ? c.descricao : materialDe(c) || c.fornecedor}
             sub={`${c.dia ? diaBR(c.dia) : 'sem data'}${c.empresa ? ` · ${c.empresa}` : ''}`}
             extra={<span className="acn-cap-item">{verValores && <strong className="acn-num">{dinheiroBR(c.valor)}</strong>}{c.forma ? <span>{rotuloDaForma(c.forma)}</span> : naoInformada}</span>} />}
           aviso={nada} detalhe={ficha}

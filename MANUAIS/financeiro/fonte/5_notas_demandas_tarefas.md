@@ -8,7 +8,7 @@ São as notas fiscais que os fornecedores emitem **contra a empresa**. A mesma t
 
 **Lançar os arquivos**
 
-1. Solte na área da tela os arquivos **XML** e **PDF** das notas (pode ser a pasta inteira).
+1. Em **Lista**, abra **Receber documentos** (o primeiro item) e solte ali os arquivos **XML** e **PDF** das notas (pode ser a pasta inteira).
 2. Confira o que o sistema mostra: o que está pronto e o que foi **barrado** (chave errada, nota que não é nossa, nota não autorizada).
 3. Clique em **Guardar**. **Nada é gravado antes disso.**
 
@@ -28,12 +28,12 @@ Em **Pedidos**, a nota se liga ao pedido de compra: é o que confere o valor e �
 
 ## Veículos: remessa e retorno
 
-Cada carro que a concessionária manda para adaptar chega com uma **nota de remessa**, e tem de sair com a **nota de retorno**. A aba **Veículos** (no Financeiro e no Fiscal) mostra o que falta.
+Cada carro que a concessionária manda para adaptar chega com uma **nota de remessa**, e tem de sair com a **nota de retorno**. A aba **Veículos** (no Financeiro e no Fiscal) mostra o que falta: em **Lista**, com o carro escolhido ao lado, ou em **Tabela**.
 
 **De onde vem cada coisa**
 
 - **Remessa:** das notas de entrada guardadas (o chassi sai do XML) ou da nota que o Comercial anexa na OP.
-- **OP:** o sistema liga sozinho pelo chassi. Se não achar, use **Ligar a uma OP** no menu da linha.
+- **OP:** o sistema liga sozinho pelo chassi. Se não achar, use **Ligar a uma OP**.
 - **Retorno:** vem sozinho quando o XML do retorno é guardado no **Conferidor de XML** do Fiscal. Antes disso, use **Informar o retorno** e digite o número, o dia e a empresa.
 
 **O que olhar primeiro**
