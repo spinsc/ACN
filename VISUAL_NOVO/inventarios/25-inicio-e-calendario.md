@@ -22,7 +22,7 @@ Testes de antes: filtro de setor 51, clicar fora 36, aviso do PCP 9, Comercial 4
 
 **Acrescentado:** o dia e a célula da semana se abrem pelo teclado; na semana, o que é antes das 6h ou das 21h em diante aparece em cima, com a hora (antes não aparecia), e os do mesmo horário ficam lado a lado (antes um cobria o outro); dia aberto fora do período diz isso, em vez de "Nenhum evento"; trocar de dia, de slide, de aba ou fechar com algo digitado pergunta.
 
-**Travas:** consultas, gravações e permissões são as mesmas; `mudanca as …` saiu do `editarSlide` por já ter o tipo.
+**Travas:** consultas, gravações e permissões são as mesmas; `podeAbrir(` conta duas a mais porque o Início o chamava pelo apelido `ok(`, com o mesmo teste (atalhos e botão do Dashboard); `podeSairDoDetalhe` e `podeDescartarJanela` são as perguntas novas antes de perder o digitado, não permissões; `mudanca as …` saiu do `editarSlide` por já ter o tipo.
 
 Feito sobre `origin/main` 1f7d7b8f. Rascunho de `inventario.cjs`: conferir linha por linha, dizer a função em português e preencher o destino.
 
