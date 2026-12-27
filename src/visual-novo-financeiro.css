@@ -316,3 +316,5 @@ html body .acn-finv .acn-kbt .acn-pcp-topo select.acn-input:not(#acn) { flex: 0 
 html body .acn-finv :is(.acn-cart, .acn-ml) .acn-pcp-topo select.acn-input:not(#acn) { max-width: 230px; }
 .acn-ml .acn-vn-linha strong { color: var(--acn-vn-tinta); }
 @media (max-width: 639.98px) { html body .acn-finv :is(.acn-cart, .acn-ml) .acn-pcp-topo select.acn-input:not(#acn) { max-width: none; } }
+@media (max-width: 639.98px) { html body .acn-vn .acn-cart-tabela table.acn-tab-cartoes td:not(#acn) { min-height: 38px; } }
+.acn-pcp-faixas > .acn-cap-espera:empty { display: none; }

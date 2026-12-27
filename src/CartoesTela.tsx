@@ -116,8 +116,8 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
     const { titulo, porque, podeAgir } = situacaoDa(f);
     return (<>
       {titulo && <Botao pequeno={pequeno} onClick={() => abrirTituloNasContas(titulo.numero)}>Abrir o título</Botao>}
-      {podeAgir && <Botao pequeno={pequeno} onClick={() => setAvulso({ cartao_id: f.cartao_id, fatura_mes: f.fatura_mes })}>Lançar diferença</Botao>}
       {podeAgir && <Botao pequeno={pequeno} variante="primario" disabled={!!porque || fechando === f.cartao_id} onClick={() => void fechar(f)}>{fechando === f.cartao_id ? 'Fechando…' : 'Fechar fatura'}</Botao>}
+      {podeAgir && <Botao pequeno={pequeno} onClick={() => setAvulso({ cartao_id: f.cartao_id, fatura_mes: f.fatura_mes })}>Lançar diferença</Botao>}
       {podeAgir && porque && <span className="acn-cart-previa">{porque}</span>}
     </>);
   };
@@ -261,7 +261,7 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
     )} faixas={<>
       {erroTitulos && <Faixa tom="erro">Não foi possível saber quais faturas estão fechadas: {erroTitulos}</Faixa>}
       {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => void ler()}>Tentar de novo</Botao>}>Não foi possível ler os cartões: {erro}</Faixa>}
-      {naLista && cuida && ver && est.faixas}
+      {naLista && cuida && ver && <>{est.naoLidos}<div className="acn-cap-espera">{est.naoVieram}</div></>}
     </>}>
       {naLista ? (
         <ListaDetalhe<Item> itens={itens} chave={x => x.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de cartões"

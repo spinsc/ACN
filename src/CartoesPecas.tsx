@@ -72,7 +72,7 @@ export function CamposDoPagamento({ form, onChange, cartoes, empresaDaCompra, ve
 }
 
 export function JanelaDoCartao({ titulo, onClose, children, rodape }: { titulo: string; onClose: () => void; children?: React.ReactNode; rodape?: React.ReactNode }) {
-  return <JanelaFis titulo={titulo} onClose={onClose} rodape={rodape}>{children}</JanelaFis>;
+  return <JanelaFis titulo={titulo} onClose={onClose} rodape={rodape}><div className="acn-fis-jan acn-cart-jan">{children}</div></JanelaFis>;
 }
 
 /** A janela de informar ou corrigir a forma de pagamento de um fornecedor de um pedido. */

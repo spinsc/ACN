@@ -245,11 +245,11 @@ export default function MercadoLivreTela({ currentUser, tela }: { currentUser: U
       </BarraVn>
     )} faixas={<>
       {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => void ler()}>Tentar de novo</Botao>}>Não foi possível ler as compras do Mercado Livre: {erro}</Faixa>}
-      {compras && resumo.semNota > 0 && (
+      <div className="acn-cap-espera">{compras && resumo.semNota > 0 && (
         <Faixa tom="erro" acao={filtro !== 'sem_nota' ? <Botao pequeno onClick={() => setFiltro('sem_nota')}>Ver</Botao> : undefined}>
           {resumo.semNota} compra(s) sem nota{verValores && resumo.valorSemNota != null ? `, ${dinheiroBR(resumo.valorSemNota)}` : ''}.
         </Faixa>
-      )}
+      )}</div>
       {erroCartoes && <Faixa tom="erro">Não foi possível ler os cartões: {erroCartoes}</Faixa>}
     </>}>
       {naLista ? (<>

@@ -25,3 +25,5 @@ html body .acn-vn .acn-cart-pag > label :is(select, input:not([type=checkbox])):
 .acn-vn .acn-cart-linha { min-height: 40px; padding: 8px 0; border-color: var(--acn-vn-linha-2); font-size: 14px; color: var(--acn-vn-texto); }
 .acn-vn .acn-cart-linha > span:not([class]) { flex: 1 1 260px; }
 .acn-vn .acn-cart-barra { margin: 0; }
+.acn-cart-jan label.acn-fcad-campo > span:first-child { font-size: 13px; font-weight: 700; color: var(--acn-vn-texto); }
+html body .acn-vn .acn-cart-jan label.acn-fcad-campo :is(select, input):not(#acn) { min-height: 40px; height: auto; }

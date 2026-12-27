@@ -41,7 +41,7 @@ export function useEstornos({ cartoes, lancamentos, estornos, erro, empresa, cur
     .map(e => ({ e, s: situacaoDoEstorno(e, cartaoDe(e.cartao_id)?.dia_fechamento ?? 31, hoje) }));
   const visiveis = linhas.filter(x => passaNoFiltroDoEstorno(filtro as FiltroDosEstornos, x.e, x.s));
   const contagem = (f: FiltroDosEstornos) => linhas.filter(x => passaNoFiltroDoEstorno(f, x.e, x.s)).length;
-  const naoVieram = contagem('vermelhos');
+  const quantosNaoVieram = contagem('vermelhos');
 
   const depois = async (r: ResultadoDoEstorno, texto: string): Promise<boolean> => {
     if (!r.ok) { mostrarAviso(r.erro, 'erro'); if (r.reler) await aoMudar(); return false; }
@@ -72,10 +72,8 @@ export function useEstornos({ cartoes, lancamentos, estornos, erro, empresa, cur
   /** Abre a janela de anotar; `form` vem do botão "Esperar estorno" de uma linha da fatura, já preenchido. */
   const esperar = (form?: FormDoEstorno) => setJanela({ estorno: null, inicial: form || { ...FORM_DO_ESTORNO_VAZIO } });
   const itensDoFiltro = FILTROS_DOS_ESTORNOS.map(f => ({ id: f.id as string, rotulo: `${f.rotulo} (${contagem(f.id)})` }));
-  const faixas = (<>
-    {naoVieram > 0 && <Faixa tom="erro">{naoVieram === 1 ? '1 estorno não veio' : `${naoVieram} estornos não vieram`} depois de 2 faturas do banco. Cobre o fornecedor ou cancele o estorno com o motivo.</Faixa>}
-    {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => void aoMudar()}>Tentar de novo</Botao>}>Não foi possível ler os estornos esperados: {erro}</Faixa>}
-  </>);
+  const naoVieram = quantosNaoVieram > 0 && <Faixa tom="erro">{quantosNaoVieram === 1 ? '1 estorno não veio' : `${quantosNaoVieram} estornos não vieram`} depois de 2 faturas do banco. Cobre o fornecedor ou cancele o estorno com o motivo.</Faixa>;
+  const naoLidos = erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => void aoMudar()}>Tentar de novo</Botao>}>Não foi possível ler os estornos esperados: {erro}</Faixa>;
   const nada = estornos && !visiveis.length && !erro ? (estornos.length ? 'Nenhum estorno neste filtro.' : 'Nenhum estorno esperado ainda.') : '';
   const janelas = (<>
     {janela && <JanelaDoEstorno estorno={janela.estorno} inicial={janela.inicial} cartoes={cartoes} lancamentos={lancamentos} currentUser={currentUser} onClose={() => setJanela(null)}
@@ -84,7 +82,7 @@ export function useEstornos({ cartoes, lancamentos, estornos, erro, empresa, cur
       aoSalvar={async () => { setLigando(null); await aoMudar(); }} />}
   </>);
   const linhaDoCredito = (e: EstornoEsperado) => (e.credito_id ? lancamentos.find(l => l.id === e.credito_id) : undefined);
-  return { filtro, setFiltro, itensDoFiltro, linhas, visiveis, nada, faixas, janelas, acoesDe, esperar, cartaoDe, linhaDoCredito, podeAnotar: cartoes.length > 0 };
+  return { filtro, setFiltro, itensDoFiltro, linhas, visiveis, nada, naoVieram, naoLidos, janelas, acoesDe, esperar, cartaoDe, linhaDoCredito, podeAnotar: cartoes.length > 0 };
 }
 
 // ═══ A seção (Tabela) ════════════════════════════════════════════════════════════════════════
@@ -93,7 +91,8 @@ export function EstornosEsperados({ est }: { est: EstornosDaTela }) {
   return (
     <div className="acn-cart-fatura" data-teste="estornos-esperados">
       <h3>Estornos esperados<span className="acn-cart-previa">anote o que o fornecedor vai devolver e ligue a linha de crédito quando ela vier na fatura</span></h3>
-      {est.faixas}
+      {est.naoVieram}
+      {est.naoLidos}
       <div className="acn-cart-barra">
         <Chips rotulo="Estornos" ativo={est.filtro} onChange={est.setFiltro} itens={est.itensDoFiltro} />
         <Botao pequeno icone={mdiPlus} onClick={() => est.esperar()} disabled={!est.podeAnotar}>Esperar um estorno</Botao>
