@@ -157,6 +157,15 @@ module.exports = {
   },
 
   // 27 e 28: Ver detalhes (a janela da OP) e o botão "Veículo chegou à matriz"
+  async roteiro(H) {
+    const { browser, page } = await H.preparar({ altura: 1100 });
+    try {
+      await H.irParaAdaptacao(page);
+      await H.abreMenuDaLinha(page, 'D1051.2611');
+      if (await H.itemDoMenu(page, 'Roteiro de montagem')) { await H.espera(1800); await H.fotoDaJanela(page, '56-roteiro-da-op'); } else console.log('SEM o item Roteiro de montagem');
+    } finally { await browser.close(); }
+  },
+
   async detalhes(H) {
     const { browser, page } = await H.preparar({ largura: 1500, altura: 1100 });
     try {

@@ -1,6 +1,6 @@
 # Plano — Roteiro de montagem por veículo
 
-**Situação:** proposto em 27/12/2026 ("Siga para a próxima etapa"; o roteiro era o último item grande da lista de funções do Matheus, de 03/12, que não depende de ninguém de fora). **R1 no ar desde 27/12/2026** (seção 7; SQL aplicado e publicada com o OK do Matheus); falta o uso real. R2 a R4 não começaram.
+**Situação:** proposto em 27/12/2026 ("Siga para a próxima etapa"; o roteiro era o último item grande da lista de funções do Matheus, de 03/12, que não depende de ninguém de fora). **R1 no ar desde 27/12/2026** (seção 7; SQL aplicado e publicada com o OK do Matheus); falta o uso real. **R2 no ar desde 27/12/2026** (seção 8; SQL aplicado e publicada com o OK do Matheus); falta o uso real. R3 e R4 não começaram.
 
 ## 1. Para que serve
 
@@ -60,3 +60,13 @@ Cada fatia: ensaio no banco desfeito, testes de regra e de tela, e só vai ao ar
 - **Testes:** ensaio no banco 16 de 16 (desfeito), 10 regras, tela 15 de 15 com dados inventados.
 - **Ficou de fora:** "trazer da Instrução de montagem" do Desenvolvimento — nenhuma demanda tem a instrução preenchida (medido em 27/12: 0 de 20). Entra quando houver o que trazer.
 - **Manual:** a tela de Estruturas não tem manual; o da Adaptação e do Telecom ganham a parte deles na R2.
+
+## 8. R2, como ficou (27/12/2026)
+
+- **Onde:** na Adaptação e na Instalação do Telecom, menu **⋯** da OP › **Roteiro de montagem** (OP com veículo do catálogo), e o quadro "Roteiro de montagem" no detalhe da **Lista**, com a contagem.
+- **O que entra:** os mesmos itens da estrutura de instalação (nome achado no cadastro, "Sem estrutura" fora, incluídos somados); na **OP mista**, cada setor vê só a sua parte. Item sem etapa naquele carro aparece em "Sem roteiro neste carro".
+- **Marcar:** só com a produção iniciada; fica quem marcou e quando (o nome acompanha um renome); desmarcar também fica guardado.
+- **Concluir:** a pergunta diz quantas etapas faltam (na OP ou no lote) e o histórico da OP guarda "Roteiro: X de Y etapa(s) marcada(s)". **Nada trava** (D2); se a leitura falhar, a pergunta diz que não deu para conferir.
+- **Editor (achado da revisão da R1):** se outra pessoa mudar a mesma etapa enquanto alguém edita, a janela fica aberta com o texto, mostra o texto dela e o segundo salvar grava.
+- **Testes:** ensaio no banco 15 de 15 (desfeito), 3 regras, tela da OP 14 de 14, tela do editor 17 de 17, Adaptação antiga 300 de 300, conclusão sem CQ 14 de 14.
+- **Suposições a confirmar:** o tempo previsto não se multiplica pela quantidade do item; marcar só com a produção iniciada (não antes).

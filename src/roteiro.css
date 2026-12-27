@@ -31,3 +31,16 @@ html body .acn-rot-item[aria-current="true"]:not(#acn) { border-color: var(--acn
   .acn-rot-lista li { grid-template-columns: 28px minmax(0, 1fr); }
   .acn-rot-botoes { grid-column: 1 / -1; justify-content: flex-start; }
 }
+
+/* o roteiro na OP (R2): quem monta segue e marca; o alvo de toque é grande */
+.acn-rot-op { display: flex; flex-direction: column; gap: 14px; }
+.acn-rot-op-resumo { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.acn-rot-op-resumo span, .acn-rot-qtd { font-weight: 400; color: var(--acn-muted); font-size: 13px; }
+.acn-rot-op-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.acn-rot-op-etapa { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; padding: 10px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-surface); }
+.acn-rot-op-etapa.feita { border-color: var(--acn-ok); }
+.acn-rot-check { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; cursor: pointer; }
+html body .acn-rot-check input:not(#acn) { width: 26px; height: 26px; min-height: 26px; margin: 0; }
+.acn-rot-texto { display: flex; flex-direction: column; gap: 6px; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.acn-rot-marcada { display: flex; gap: 4px; align-items: center; font-size: 12px; font-weight: 600; color: var(--acn-ok); }
+.acn-rot-no-detalhe { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }

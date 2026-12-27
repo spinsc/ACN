@@ -96,6 +96,12 @@ Na OP de adaptação na matriz que ainda espera o início, a linha mostra quando
 
 **O que acontece:** a OP passa para **Em produção**, o cronômetro começa (em horas úteis) e o responsável fica registrado.
 
+### Roteiro de montagem
+
+No menu **⋯** da OP (ou, na **Lista**, o botão **Abrir o roteiro**) aparece como se monta cada item naquele carro, escrito pela Engenharia. Marque cada etapa feita: fica guardado quem marcou e quando. Só se marca com a produção iniciada, e marcar **não trava** a conclusão (o sistema só diz quantas ficaram). Na **OP mista**, aparecem só os itens da **parte do Telecom**.
+
+![O roteiro de montagem de uma OP](img/19-roteiro-montagem.jpg)
+
 ### Pausar, retomar e concluir
 
 - **Pausar** e **Retomar** (no **⋯**) controlam o cronômetro. Ele pausa sozinho fora do expediente.

@@ -152,6 +152,18 @@ const escolherCarro = async (page) => {
     await clicar(page, 'Descer a etapa 1'); await espera(1500);
     confere('R10: a recusa do banco aparece em português', /Outra pessoa mudou esta etapa/.test(await page.evaluate(() => document.body.innerText)));
 
+    // R13: conflito ao salvar a etapa: a janela fica aberta com o que foi digitado, mostra o texto da outra pessoa e o segundo salvar vai com o carimbo de agora
+    await page.evaluate(() => [...document.querySelectorAll('[data-teste="roteiro-etapa"] button')].filter(b => b.innerText.trim() === 'Editar')[0].click()); await espera(700);
+    await preencher(page, '.modal-overlay textarea', 'Meu texto longo digitado');
+    ETAPAS[0].atualizado_em = '2026-12-27T11:11:11+00:00'; ETAPAS[0].texto = 'Texto da outra pessoa';
+    estado.recusa = { code: 'RM004', message: 'Outra pessoa mudou esta etapa. Leia de novo.' };
+    await clicar(page, 'Salvar etapa', '.modal-overlay'); await espera(2000);
+    const janela = await page.evaluate(() => { const j = document.querySelector('.modal-overlay'); return j ? { texto: j.querySelector('textarea')?.value, aviso: j.innerText } : null; });
+    confere('R13: no conflito a janela fica aberta com o meu texto e mostra o da outra pessoa', janela && janela.texto === 'Meu texto longo digitado' && /Texto da outra pessoa/.test(janela.aviso), JSON.stringify(janela));
+    await clicar(page, 'Salvar etapa', '.modal-overlay'); await espera(1500);
+    p = ultimo(gravacoes);
+    confere('R13: salvar de novo vai com o carimbo de agora e fecha', p.texto === 'Meu texto longo digitado' && p.atualizado_em === '2026-12-27T11:11:11+00:00' && !(await page.$('.modal-overlay')), JSON.stringify(p));
+
     estado.falha = true;
     await abrirRoteiro(page);
     await escolherNaLista(page, '.acn-cet-topo', 'PICAPE INVENTADA');

@@ -537,7 +537,7 @@
       "oples", "roteiro_etapas",
       "sac_ordens_servico"
     ],
-    "funcoes": ["roteiro_gravar"],
+    "funcoes": ["roteiro_gravar", "roteiro_marcar", "roteiro_marcas_da_op"],
     "jsonComoAny": true
   },
   "viagens": {
