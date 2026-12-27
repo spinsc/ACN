@@ -213,7 +213,7 @@ function Lateral({ os }: { os: OrdemSac }) {
 /** A janela: no Quadro, na Tabela e por link. */
 export default function SacResumoOS({ os, onClose, onAcompanhamento, currentUser = null, fichaNumero = '', onAbrirFicha = null }: PropsDoResumo & { onClose: () => void; onAcompanhamento?: () => void }) {
   return (
-    <JanelaVn className="acn-sacv-resumo" titulo={<>OS {os.numero_os}</>} nome={'Resumo da OS ' + os.numero_os} selos={<StatusDaOS os={os} />} sub={essencial(os)} onFechar={onClose} lado={<Lateral os={os} />}
+    <JanelaVn className="acn-sacv-resumo" titulo={os.numero_os} nome={'Resumo da OS ' + os.numero_os} selos={<StatusDaOS os={os} />} sub={essencial(os)} onFechar={onClose} lado={<Lateral os={os} />}
       acoes={<>
         {onAcompanhamento && <Botao variante="primario" icone={mdiMessageTextOutline} onClick={onAcompanhamento} title="O que foi anotado no andamento desta OS, com @menção">Acompanhamento</Botao>}
         <Botao variante="discreto" icone={mdiLink} aria-label="Copiar o link desta OS" title="Copiar o link desta OS para colar numa mensagem ou e-mail" onClick={() => copiarLink(os)}>Copiar link</Botao>

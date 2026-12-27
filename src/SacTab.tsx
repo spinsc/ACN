@@ -1834,7 +1834,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
   // ════════════════════════════════════════════════════════════════════════════
   return (
     <div className="acn-garv-moldura">
-      <TelaVn className={'acn-cad ' + (abaAtiva === 'garantia' ? 'acn-garv' : 'acn-sacv')} abas={<AbasVn ativa={abaAtiva} onChange={trocarDeAba} itens={ABAS_DO_SAC} />}
+      <TelaVn rola={abaAtiva === 'os' && ordensNaTela.rola} className={'acn-cad ' + (abaAtiva === 'garantia' ? 'acn-garv' : 'acn-sacv')} abas={<AbasVn ativa={abaAtiva} onChange={trocarDeAba} itens={ABAS_DO_SAC} />}
         barra={abaAtiva === 'os' ? ordensNaTela.barra : abaAtiva === 'chamados_nfc' ? <BarraDosChamados ctx={chamados} aberta={!!chamadoAberto} /> : abaAtiva === 'cadastros' ? <BarraDosCadastros ctx={cadastros} /> : undefined}>
         {abaAtiva === 'garantia' ? <GarantiaTab currentUser={currentUser} onGerarOS={abrirNovaOsDaGarantia} agenda={agenda} />
           : abaAtiva === 'chamados_nfc' ? <ChamadosNfc ctx={chamados} escolhido={chamadoAberto} onEscolher={setChamadoAberto} agenda={agenda} />

@@ -59,10 +59,15 @@ function itensDaColuna(filtradas: OrdemSac[], colId: string) {
   }
   return itens;
 }
+const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 const apoioDaOS = (o: OrdemSac) => [o.equipamento_nome, o.modelo].filter(Boolean).join(' · ');
 
 // ─── A barra: busca, filtros, visão e Nova OS ────────────────────────────────────────────────────────────────
-function Barra({ ctx, legenda, alternarLegenda, tempo, alternarTempo }: { ctx: ContextoDasOrdens; legenda: boolean; alternarLegenda: () => void; tempo: boolean; alternarTempo: () => void }) {
+type Chave = { aberta: boolean; alternar: () => void };
+function Mostra({ chave, title, children }: { chave: Chave; title?: string; children: React.ReactNode }) {
+  return <Botao pequeno variante="discreto" icone={chave.aberta ? mdiChevronUp : mdiChevronDown} aria-expanded={chave.aberta} title={title} onClick={chave.alternar}>{children}</Botao>;
+}
+function Barra({ ctx, legenda, tempo, agenda }: { ctx: ContextoDasOrdens; legenda: Chave; tempo: Chave; agenda: Chave }) {
   const { filtros, mudarFiltro, ordens, visao } = ctx;
   const { porQuem } = resumoDoQueEstaComQuem(ordens);
   // M9 (03/11/2026): os tipos vêm do cadastro (mais os que ainda existem em OS antigas), não de uma lista fixa de quatro nomes
@@ -71,26 +76,25 @@ function Barra({ ctx, legenda, alternarLegenda, tempo, alternarTempo }: { ctx: C
     <div className="acn-pcp-topo acn-sacv-topo" data-aberta={visao === 'lista' && ctx.aberta ? '' : undefined}>
       <BarraVn direita={<>
         <VisaoVn rotulo="Visão" ativo={visao} onChange={ctx.trocarVisao} itens={VISOES} />
-        <Botao variante="discreto" icone={mdiRefresh} disabled={ctx.atualizando} title="Ler as OS de novo agora" aria-label="Atualizar" onClick={ctx.atualizar} />
         <Botao variante="primario" icone={mdiPlus} onClick={ctx.novaOS}>Nova OS</Botao>
       </>}>
         <BuscaVn valor={filtros.busca} onChange={v => mudarFiltro('busca', v)} dica="Buscar OS / cliente / equip." aria-label="Buscar OS" />
         <select className="acn-input" aria-label="Status da OS" value={filtros.status} onChange={e => mudarFiltro('status', e.target.value)}>
-          <option value="">Todos os status</option>
+          <option value="">Status</option>
           {Object.keys(STATUS_COR).map(s => <option key={s}>{s}</option>)}
         </select>
         <select className="acn-input" aria-label="Tipo de serviço" value={filtros.tipo} onChange={e => mudarFiltro('tipo', e.target.value)}>
-          <option value="">Todos os tipos</option>
+          <option value="">Tipo</option>
           {tipos.map(x => <option key={x}>{x}</option>)}
         </select>
         <select className="acn-input" aria-label="Presencial ou remota" value={filtros.avaliacao} onChange={e => mudarFiltro('avaliacao', e.target.value)}>
-          <option value="">Presencial / Remota</option>
+          <option value="">Atendimento</option>
           <option value="Veicular">Veiculares</option>
           <option value="Presencial">Presencial</option>
           <option value="Remota">Remota</option>
         </select>
         <select className="acn-input" aria-label="Empresa da OS" value={filtros.empresa} onChange={e => mudarFiltro('empresa', e.target.value)}>
-          <option value="">Todas as empresas</option>
+          <option value="">Empresa</option>
           {EMPRESAS_OS.map(e => <option key={e} value={e}>{e}</option>)}
           <option value="sem">Sem empresa</option>
         </select>
@@ -98,7 +102,7 @@ function Barra({ ctx, legenda, alternarLegenda, tempo, alternarTempo }: { ctx: C
           <option value="">Parada há…</option>
           {OPCOES_OS_PARADA_DIAS.map(n => <option key={n} value={n}>Paradas há {n} dias ou mais</option>)}
         </select>
-        <Botao pequeno variante="discreto" onClick={ctx.limparFiltros}>Limpar</Botao>
+        {Object.values(filtros).some(Boolean) && <Botao pequeno variante="discreto" onClick={ctx.limparFiltros}>Limpar</Botao>}
         <div className="acn-filtros">
           {/* S4 (29/10/2026): o que está com cada setor hoje; clicar no setor filtra as três visões */}
           <Chips rotulo="Quem tem que agir" ativo={filtros.quem || 'todos'} onChange={id => mudarFiltro('quem', id === 'todos' ? '' : id)}
@@ -107,8 +111,10 @@ function Barra({ ctx, legenda, alternarLegenda, tempo, alternarTempo }: { ctx: C
         <div className="acn-sacv-conta">
           <span className="acn-ajuda" data-teste="total-de-os" role="status">{ctx.filtradas.length} OS</span>
           {ctx.ultimaLeitura && <span className="acn-ajuda" data-teste="ultima-leitura" title="A lista se atualiza sozinha a cada minuto">Atualizado às {ctx.ultimaLeitura.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>}
-          <Botao pequeno variante="discreto" icone={legenda ? mdiChevronUp : mdiChevronDown} aria-expanded={legenda} onClick={alternarLegenda}>Como a OS caminha</Botao>
-          {visao === 'tabela' && <Botao pequeno variante="discreto" icone={tempo ? mdiChevronUp : mdiChevronDown} aria-expanded={tempo} title="Mostra ou esconde as colunas Tempo do orçamento e Tempo da execução" onClick={alternarTempo}>{tempo ? 'Menos colunas' : 'Mais colunas'}</Botao>}
+          <Botao pequeno variante="discreto" icone={mdiRefresh} disabled={ctx.atualizando} title="Ler as OS de novo agora" onClick={ctx.atualizar}>Atualizar</Botao>
+          {visao === 'quadro' && <Mostra chave={agenda}>Agenda</Mostra>}
+          <Mostra chave={legenda}>Como a OS caminha</Mostra>
+          {visao === 'tabela' && <Mostra chave={tempo} title="Mostra ou esconde as colunas Tempo do orçamento e Tempo da execução">{tempo.aberta ? 'Menos colunas' : 'Mais colunas'}</Mostra>}
         </div>
       </BarraVn>
     </div>
@@ -141,14 +147,14 @@ function ComOSac({ ctx }: { ctx: ContextoDasOrdens }) {
   const paradas = doSac.filter(x => osParada(x.os));
   if (!doSac.length) return null;
   const verNaLista = (soParadas: boolean) => { ctx.mudarFiltro('quem', 'SAC'); if (soParadas) ctx.mudarFiltro('parada', String(PRAZO_OS_PARADA_DIAS)); ctx.trocarVisao('lista'); };
-  return <>
-    {paradas.length > 0 && (
-      <Faixa tom="erro" acao={<Botao pequeno onClick={() => verNaLista(true)}>Ver na lista</Botao>}>
-        <strong>{paradas.length} OS esperam o SAC há {PRAZO_OS_PARADA_DIAS} dias ou mais.</strong> A mais parada é a {paradas[0].os.numero_os} ({paradas[0].oque.toLowerCase()}), há {paradas[0].dias} dias.
-      </Faixa>
-    )}
-    {ctx.visao !== 'lista' && (
-      <div className="acn-sacv-antigas" aria-label="OS que estão com o SAC">
+  const aviso = paradas.length > 0 && (
+    <Faixa tom="erro" acao={<Botao pequeno onClick={() => verNaLista(true)}>Ver na lista</Botao>}>
+      <strong>{paradas.length} OS esperam o SAC há {PRAZO_OS_PARADA_DIAS} dias ou mais.</strong> A mais parada é a {paradas[0].os.numero_os} ({minuscula(paradas[0].oque)}), há {paradas[0].dias} dias.
+    </Faixa>
+  );
+  return ctx.visao === 'lista' ? aviso : (
+      <div className="acn-sacv-antigas" aria-label="OS que estão com o SAC" data-parada={aviso ? '' : undefined}>
+        {aviso}
         {doSac.slice(0, 3).map(x => (
           <button key={x.os.id} type="button" title="Ver o resumo completo da OS" data-tom={osParada(x.os) ? 'ruim' : undefined} onClick={() => ctx.abrir(x.os)}>
             <span><b>{x.os.numero_os}</b><em>{x.dias == null ? '—' : `há ${x.dias} dia${x.dias === 1 ? '' : 's'}`}</em></span>
@@ -158,8 +164,7 @@ function ComOSac({ ctx }: { ctx: ContextoDasOrdens }) {
         ))}
         {doSac.length > 3 && <div className="acn-sacv-antigas-mais"><span className="acn-ajuda">As 3 mais paradas de {doSac.length}.</span><Botao pequeno variante="discreto" onClick={() => verNaLista(false)}>Ver todas na lista</Botao></div>}
       </div>
-    )}
-  </>;
+  );
 }
 
 // ─── O quadro ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -331,7 +336,7 @@ function Tabela({ ctx, tempo }: { ctx: ContextoDasOrdens; tempo: boolean }) {
 }
 
 /** A barra e os avisos (ficam no alto, fora do que rola) e o miolo da aba Ordens de Serviço. */
-export function useOrdensDoSac(ctx: ContextoDasOrdens): { barra: React.ReactNode; miolo: React.ReactNode } {
+export function useOrdensDoSac(ctx: ContextoDasOrdens): { barra: React.ReactNode; miolo: React.ReactNode; /** no celular o Quadro e a Tabela rolam com a página inteira */ rola: boolean } {
   // A1 (03/11/2026): a legenda de etapas é consulta de vez em quando; começa fechada e a escolha de cada pessoa fica lembrada neste computador
   const [legenda, setLegenda] = useState(() => guardado('acn-sac-legenda') === 'aberta');
   // M10 (03/11/2026): as duas colunas de tempo (orçamento e execução) ficam atrás de "Mais colunas" (a escolha de cada pessoa fica lembrada neste computador)
@@ -339,6 +344,9 @@ export function useOrdensDoSac(ctx: ContextoDasOrdens): { barra: React.ReactNode
   // na Lista a agenda fica ao lado enquanto nada foi escolhido; em tela estreita não há esse lado, então vem em cima da lista
   const [estreita, setEstreita] = useState(() => window.matchMedia(TELA_ESTREITA).matches);
   useEffect(() => { const m = window.matchMedia(TELA_ESTREITA), mudou = () => setEstreita(m.matches); m.addEventListener('change', mudou); return () => m.removeEventListener('change', mudou); }, []);
+  // o Quadro precisa da altura: a agenda dele abre no botão da barra (na Lista e na Tabela ela já está à vista)
+  const [agenda, setAgenda] = useState(() => guardado('acn-sac-agenda') === 'aberta');
+  const celular = useCelular();
   const reprovadas = ctx.filtradas.filter(o => colunaDoQuadro(o.status!) === null).length;
   const canceladas = ctx.ordens.filter(o => o.status === STATUS_OS_CANCELADA).length;
   const nuncaLeu = ctx.ultimaLeitura === null;
@@ -347,8 +355,9 @@ export function useOrdensDoSac(ctx: ContextoDasOrdens): { barra: React.ReactNode
   const aviso = nuncaLeu ? (ctx.erroLeitura ? null : <div className="acn-empty">Carregando...</div>) : ctx.filtradas.length ? null : <div className="acn-empty">Nenhuma OS encontrada.</div>;
 
   const barra = <>
-    <Barra ctx={ctx} legenda={legenda} alternarLegenda={() => { guardar('acn-sac-legenda', legenda ? 'fechada' : 'aberta'); setLegenda(!legenda); }}
-      tempo={tempo} alternarTempo={() => { guardar('acn-sac-colunas-tempo', tempo ? 'fechadas' : 'abertas'); setTempo(!tempo); }} />
+    <Barra ctx={ctx} legenda={{ aberta: legenda, alternar: () => { guardar('acn-sac-legenda', legenda ? 'fechada' : 'aberta'); setLegenda(!legenda); } }}
+      tempo={{ aberta: tempo, alternar: () => { guardar('acn-sac-colunas-tempo', tempo ? 'fechadas' : 'abertas'); setTempo(!tempo); } }}
+      agenda={{ aberta: agenda, alternar: () => { guardar('acn-sac-agenda', agenda ? 'fechada' : 'aberta'); setAgenda(!agenda); } }} />
     <div className="acn-pcp-faixas acn-cad-faixas acn-sacv-faixas" data-aberta={ctx.visao === 'lista' && ctx.aberta ? '' : undefined}>
       {ctx.erroLeitura && (
         <Faixa tom="erro" acao={<Botao pequeno icone={mdiRefresh} disabled={ctx.atualizando} onClick={ctx.atualizar}>Tentar de novo</Botao>}>
@@ -357,20 +366,18 @@ export function useOrdensDoSac(ctx: ContextoDasOrdens): { barra: React.ReactNode
       )}
       {legenda && <Legenda />}
       <ComOSac ctx={ctx} />
-      {ctx.visao === 'quadro' && reprovadas > 0 && (
-        <Faixa tom="atencao" acao={<Botao pequeno onClick={() => verStatus('Reprovado')}>Ver na lista</Botao>}>{reprovadas} OS reprovada(s) ficam fora do quadro — estão na lista, no filtro de status.</Faixa>
-      )}
-      {ctx.visao === 'quadro' && canceladas > 0 && (
-        <Faixa tom="info" acao={<Botao pequeno onClick={() => verStatus(STATUS_OS_CANCELADA)}>Ver na lista</Botao>}>{canceladas} OS cancelada(s) ficam fora do quadro e da lista — estão no filtro de status "Cancelada".</Faixa>
-      )}
-      {ctx.visao === 'quadro' && ctx.agenda}
+      {ctx.visao === 'quadro' && agenda && <div className="acn-sacv-agenda-quadro">{ctx.agenda}</div>}
     </div>
   </>;
 
   const miolo = ctx.visao === 'lista' ? <Lista ctx={estreita ? { ...ctx, agenda: null } : ctx} aviso={<>{estreita && <div className="acn-sacv-agenda">{ctx.agenda}</div>}{aviso}</>} />
     : ctx.visao === 'quadro' ? <>
-      <p className="acn-ajuda acn-sacv-dica" data-teste="dica-mover">Para mover uma OS, arraste o cartão para outra coluna. No celular ou no tablet o arrastar não funciona: use o menu ⋯ do cartão &gt; Mover para…</p>
+      <div className="acn-ajuda acn-sacv-dica" data-teste="dica-mover">
+        <span>{celular ? 'Para mover uma OS, use o menu ⋯ do cartão > Mover para…' : 'Para mover uma OS, arraste o cartão para outra coluna ou use o menu ⋯ > Mover para…'}</span>
+        {reprovadas > 0 && <Botao pequeno variante="discreto" title="Ficam fora do quadro: ver na lista, no filtro de status" onClick={() => verStatus('Reprovado')}>{reprovadas} OS reprovada(s) fora do quadro</Botao>}
+        {canceladas > 0 && <Botao pequeno variante="discreto" title="Ficam fora do quadro e da lista: ver pelo filtro de status" onClick={() => verStatus(STATUS_OS_CANCELADA)}>{canceladas} OS cancelada(s) fora do quadro</Botao>}
+      </div>
       <Quadro ctx={ctx} vazio={vazio} />
     </> : <div className="acn-sacv-pagina">{ctx.agenda}{aviso ?? <Tabela ctx={ctx} tempo={tempo} />}</div>;
-  return { barra, miolo };
+  return { barra, miolo, rola: celular && ctx.visao !== 'lista' };
 }
