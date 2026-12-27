@@ -1,42 +1,43 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Manual do Telecom</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap">
 <style>
 :root{
-  --bg:#f6f7f4; --painel:#ffffff; --fg:#1d2a22; --suave:#56645b; --linha:#dfe4dc;
-  --verde:#1f7a43; --verde-forte:#145a30; --verde-claro:#e3f1e8;
-  --dica-bg:#e8f2fb; --dica-bd:#2f6fa8; --atencao-bg:#fdeceb; --atencao-bd:#c0352b; --nota-bg:#fbf4df; --nota-bd:#b0841a;
-  --codigo:#eef1ec; --sombra:0 1px 2px rgba(20,40,28,.08),0 6px 20px rgba(20,40,28,.06);
+  --bg:#f3f4f6; --painel:#ffffff; --fg:#14222b; --suave:#52606b; --linha:#d8e0e5;
+  --cor:#0f5f78; --cor-forte:#0b4c61; --cor-clara:#e7f2f5; --na-cor:#ffffff;
+  --dica-bg:#e7f2f5; --dica-bd:#0f5f78; --atencao-bg:#fbe3e2; --atencao-bd:#b3221f; --nota-bg:#fff4d6; --nota-bd:#c98a0c;
+  --codigo:#e8edf0; --sombra:0 1px 2px rgba(10,24,30,.08);
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#101612; --painel:#17201a; --fg:#e6eee8; --suave:#9fb0a5; --linha:#2a372e;
-  --verde:#5cc283; --verde-forte:#8fdcab; --verde-claro:#183a26;
-  --dica-bg:#12273a; --dica-bd:#5aa0dc; --atencao-bg:#3a1714; --atencao-bd:#ef6a5e; --nota-bg:#33290e; --nota-bd:#d9b04a;
-  --codigo:#1f2b23; --sombra:0 1px 2px rgba(0,0,0,.4);
+  --bg:#0c1121; --painel:#1e293b; --fg:#f1f5f9; --suave:#9fb0c3; --linha:#334155;
+  --cor:#7ecbe2; --cor-forte:#a9deee; --cor-clara:#17364a; --na-cor:#0c1121;
+  --dica-bg:#17364a; --dica-bd:#7ecbe2; --atencao-bg:#4a1c1f; --atencao-bd:#d9544d; --nota-bg:#3a2d12; --nota-bd:#c98a0c;
+  --codigo:#334155; --sombra:none;
   color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#101612; --painel:#17201a; --fg:#e6eee8; --suave:#9fb0a5; --linha:#2a372e;
-  --verde:#5cc283; --verde-forte:#8fdcab; --verde-claro:#183a26;
-  --dica-bg:#12273a; --dica-bd:#5aa0dc; --atencao-bg:#3a1714; --atencao-bd:#ef6a5e; --nota-bg:#33290e; --nota-bd:#d9b04a;
-  --codigo:#1f2b23; --sombra:0 1px 2px rgba(0,0,0,.4);
+  --bg:#0c1121; --painel:#1e293b; --fg:#f1f5f9; --suave:#9fb0c3; --linha:#334155;
+  --cor:#7ecbe2; --cor-forte:#a9deee; --cor-clara:#17364a; --na-cor:#0c1121;
+  --dica-bg:#17364a; --dica-bd:#7ecbe2; --atencao-bg:#4a1c1f; --atencao-bd:#d9544d; --nota-bg:#3a2d12; --nota-bd:#c98a0c;
+  --codigo:#334155; --sombra:none;
   color-scheme:dark}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:16px}
-body{background:var(--bg);color:var(--fg);font:17px/1.65 "Atkinson Hyperlegible","Segoe UI",system-ui,sans-serif;margin:0;
+body{background:var(--bg);color:var(--fg);font:16px/1.6 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;margin:0;
   padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .pagina{display:grid;grid-template-columns:minmax(0,1fr);gap:32px;max-width:1180px;margin:0 auto;padding-block:24px 64px}
 @media(min-width:960px){.pagina{grid-template-columns:270px minmax(0,1fr);gap:48px}}
 nav.sum{min-width:0}
 @media(min-width:960px){nav.sum{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;padding-right:8px}}
-nav.sum h2{font:700 13px/1.2 "Bricolage Grotesque","Segoe UI",sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--suave);margin:0 0 10px}
+nav.sum h2{font:700 13px/1.2 "IBM Plex Sans","Segoe UI",sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--suave);margin:0 0 10px}
 nav.sum ul{list-style:none;margin:0;padding:0}
 nav.sum li.parte-sum{margin:0 0 8px}
 nav.sum li.parte-sum>a{display:block;font-weight:700;color:var(--fg);padding:6px 0;text-decoration:none}
-nav.sum li.parte-sum>a span{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--verde)}
+nav.sum li.parte-sum>a span{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--cor)}
 nav.sum li.parte-sum>ul{border-left:2px solid var(--linha);margin-left:2px}
-nav.sum li li a{display:block;font-size:14.5px;line-height:1.35;color:var(--suave);text-decoration:none;padding:3px 0 3px 12px}
-nav.sum li li a:hover,nav.sum a.atual{color:var(--verde)}
+nav.sum li li a{display:block;font-size:14px;line-height:1.35;color:var(--suave);text-decoration:none;padding:5px 0 5px 12px}
+@media(pointer:coarse){nav.sum li li a{padding-block:10px}}
+nav.sum li li a:hover,nav.sum a.atual{color:var(--cor)}
 nav.sum a.atual{font-weight:700}
 @media(max-width:959px){
   nav.sum details>summary{cursor:pointer;font-weight:700;padding:10px 14px;background:var(--painel);border:1px solid var(--linha);border-radius:10px}
@@ -45,19 +46,19 @@ nav.sum a.atual{font-weight:700}
 @media(min-width:960px){nav.sum details>summary{display:none}}
 main{min-width:0}
 .capa{padding:28px 0 8px}
-.capa .selo{display:inline-block;font:700 12px/1 "Bricolage Grotesque",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--verde-forte);background:var(--verde-claro);padding:6px 10px;border-radius:999px}
-.capa h1.titulo{font:800 clamp(34px,6vw,54px)/1.05 "Bricolage Grotesque","Segoe UI",sans-serif;margin:14px 0 10px;text-wrap:balance;letter-spacing:-.02em}
+.capa .selo{display:inline-block;font:700 12px/1 "IBM Plex Sans","Segoe UI",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--cor-forte);background:var(--cor-clara);padding:6px 10px;border-radius:6px}
+.capa h1.titulo{font:700 clamp(28px,4.6vw,40px)/1.15 "IBM Plex Sans","Segoe UI",sans-serif;margin:14px 0 10px;padding:0;border:0;text-wrap:balance;letter-spacing:-.02em}
 .capa p{color:var(--suave);max-width:60ch;margin:0}
 .embutido .imprimir{display:none}
-.tema{float:right;margin-left:8px;background:var(--painel);color:var(--fg);border:1px solid var(--linha);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
-h1,h2,h3,h4{font-family:"Bricolage Grotesque","Segoe UI",sans-serif;line-height:1.2;text-wrap:balance}
-main h1{font-size:clamp(28px,4.4vw,40px);font-weight:800;margin:72px 0 18px;padding-top:28px;border-top:3px solid var(--verde);letter-spacing:-.015em}
-main h1 .parte{display:block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--verde);font-weight:700;margin-bottom:6px}
-main h2{font-size:clamp(23px,3.2vw,29px);font-weight:700;margin:52px 0 12px}
-main h3{font-size:20px;font-weight:700;margin:34px 0 8px;color:var(--verde-forte)}
+.tema{float:right;margin-left:8px;min-height:40px;background:var(--painel);color:var(--cor);border:2px solid var(--cor);border-radius:8px;padding:0 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+h1,h2,h3,h4{font-family:"IBM Plex Sans","Segoe UI",sans-serif;line-height:1.2;text-wrap:balance}
+main h1{font-size:clamp(24px,3.6vw,32px);font-weight:700;margin:60px 0 18px;padding-top:24px;border-top:4px solid var(--cor);letter-spacing:-.015em}
+main h1 .parte{display:block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--cor);font-weight:700;margin-bottom:6px}
+main h2{font-size:clamp(20px,2.8vw,25px);font-weight:700;margin:52px 0 12px}
+main h3{font-size:20px;font-weight:700;margin:34px 0 8px;color:var(--cor-forte)}
 main h4{font-size:17px;margin:24px 0 6px}
 p{margin:0 0 14px;max-width:72ch}
-a{color:var(--verde);text-underline-offset:2px}
+a{color:var(--cor);text-underline-offset:2px}
 code{background:var(--codigo);padding:1px 6px;border-radius:5px;font-size:.92em}
 hr{border:0;border-top:1px solid var(--linha);margin:36px 0}
 figure{margin:18px 0 22px;max-width:100%}
@@ -67,32 +68,30 @@ figcaption{font-size:14px;color:var(--suave);margin-top:6px}
 ol.passos,ul.lista{margin:0 0 16px;padding:0;max-width:78ch}
 ul.lista{list-style:none}
 ul.lista>li{position:relative;padding-left:22px;margin:6px 0}
-ul.lista>li::before{content:"";position:absolute;left:4px;top:.7em;width:7px;height:7px;border-radius:50%;background:var(--verde)}
+ul.lista>li::before{content:"";position:absolute;left:4px;top:.7em;width:7px;height:7px;border-radius:50%;background:var(--cor)}
 ol.passos{list-style:none;counter-reset:p}
 ol.passos>li{counter-increment:p;position:relative;padding:2px 0 10px 46px;margin:0}
-ol.passos>li::before{content:counter(p);position:absolute;left:0;top:1px;width:32px;height:32px;border-radius:50%;background:var(--verde);color:#fff;font:700 15px/32px "Bricolage Grotesque",sans-serif;text-align:center}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) ol.passos>li::before{color:#0c1a11}}
-:root[data-theme="dark"] ol.passos>li::before{color:#0c1a11}
+ol.passos>li::before{content:counter(p);position:absolute;left:0;top:1px;width:32px;height:32px;border-radius:50%;background:var(--cor);color:var(--na-cor);font:700 15px/32px "IBM Plex Sans","Segoe UI",sans-serif;text-align:center}
 ol.passos ul.lista{margin:6px 0 4px}
 ol.fluxo{list-style:none;counter-reset:f;display:flex;flex-wrap:wrap;gap:8px 0;margin:14px 0 20px;padding:0}
 ol.fluxo li{counter-increment:f;display:flex;align-items:center;background:var(--painel);border:1px solid var(--linha);border-radius:8px;padding:6px 11px;font-size:14.5px;line-height:1.3;box-shadow:var(--sombra);min-width:0}
-ol.fluxo li:not(:last-child)::after{content:"→";color:var(--verde);font-weight:700;margin:0 0 0 11px;position:absolute;transform:translateX(calc(100% + 0px));display:none}
+ol.fluxo li:not(:last-child)::after{content:"→";color:var(--cor);font-weight:700;margin:0 0 0 11px;position:absolute;transform:translateX(calc(100% + 0px));display:none}
 ol.fluxo li{margin-right:22px;position:relative}
-ol.fluxo li:not(:last-child)::before{content:"›";position:absolute;right:-17px;top:50%;transform:translateY(-52%);color:var(--verde);font-weight:800;font-size:22px}
+ol.fluxo li:not(:last-child)::before{content:"›";position:absolute;right:-17px;top:50%;transform:translateY(-52%);color:var(--cor);font-weight:800;font-size:22px}
 .caixa{margin:16px 0 20px;padding:12px 16px 12px 16px;border-left:5px solid var(--nota-bd);background:var(--nota-bg);border-radius:0 10px 10px 0;max-width:78ch}
 .caixa.dica{border-color:var(--dica-bd);background:var(--dica-bg)}
 .caixa.atencao{border-color:var(--atencao-bd);background:var(--atencao-bg)}
 .caixa strong:first-child{display:inline-block;margin-right:2px}
 .tabela{overflow-x:auto;margin:14px 0 22px;border:1px solid var(--linha);border-radius:10px;background:var(--painel)}
 table{border-collapse:collapse;width:100%;font-size:15.5px;line-height:1.45}
-th{text-align:left;background:var(--verde-claro);color:var(--verde-forte);font:700 13px/1.2 "Bricolage Grotesque",sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:10px 14px;white-space:nowrap}
+th{text-align:left;background:var(--cor-clara);color:var(--cor-forte);font:700 13px/1.2 "IBM Plex Sans","Segoe UI",sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:10px 14px;white-space:nowrap}
 td{padding:10px 14px;border-top:1px solid var(--linha);vertical-align:top;min-width:120px}
-tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--verde-claro) 28%,transparent)}
+tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--cor-clara) 28%,transparent)}
 .zoom{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;padding:16px;z-index:50;cursor:zoom-out}
 .zoom.on{display:flex}
 .zoom img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
 @media print{
-  :root{--bg:#fff;--painel:#fff;--fg:#111;--suave:#444;--linha:#cfd5cc;--verde:#1f7a43;--verde-forte:#145a30;--verde-claro:#e3f1e8;--sombra:none}
+  :root,:root:not([data-theme="light"]),:root[data-theme="dark"]{--bg:#fff; --painel:#ffffff; --fg:#14222b; --suave:#52606b; --linha:#d8e0e5;--cor:#0f5f78; --cor-forte:#0b4c61; --cor-clara:#e7f2f5; --na-cor:#ffffff;--dica-bg:#e7f2f5; --dica-bd:#0f5f78; --atencao-bg:#fbe3e2; --atencao-bd:#b3221f; --nota-bg:#fff4d6; --nota-bd:#c98a0c;--codigo:#e8edf0; --sombra:none;color-scheme:light}
   body{font-size:11.5pt;padding:0}
   .pagina{display:block;padding:0}
   nav.sum,.tema{display:none}
@@ -102,7 +101,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--verde-claro) 28%,
   img{max-height:20cm;box-shadow:none!important}
   .capa{break-after:page;padding-top:30%}
 }
-@media(max-width:600px){body{font-size:16.5px}ol.passos>li{padding-left:42px}td{min-width:96px}}
+@media(max-width:600px){body{font-size:16px}ol.passos>li{padding-left:42px}td{min-width:96px}}
 </style></head><body>
 <div class="pagina">
 <nav class="sum"><details open><summary>Sumário</summary><div class="conteudo"><h2>Sumário</h2><ul><li class="parte-sum"><a href="#antes-de-começar"><span>Parte 1</span>Antes de começar</a><ul><li><a href="#para-quem-é-este-manual">Para quem é este manual</a></li><li><a href="#o-que-mudou-todo-rádio-é-do-telecom">O que mudou: todo Rádio é do Telecom</a></li><li><a href="#as-cinco-abas">As cinco abas</a></li></ul></li><li class="parte-sum"><a href="#separação-embalagem-e-instalação"><span>Parte 2</span>Separação, embalagem e instalação</a><ul><li><a href="#separação-e-envio">Separação e envio</a></li><li><a href="#instalação">Instalação</a></li><li><a href="#op-mista-cada-setor-com-a-sua-parte">OP mista: cada setor com a sua parte</a></li></ul></li><li class="parte-sum"><a href="#campo-e-viagens"><span>Parte 3</span>Campo e Viagens</a><ul><li><a href="#o-que-a-aba-campo-mostra">O que a aba Campo mostra</a></li><li><a href="#criar-uma-viagem-com-vários-atendimentos">Criar uma viagem com vários atendimentos</a></li><li><a href="#visita-avulsa-atendimento-sem-op-nem-os">Visita avulsa: atendimento sem OP nem OS</a></li><li><a href="#marcar-a-os-como-atendimento-do-telecom">Marcar a OS como atendimento do Telecom</a></li></ul></li><li class="parte-sum"><a href="#locação-de-rádios"><span>Parte 4</span>Locação de rádios</a><ul><li><a href="#contratos">Contratos</a></li><li><a href="#cadastrar-os-rádios">Cadastrar os rádios</a></li><li><a href="#criar-o-contrato">Criar o contrato</a></li><li><a href="#a-cobrança-do-mês">A cobrança do mês</a></li><li><a href="#saída-e-volta-dos-rádios">Saída e volta dos rádios</a></li><li><a href="#rádio-com-defeito-troca-e-conserto">Rádio com defeito: troca e conserto</a></li><li><a href="#rádio-perdido">Rádio perdido</a></li><li><a href="#reajuste-e-fim-do-prazo">Reajuste e fim do prazo</a></li><li><a href="#encerrar">Encerrar</a></li></ul></li><li class="parte-sum"><a href="#vendas-avisos-e-dúvidas"><span>Parte 5</span>Vendas, avisos e dúvidas</a><ul><li><a href="#vendas-e-análises-e-demandas">Vendas e Análises e demandas</a></li><li><a href="#quem-recebe-os-avisos">Quem recebe os avisos</a></li><li><a href="#perguntas-frequentes">Perguntas frequentes</a></li><li><a href="#o-que-ainda-não-existe">O que ainda não existe</a></li><li><a href="#baixar-arquivos">Baixar arquivos</a></li></ul></li><li class="parte-sum"><a href="#historico-do-manual"><span>Fim</span>Histórico deste manual</a></li></ul></div></details></nav>
@@ -319,7 +318,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--verde-claro) 28%,
     });
   
   var im=document.querySelector('.imprimir');if(im)im.addEventListener('click',function(){window.print();});
-  if(window.top!==window.self)document.documentElement.classList.add('embutido');}catch(e){}
+  if(window.top!==window.self){document.documentElement.classList.add('embutido');var sm=document.querySelector('nav.sum details');if(sm&&innerWidth<960)sm.open=false;}}catch(e){}
 })();
 </script>
 </body></html>

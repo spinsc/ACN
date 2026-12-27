@@ -66,15 +66,18 @@ const DEMANDA_PARTICIPANTE = { id: 'bbbbbbbb-0000-0000-0000-000000000001', titul
 
     // ── aba Devolvidas ──
     await clicarTexto('.acn-abas button, [role="tab"]', (topo.abas.find(a => /^Devolvidas/.test(a)) || ''));
-    await page.waitForSelector('.acn-ms-devolvida', { timeout: 10000 });
+    // visual novo (etapa 26): cada devolvida é um item da lista, com a ficha e os botões ao lado
+    await page.waitForSelector('.acn-vn-item-abrir', { timeout: 10000 });
+    await page.click('.acn-vn-item-abrir');
+    await page.waitForSelector('.acn-vn-detalhe', { timeout: 10000 });
     await espera(400);
-    const dev = await page.evaluate(() => ({ hash: location.hash, texto: document.querySelector('.acn-ms-devolvida').innerText.replace(/\s+/g, ' '), n: document.querySelectorAll('.acn-ms-devolvida').length }));
+    const dev = await page.evaluate(() => ({ hash: location.hash, texto: document.querySelector('.acn-vn-detalhe').innerText.replace(/\s+/g, ' '), n: document.querySelectorAll('.acn-vn-item-abrir').length }));
     confere('a aba Devolvidas vai para #/minhas-solicitacoes/devolvidas e mostra só a compra devolvida', dev.hash === '#/minhas-solicitacoes/devolvidas' && dev.n === 1 && /PC-ZZ001/.test(dev.texto), JSON.stringify(dev));
     confere('o cartão mostra o motivo, quem devolveu e os botões de corrigir e cancelar', /A quantidade do parafuso está errada/.test(dev.texto) && /Comprador ZZ/.test(dev.texto) && /Corrigir e devolver ao Compras/.test(dev.texto) && /Cancelar um item/.test(dev.texto) && /Cancelar solicitação/.test(dev.texto), dev.texto);
     await page.screenshot({ path: path.join(SAIDA, 'devolucao_devolvidas.png') });
 
     // ── corrigir e devolver: o resumo é obrigatório e a gravação sai pela função do banco ──
-    await clicarTexto('.acn-ms-devolvida button', 'Corrigir e devolver ao Compras');
+    await clicarTexto('.acn-vn-detalhe button', 'Corrigir e devolver ao Compras');
     await page.waitForSelector('.modal-box textarea', { timeout: 15000 });
     const jan = await page.evaluate(() => ({ titulo: document.querySelector('.modal-title, .acn-vn-janela-nome h1')?.innerText, texto: document.querySelector('.modal-box').innerText.replace(/\s+/g, ' ') }));
     confere('a janela pede o que foi corrigido e mostra o motivo da devolução', /Devolver ao Compras/.test(jan.titulo) && /A quantidade do parafuso está errada/.test(jan.texto), JSON.stringify(jan).slice(0, 300));
