@@ -1,0 +1,33 @@
+/* Roteiro de montagem (Engenharia › Estruturas, 27/12/2026). */
+.acn-rot { display: flex; flex-direction: column; gap: 12px; }
+.acn-rot-grade { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.acn-rot-itens { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.acn-rot-itens ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 60vh; overflow: auto; }
+.acn-rot-resumo { font-size: 12px; font-weight: 700; color: var(--acn-muted); }
+html body .acn-rot-item:not(#acn) { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; text-align: left; padding: 8px 10px; border: 1px solid var(--acn-vn-borda); border-radius: 10px; background: var(--acn-surface); color: var(--acn-ink); white-space: normal; cursor: pointer; min-height: 0; height: auto; }
+html body .acn-rot-item[aria-current="true"]:not(#acn) { border-color: var(--acn-accent); box-shadow: inset 3px 0 0 var(--acn-accent); }
+.acn-rot-item-nome { overflow-wrap: anywhere; font-size: 13px; font-weight: 600; }
+.acn-rot-etapas { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.acn-rot-titulo h4 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.acn-rot-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.acn-rot-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.acn-rot-lista li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; padding: 10px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-surface); }
+.acn-rot-num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--acn-accent-soft, var(--acn-vn-linha)); font-weight: 700; font-size: 13px; }
+.acn-rot-corpo p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.acn-rot-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+.acn-rot-foto { max-width: 220px; max-height: 160px; border-radius: 8px; display: block; margin-bottom: 6px; object-fit: cover; }
+.acn-rot-botoes { display: flex; gap: 4px; align-items: flex-start; flex-wrap: wrap; justify-content: flex-end; }
+.acn-rot-form { display: flex; flex-direction: column; gap: 12px; }
+.acn-rot-form .acn-input { width: 100%; box-sizing: border-box; }
+.acn-rot-form label.acn-label { display: flex; flex-direction: column; align-items: stretch; gap: 5px; margin: 0; }
+.acn-rot-tempo input { max-width: 200px; }
+.acn-rot-campo { display: flex; flex-direction: column; gap: 6px; }
+.acn-rot-marcar { display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow: auto; border: 1px solid var(--acn-vn-linha); border-radius: 8px; padding: 8px; }
+.acn-rot-marcar label { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; overflow-wrap: anywhere; }
+.acn-rot-extra { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+@media (max-width: 760px) {
+  .acn-rot-grade { grid-template-columns: minmax(0, 1fr); }
+  .acn-rot-itens ul { max-height: 240px; }
+  .acn-rot-lista li { grid-template-columns: 28px minmax(0, 1fr); }
+  .acn-rot-botoes { grid-column: 1 / -1; justify-content: flex-start; }
+}

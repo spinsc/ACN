@@ -1,6 +1,6 @@
 # Plano — Roteiro de montagem por veículo
 
-**Situação:** proposto em 27/12/2026 ("Siga para a próxima etapa"; o roteiro era o último item grande da lista de funções do Matheus, de 03/12, que não depende de ninguém de fora). **Nada foi construído.** Esperando o OK para começar a fatia R1.
+**Situação:** proposto em 27/12/2026 ("Siga para a próxima etapa"; o roteiro era o último item grande da lista de funções do Matheus, de 03/12, que não depende de ninguém de fora). **R1 construída e testada em 27/12** (seção 7); falta o OK para aplicar no banco e publicar. R2 a R4 não começaram.
 
 ## 1. Para que serve
 
@@ -51,3 +51,12 @@ A Engenharia escreve, uma vez, **como se monta cada item em cada carro**: etapas
 | **R4** | Relatório previsto × real e carros sem roteiro |
 
 Cada fatia: ensaio no banco desfeito, testes de regra e de tela, e só vai ao ar com o seu OK.
+
+## 7. R1, como ficou (27/12/2026)
+
+- **Onde:** Engenharia › Estruturas, parte nova **Roteiro de montagem**, no carro escolhido no alto. À esquerda, os itens do carro (os que têm material e os que já têm etapa), com os **sem roteiro primeiro** em vermelho, e a busca para abrir outro item. À direita, as etapas do item, com o tempo previsto somado.
+- **Escrever:** Nova etapa (texto, tempo em minutos, material do item naquele carro ou outro, foto), subir e descer, editar, tirar; **Colar passos** (um por linha) e **Copiar de outro carro ou item** (as copiadas entram depois das que já existem).
+- **Banco:** tabela `roteiro_etapas`, função `roteiro_gravar` (única porta), fotos no armazenamento privado. A etapa tirada fica marcada no banco, não se apaga. Cada mudança aparece no **Histórico** da estrutura.
+- **Testes:** ensaio no banco 16 de 16 (desfeito), 10 regras, tela 15 de 15 com dados inventados.
+- **Ficou de fora:** "trazer da Instrução de montagem" do Desenvolvimento — nenhuma demanda tem a instrução preenchida (medido em 27/12: 0 de 20). Entra quando houver o que trazer.
+- **Manual:** a tela de Estruturas não tem manual; o da Adaptação e do Telecom ganham a parte deles na R2.

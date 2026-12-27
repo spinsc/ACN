@@ -23,6 +23,7 @@ const PASTAS_PRIVADAS = [
   'contas-a-pagar',   // 10/12/2026 (P2 das contas a pagar): comprovantes de pagamento; nasceu privada e o armazenamento só a abre ao Financeiro com "Ver valores"
   'contas-a-receber', // 24/12/2026 (R2 das contas a receber): comprovantes de recebimento; nasceu privada, com a mesma regra das contas a pagar
   'notas-emitidas',   // 07/12/2026: PDF das NF-e e NFS-e emitidas (nasceu privada; o banco só a abre a quem vê valores)
+  'roteiros',   // 27/12/2026: fotos do roteiro de montagem (só a Engenharia envia; quem entrou vê)
   'notas-entrada',    // 08/12/2026: PDF das notas e dos fretes que chegam (nasceu privada; idem)
   'notas-servico',    // 08/12/2026: PDF das notas de serviço (nasceu privada; só Fiscal e Financeiro que veem valores)
   // B4b (26/11/2026): a imagem colada em texto formatado (`/area-livre/` e `/nota/`) também é privada; quem desenha o texto usa ImagensDeTexto.tsx
