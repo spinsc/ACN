@@ -8,7 +8,7 @@
 
 ### Passo a passo
 
-1. Na aba **Ordens de Serviço**, clique em **Nova OS** (botão verde, ao lado do título).
+1. Na aba **Ordens de Serviço**, clique em **Nova OS** (botão principal, ao lado do título).
 2. **Classificação.** Escolha o que é a OS:
    - **Empresa:** ACN ou DETECH (a empresa que vai faturar).
    - **Tipo de serviço\*:** Orçamento, Conserto, Troca ou Garantia (a lista vem da aba Cadastros).
@@ -129,7 +129,7 @@ Em cada OS, o botão **verde** é o passo que **você** precisa dar naquela etap
 
 **Passo a passo:**
 
-1. No cartão da OS, clique **Enviar** (botão verde).
+1. No cartão da OS, clique **Enviar** (botão principal).
 2. Confira o **Diagnóstico do Lab** (o texto do Laboratório aparece em azul, como apoio).
 3. Confira ou digite o **Valor do orçamento (R$)\***.
 4. Se quiser, escreva as **Condições de pagamento** (por exemplo, "50% entrada + 50% na retirada").
@@ -170,7 +170,7 @@ Em cada OS, o botão **verde** é o passo que **você** precisa dar naquela etap
 
 ![Janela Reprovação](img/14-reprovacao.jpg)
 
-**O que acontece:** a OS fica **Reprovada** (motivo e dados da retirada guardados). **A OS reprovada sai do quadro** e fica **só na lista** (filtro de status "Reprovado"). Uma faixa acima do quadro avisa quantas estão fora.
+**O que acontece:** a OS fica **Reprovada** (motivo e dados da retirada guardados). **A OS reprovada sai do Quadro** e fica **só na Lista e na Tabela** (filtro de status "Reprovado"). Um botão acima das colunas diz quantas estão fora.
 
 **Vai para:** **Reprovado**. Para reabrir, use **Reavaliar** (veja abaixo).
 
@@ -184,7 +184,7 @@ Em cada OS, o botão **verde** é o passo que **você** precisa dar naquela etap
 2. Para cada item, preencha **Código**, **Descrição**, **Qtd** e **Vl. unit. (R$)**. O **Total** soma sozinho. **+ Adicionar linha** acrescenta; o **×** tira a linha.
 3. (Opcional) em **Horas cobradas na cotação (h)** coloque as horas de mão de obra que você cobrou. Depois, o sistema **compara com as horas reais** que a Produção apontar (é o KPI que aparece na lista).
 4. Clique **Salvar itens**.
-5. De volta ao cartão, clique **Enviar Cotação** (botão verde).
+5. De volta ao cartão, clique **Enviar Cotação** (botão principal).
 
 ![Janela Itens da cotação](img/15-itens-da-cotacao.jpg)
 
@@ -244,7 +244,7 @@ Em cada OS, o botão **verde** é o passo que **você** precisa dar naquela etap
 
 ![Janela Iniciar a execução](img/26-mover-iniciar-execucao.jpg)
 
-**Concluir a OS:** na OS lançada pelo card do CRM com **"O SAC conclui"**, o botão verde é **Concluir OS**. O sistema pergunta se o serviço foi executado; ao confirmar, a OS vai para **Concluído**. Se outra pessoa já tinha concluído, o sistema avisa e atualiza a lista.
+**Concluir a OS:** na OS lançada pelo card do CRM com **"O SAC conclui"**, o botão principal é **Concluir OS**. O sistema pergunta se o serviço foi executado; ao confirmar, a OS vai para **Concluído**. Se outra pessoa já tinha concluído, o sistema avisa e atualiza a lista.
 
 > **Dica:** quando é o **Laboratório** que executa, o cartão mostra um texto cinza: **"Aguardando o Laboratório iniciar"** ou **"Em execução no Laboratório"**. Nada a fazer: o Laboratório inicia e conclui pela demanda dele. Se precisar, o menu ⋯ tem **Mover para ...** como exceção.
 
@@ -254,7 +254,7 @@ Em cada OS, o botão **verde** é o passo que **você** precisa dar naquela etap
 
 **Passo a passo:**
 
-1. Clique **Enviar ao Fiscal — valor e CPF/CNPJ** (botão verde).
+1. Clique **Enviar ao Fiscal — valor e CPF/CNPJ** (botão principal).
 2. Confira o **Valor total da OS (R$)\***: vem do orçamento aprovado quando existe. É o valor da nota. **Tem de ser maior que zero.**
 3. Digite o **CPF ou CNPJ para a nota\*** (**11 dígitos** para CPF, **14** para CNPJ). Pode ser o do cliente ou de outro, se a nota sai em outro nome.
 4. (Opcional) **Razão social ou nome na nota** e **Endereço de faturamento**.
@@ -272,7 +272,7 @@ Em cada OS, o botão **verde** é o passo que **você** precisa dar naquela etap
 
 **Passo a passo:**
 
-1. Clique **Enviar ao Fiscal — informar seriais** (botão verde).
+1. Clique **Enviar ao Fiscal — informar seriais** (botão principal).
 2. A janela lista os itens instalados (descrição e quantidade). Digite o **Nº de série** de cada item.
 3. Clique **Enviar para Fiscal**.
 
@@ -371,7 +371,7 @@ O botão **PDF** do menu ⋯ gera a ordem de serviço para imprimir, em **uma fo
 
 ## Mover a OS entre as etapas
 
-**Quando usar:** a OS precisa avançar ou voltar, e o botão verde do cartão não resolve (por exemplo, o Laboratório esqueceu de iniciar a demanda), ou você quer voltar uma etapa porque registrou algo errado.
+**Quando usar:** a OS precisa avançar ou voltar, e o botão principal do cartão não resolve (por exemplo, o Laboratório esqueceu de iniciar a demanda), ou você quer voltar uma etapa porque registrou algo errado.
 
 **Duas maneiras:**
 
@@ -384,7 +384,7 @@ O botão **PDF** do menu ⋯ gera a ordem de serviço para imprimir, em **uma fo
 
 - O SAC **avança** onde é **ele** quem age e **volta uma etapa**, **sempre com motivo**.
 - As etapas da **Produção e do Fiscal** **não se movem por aqui**: nenhum passo entra nelas nem sai delas. É para não pular a Produção nem o Fiscal.
-- Se você soltar o cartão **na mesma coluna**, não acontece nada.
+- Se você soltar o cartão **na mesma coluna**, abre a janela com os passos possíveis dentro dela (nada é gravado sozinho).
 - Se soltar numa coluna onde a OS **não pode ir**, a tela diz **por quê**. Se a coluna tem **mais de um passo possível**, abre uma janela para você escolher.
 
 ![Janela para escolher o passo](img/31-mover-escolher-o-passo.jpg)
@@ -487,7 +487,7 @@ Em quase toda etapa, antes do Fiscal, também há **Cancelar a OS** e, antes da 
 **O que acontece:**
 
 - A OS fica **Cancelada**, com **motivo, data e quem cancelou**.
-- A OS **sai do quadro e da lista** (fica só no filtro de status **Cancelada**; uma faixa acima do quadro conta quantas estão fora).
+- A OS **sai do quadro e da lista** (fica só no filtro de status **Cancelada**; um botão acima do quadro conta quantas estão fora).
 - As demandas abertas dos outros setores **recebem um recado** e o setor é **avisado**: **quem encerra a demanda é o setor**.
 
 > **Atenção:** **não se cancela** a OS que **já está no Fiscal** (Aguardando Emissão NF, Faturada - Aguardando Entrega), a **entregue** nem a **já cancelada**. Se a OS mudou de etapa enquanto você preenchia, o sistema avisa e não cancela.
@@ -558,7 +558,7 @@ As passagens disponíveis são: **Seguir sem cotação**, **Abrir o diagnóstico
 
 ## O painel de leitura da OS (resumo)
 
-Clique **no cartão** (ou na linha) para abrir o **resumo** da OS. Ele mostra, de cima para baixo: **Andamento** (as etapas do caminho, com a atual destacada); **Serviço** (tipo, atendimento, defeito, quem abriu); **Veículo** ou **Equipamento**; **Cliente**; **Andamento** (datas); **Valores**; **Itens da cotação**; **Compras desta OS** (com **Solicitar compra**); **Responsáveis**; e, quando existem, **Atendimento já realizado**, **observações**, **arquivos e fotos**.
+Clique **no cartão** do Quadro, **na linha** da Lista ou **no número** da Tabela para ver o **resumo** da OS. Ele mostra: **quem tem que agir e o que fazer**; **Andamento** (as etapas do caminho, com a atual destacada); **Serviço** (tipo, atendimento, defeito, quem abriu); **Veículo** ou **Equipamento**; **Cliente**; **Andamento** (datas); **Valores**; **Itens da cotação**; **Compras desta OS** (com **Solicitar compra**); **Responsáveis**; e, quando existem, **Atendimento já realizado**, **observações**, **arquivos e fotos**.
 
 ![Resumo da OS: o topo](img/10b-resumo-topo.jpg)
 

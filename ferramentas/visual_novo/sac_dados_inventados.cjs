@@ -49,4 +49,6 @@ function criar() {
   };
   return { T, falha, gravacoes, lidas, naoLidas, ler, gravar };
 }
-module.exports = { criar, ordens, ID, FICHA };
+// a auditoria de layout (DADOS=este arquivo) só pede as leituras
+let deLeitura;
+module.exports = { criar, ordens, ID, FICHA, simular: (url, r) => (deLeitura ||= criar()).ler(url, r) };

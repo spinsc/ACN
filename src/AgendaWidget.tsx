@@ -187,7 +187,7 @@ function CompromissoCard({ item, onConcluir, onExcluir, podeEditar, usuario }: {
 // ─────────────────────────────────────────────────────────────────────────────
 // `compactoSeVazio` (L1 das Licitações, 30/11/2026): sem nenhum compromisso no período a agenda vira só a barra do cabeçalho (com "Nada agendado"), em vez de um cartão inteiro com a frase "Nenhum compromisso…".
 // Só quem pede muda: CRM, Engenharia e SAC seguem como estavam.
-export default function AgendaWidget({ setor, currentUser, compactoSeVazio = false }: { setor: string; currentUser: UsuarioLogado; compactoSeVazio?: boolean }) {
+export default function AgendaWidget({ setor, currentUser, compactoSeVazio = false, aoContarAlertas }: { setor: string; currentUser: UsuarioLogado; compactoSeVazio?: boolean; /** quantos compromissos pedem atenção agora: para a tela que guarda a agenda atrás de um botão (SAC) */ aoContarAlertas?: (n: number) => void }) {
   const [compromissos, setCompromissos] = useState<Compromisso[]>([]);
   const [loading, setLoading]           = useState(true);
   const [erroLeitura, setErroLeitura]   = useState('');   // Etapa 7.x (12/10/2026): leitura que falha não pode parecer agenda vazia
@@ -273,6 +273,7 @@ export default function AgendaWidget({ setor, currentUser, compactoSeVazio = fal
     return min !== null && min >= 0 && min <= 1440 && !c.concluido;
   });
 
+  useEffect(() => { if (!loading) aoContarAlertas?.(alertas.length); }, [alertas.length, loading]);
   const vazioCompacto = compactoSeVazio && !loading && !erroLeitura && !adicionando && compromissos.length === 0;
 
   return (

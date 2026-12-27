@@ -10,23 +10,19 @@ O chamado **não é uma OS**. É um pedido de ajuda. Quando o atendimento mostra
 
 ## A tela
 
-- **Módulo NFC · Chamados de Suporte (NFC):** o título mostra **"N chamado(s) · N aberto(s)"**. O número de abertos é o **total real** de chamados abertos, mesmo quando o filtro mostra outra coisa.
-- **Filtro de status:** *Todos os status, Aberto, Em Atendimento, Concluído, Cancelado*. **Ao escolher, a lista já recarrega.**
+- **Os filtros:** *Todos, Aberto, Em Atendimento, Concluído, Cancelado*. **Ao escolher, a lista já recarrega.** Ao lado, **"N chamado(s) · N aberto(s)"**: o número de abertos é o **total real**, mesmo quando o filtro mostra outra coisa.
 - **Atualizar:** lê a lista de novo (serve para ver chamados que chegaram agora; a aba **não** atualiza sozinha).
-
-Cada chamado é um cartão com:
+- **À esquerda, os chamados; à direita, o que você escolheu**, com os botões, o relato inteiro do cliente e as notas.
 
 | O que aparece | O que é |
 |---|---|
 | **Nome** e **telefone** (com link: no celular, toca para ligar) | Quem abriu o chamado. "Anônimo" se não informou o nome |
 | **Selo de status** | **Aberto** (vermelho), **Em Atendimento** (âmbar), **Concluído** (verde), **Cancelado** (cinza) |
 | **Chassi · placa · modelo** | O veículo do chamado |
-| **Órgão / cliente** | De quem é o veículo |
-| **Descrição do defeito** | O que o cliente escreveu (os primeiros 180 caracteres) |
-| **Aberto: data e hora · Atendente: nome** | Quando chegou e quem atende |
-| **Selo vermelho "Aberto há N dias"** | Aparece no chamado que **ainda não foi concluído** depois de **3 dias ou mais**. Antes disso, o cartão só diz "aberto há N dia(s)" em texto simples |
-
-A borda do cartão tem a cor do status: **vermelha** para o que ainda está **Aberto**.
+| **Órgão** | De quem é o veículo |
+| **O que o cliente relatou** | O texto inteiro que o cliente escreveu |
+| **Aberto em · Atendente** | Quando chegou e quem atende |
+| **Selo vermelho "Aberto há N dias"** | Aparece no chamado que **ainda não foi concluído** depois de **3 dias ou mais**. Antes disso, a tela só diz "aberto há N dia(s)" em texto simples |
 
 ## Passo a passo: atender um chamado
 
@@ -37,7 +33,7 @@ A borda do cartão tem a cor do status: **vermelha** para o que ainda está **Ab
 1. Abra a aba **Chamados NFC**. Confira o chamado e o telefone.
 2. Clique **Atender**. O chamado passa a **Em Atendimento** e **você fica como atendente**.
 3. Ligue ao cliente (clique no telefone), entenda o defeito e resolva.
-4. Clique **Notas** para registrar o que foi feito (veja abaixo).
+4. Escreva em **Notas de Atendimento** o que foi feito (veja abaixo).
 5. Terminou? Clique **Concluir**. A tela pergunta **"O que foi feito no chamado?"**: escreva o que foi feito e confirme. **A nota é obrigatória**: com o campo em branco o chamado **não** é concluído. O chamado passa a **Concluído**, você consta como quem concluiu e o texto entra nas Notas, com a data e o seu nome.
 
 **O que acontece:** o status e o nome do atendente ficam gravados. **A cada Atender ou Concluir o atendente é o último que clicou.**
@@ -46,14 +42,14 @@ A borda do cartão tem a cor do status: **vermelha** para o que ainda está **Ab
 
 ## Notas de atendimento
 
-O botão **Notas** abre a janela do chamado, com o resumo (quem abriu, telefone, órgão e a descrição do defeito) e o campo **Notas de atendimento**: escreva as ações tomadas ("liguei, o cliente trocou o fusível, orientei a testar"). Clique **Salvar notas**. **Fechar** sai sem salvar.
+O campo **Notas de Atendimento** fica embaixo do chamado: escreva as ações tomadas ("liguei, o cliente trocou o fusível, orientei a testar") e clique **Salvar Notas**. Se você trocar de chamado, de aba ou clicar em **Concluir** com algo escrito e não salvo, o sistema pergunta antes.
 
 ![Notas do chamado](img/41-chamado-nfc-notas.jpg)
 
 ## O que o chamado vira depois
 
 - **O chamado se resolveu por telefone** (orientação): **Concluir**.
-- **Precisa de serviço**: clique **Abrir OS** no cartão. A **Nova OS** abre **já preenchida** com o cliente, o telefone, o chassi, o modelo e o defeito do chamado; confira, escolha o tipo e grave. Se for caso de garantia, abra uma **ficha** (aba Garantia). **Anote nas Notas** o número da OS ou da ficha para o chamado não ficar solto: o chamado **não** guarda o número da OS sozinho.
+- **Precisa de serviço**: clique **Abrir OS** no chamado. A **Nova OS** abre **já preenchida** com o cliente, o telefone, o chassi, o modelo e o defeito do chamado; confira, escolha o tipo e grave. Se for caso de garantia, abra uma **ficha** (aba Garantia). **Anote nas Notas** o número da OS ou da ficha para o chamado não ficar solto: o chamado **não** guarda o número da OS sozinho.
 - **Não houve atendimento possível** (engano, duplicado): o status **Cancelado** existe no filtro, mas **esta tela não tem botão para cancelar**. Conclua e registre o motivo nas Notas.
 
 
@@ -426,8 +422,8 @@ Há **três listas**, nas abas internas: **Equipamentos**, **Categorias (Tipo Pr
 **Passo a passo:**
 
 1. Aba **Cadastros > Equipamentos**.
-2. Digite o nome em **"Nome do tipo de equipamento..."** e clique **Adicionar**.
-3. Para tirar um tipo da Nova OS, clique **Desativar** (vermelho). O tipo fica **cinza**, marcado **Inativo**, com o botão **Ativar**.
+2. Digite o nome em **"Nome do equipamento..."** e clique **Adicionar**.
+3. Para tirar um tipo da Nova OS, clique **Desativar**. O tipo fica **cinza**, marcado **Inativo**, com o botão **Ativar**.
 
 > **Dica:** na própria Nova OS, o link **+ novo**, ao lado de **Tipo de equipamento**, cadastra um tipo na hora (sem sair da janela).
 
@@ -476,7 +472,7 @@ Há **três listas**, nas abas internas: **Equipamentos**, **Categorias (Tipo Pr
 | **A OS é garantia, mas apareceu em "Em Cotação"** | OS antiga: botão **Seguir sem cotação** (uma por vez). OS nova de garantia nasce sem cotação |
 | **Preciso abrir uma OS de garantia** | Primeiro a **ficha** (aba Garantia). Depois **Gerar OS de execução** na ficha |
 | **O cliente aprovou, mas a assinatura não subiu** | A aprovação **não foi registrada**. A janela fica aberta com o que você digitou: tente de novo (confira a conexão) |
-| **A OS "sumiu" da lista** | Confira os **filtros** (botão **Limpar**) e a faixa acima do quadro: OS **Reprovada** e **Cancelada** ficam fora do quadro e só aparecem na lista, pelo filtro de status |
+| **A OS "sumiu" da lista** | Confira os **filtros** (botão **Limpar**) e os botões acima do Quadro: OS **Reprovada** e **Cancelada** ficam fora dele e só aparecem na Lista e na Tabela, pelo filtro de status |
 | **A OS está parada em outra etapa** | O cartão diz **"Aguarda: ..."** e **"parada há N dias"**. Use **Acompanhamento** para registrar a cobrança e **@Nome** para avisar o setor |
 | **A OS está num setor e eu preciso adiantar** | Se é do **Laboratório**, o menu ⋯ tem **Mover para ...**. Se está com **Produção ou Fiscal**, o SAC **não move**: peça ao setor |
 | **Abri a OS por engano ou o cliente desistiu** | Menu ⋯ > **Cancelar OS** (com motivo). Se já está no Fiscal, o cancelamento passa pelo Fiscal |
@@ -485,7 +481,7 @@ Há **três listas**, nas abas internas: **Equipamentos**, **Categorias (Tipo Pr
 | **Preciso do PDF para o cliente assinar** | Menu ⋯ > **PDF**. A assinatura do cliente fica no pé da folha |
 | **Duas pessoas mexeram na mesma OS** | O sistema avisa **"a OS já mudou de etapa (outra pessoa mexeu nela)"** e atualiza a lista. Confira e refaça se for o caso |
 | **Quero saber quais carros das OPs vão chegar** | Aba **Calendário**: no dia previsto aparece **Previsão de recebimento do veículo … — OP …**. Sai de lá quando alguém marca **Veículo chegou à matriz** |
-| **Chamado NFC de cliente** | Aba **Chamados NFC** > **Atender** > **Notas** > **Concluir** (a nota do que foi feito é obrigatória). Se há serviço, **Abrir OS** no cartão ou abra a **ficha** |
+| **Chamado NFC de cliente** | Aba **Chamados NFC** > **Atender** > escrever as **Notas** > **Concluir** (a nota do que foi feito é obrigatória). Se há serviço, **Abrir OS** no chamado ou abra a **ficha** |
 
 ## Todas as etapas e quem age
 

@@ -9,6 +9,10 @@
     "mudancas": [
       {
         "data": "2026-12-27",
+        "texto": "As abas Ordens de Serviço, Chamados NFC e Cadastros estão no visual novo. As ordens de serviço têm agora três formas de ver: Quadro, Lista (com a OS ao lado) e Tabela (a lista de antes). Os botões e o menu de cada OS são os mesmos. Nos chamados, as notas ficam ao lado da lista, sem abrir janela. As janelas de cada passo e a Nova OS ainda não mudaram."
+      },
+      {
+        "data": "2026-12-27",
         "texto": "A aba Garantia está no visual novo: abre em Lista, com a ficha ao lado, ou em Tabela, com todas as colunas. Os botões da ficha ficam no alto dela. As funções são as mesmas. Fotos 50 a 70 refeitas."
       },
       {

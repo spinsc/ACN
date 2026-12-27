@@ -54,11 +54,11 @@ const clicaTexto = (page, sel, re, dentro) => page.evaluate((sel, re, dentro) =>
   if (el) { el.click(); return true; } return false;
 }, sel, re, dentro);
 const cartao = (page, numero) => page.evaluate((numero) => {
-  const k = [...document.querySelectorAll('.acn-kb-lote-os')].find(x => x.innerText.includes(numero)) || [...document.querySelectorAll('.acn-kb-card:not(.acn-kb-lote)')].find(x => x.innerText.includes(numero));
+  const k = [...document.querySelectorAll('[data-teste=os-do-lote], [data-teste=cartao-os]')].find(x => x.innerText.includes(numero));
   if (!k) return null; k.setAttribute('data-foto-alvo', '1'); return true;
 }, numero);
 const noCartao = (page, numero, sel, re) => page.evaluate((numero, sel, re) => {
-  const k = [...document.querySelectorAll('.acn-kb-lote-os')].find(x => x.innerText.includes(numero)) || [...document.querySelectorAll('.acn-kb-card:not(.acn-kb-lote)')].find(x => x.innerText.includes(numero));
+  const k = [...document.querySelectorAll('[data-teste=os-do-lote], [data-teste=cartao-os]')].find(x => x.innerText.includes(numero));
   if (!k) return 'sem cartão';
   const r = new RegExp(re, 'i');
   const b = [...k.querySelectorAll(sel)].find(x => r.test((x.innerText || x.getAttribute('aria-label') || '').trim()));
@@ -126,7 +126,7 @@ const modalFoto = async (page, nome, altura = 1300, seletor = '.modal-box') => {
   console.log('SAC aberto:', achou);
 
   if (quer('entrega')) {
-    await clicaTexto(page, 'button, [role=radio], label', '^Lista$'); await espera(900);
+    await clicaTexto(page, 'button, [role=radio], label', '^Tabela$'); await espera(900);
     console.log('entrega do veículo:', await page.evaluate(() => {
       const tr = [...document.querySelectorAll('table.acn-tabela tbody tr')].find(t => t.innerText.includes('OS-0190') && t.querySelector('.acn-acoes-linha'));
       if (!tr) return 'sem linha';
@@ -141,21 +141,21 @@ const modalFoto = async (page, nome, altura = 1300, seletor = '.modal-box') => {
 
   if (quer('os')) {
     // visão geral (quadro)
-    await clicaTexto(page, 'button, [role=radio], label', '^Kanban$'); await espera(700);
+    await clicaTexto(page, 'button, [role=radio], label', '^Quadro$'); await espera(700);
     await page.evaluate(() => window.scrollTo(0, 0));
-    await foto(page, '01-tela-inicial', { clip: { x: 0, y: 70, width: 1500, height: 880 } });
-    await foto(page, '02-abas', { el: '.acn-sac-abas' });
+    await foto(page, '01-tela-inicial', { clip: { x: 0, y: 56, width: 1500, height: 894 } });
+    await foto(page, '02-abas', { el: '.acn-vn-abas' });
     await clicaTexto(page, 'button', '^Como a OS caminha$'); await espera(400);
-    await foto(page, '03-legenda-de-fluxo', { el: '.acn-sac-legenda' });
+    await foto(page, '03-legenda-de-fluxo', { el: '[data-teste=legenda]' });
     await clicaTexto(page, 'button', '^Como a OS caminha$'); await espera(300);
-    await foto(page, '04-painel-quem-age', { el: '.acn-sac-painel' });
-    await foto(page, '05-filtros', { el: '.acn-sac-filtros' });
+    await foto(page, '04-painel-quem-age', { el: '.acn-sacv-antigas' });
+    await foto(page, '05-filtros', { el: '.acn-sacv-topo' });
     await alturaTotal(page, 1900);
-    await foto(page, '06-quadro', { el: '.acn-kb' });
+    await foto(page, '06-quadro', { el: '.acn-sacv .acn-vn-quadro' });
     await alturaTotal(page, 950);
 
     // cartão com o menu ⋯
-    await page.evaluate(() => document.querySelector('.acn-kb').scrollIntoView({ block: 'start' }));
+    await page.evaluate(() => document.querySelector('.acn-sacv .acn-vn-quadro').scrollIntoView({ block: 'nearest' }));
     await cartao(page, 'OS-0103');
     await foto(page, '07-cartao-da-os', { el: '[data-foto-alvo]' });
     console.log('menu:', await noCartao(page, 'OS-0103', 'button', 'Mais ações da OS'));
@@ -170,39 +170,38 @@ const modalFoto = async (page, nome, altura = 1300, seletor = '.modal-box') => {
     await page.keyboard.press('Escape'); await espera(300);
 
     // lote
-    await page.evaluate(() => { const c = document.querySelector('.acn-kb-lote'); if (c) c.scrollIntoView({ block: 'center' }); });
-    await clicaTexto(page, '.acn-kb-lote > button', '^Abrir o lote$'); await espera(500);
-    await page.addStyleTag({ content: '.acn-kb-corpo{max-height:none!important;overflow:visible!important}' });
+    await page.evaluate(() => { const c = document.querySelector('[data-teste=cartao-lote]'); if (c) c.scrollIntoView({ block: 'center' }); });
+    await clicaTexto(page, '[data-teste=cartao-lote] button', '^Abrir o lote$'); await espera(500);
     await espera(300);
     // alta o bastante para o cartão caber sem passar por baixo da barra do alto
     await alturaTotal(page, 1800);
-    await page.evaluate(() => { const c = document.querySelector('.acn-kb-lote'); if (c) c.scrollIntoView({ block: 'center' }); });
+    await page.evaluate(() => { const c = document.querySelector('[data-teste=cartao-lote]'); if (c) c.scrollIntoView({ block: 'center' }); });
     await espera(300);
-    await foto(page, '09-cartao-do-lote', { el: '.acn-kb-lote' });
+    await foto(page, '09-cartao-do-lote', { el: '[data-teste=cartao-lote]' });
     await alturaTotal(page, 950);
-    await recorte(page, '09b-lote-aberto-botoes', () => { const o = [...document.querySelectorAll('.acn-kb-lote-os')][0]; if (!o) return null; o.scrollIntoView({ block: 'center' }); const r = o.getBoundingClientRect(); return { x: Math.max(0, r.left - 10), y: Math.max(0, r.top - 10), width: r.width + 20, height: r.height + 20 }; });
-    await page.evaluate(() => { const s = [...document.querySelectorAll('style')].find(x => x.textContent.includes('acn-kb-corpo{max-height:none')); if (s) s.remove(); });
-    await clicaTexto(page, '.acn-kb-lote > button', '^Fechar o lote$'); await espera(300);
+    await recorte(page, '09b-lote-aberto-botoes', () => { const o = document.querySelector('[data-teste=os-do-lote]'); if (!o) return null; o.scrollIntoView({ block: 'center' }); const r = o.getBoundingClientRect(); return { x: Math.max(0, r.left - 10), y: Math.max(0, r.top - 10), width: r.width + 20, height: r.height + 20 }; });
+    await clicaTexto(page, '[data-teste=cartao-lote] button', '^Fechar o lote$'); await espera(300);
 
     // resumo da OS
-    await page.evaluate(() => { const k = [...document.querySelectorAll('.acn-kb-card:not(.acn-kb-lote)')].find(x => x.innerText.includes('OS-0112')); if (k) k.querySelector('.acn-kb-equip').click(); });
+    await page.evaluate(() => { const k = [...document.querySelectorAll('[data-teste=cartao-os]')].find(x => x.innerText.includes('OS-0112')); if (k) k.querySelector('b').click(); });
     await espera(700);
-    await modalFoto(page, '10-resumo-da-os', 1120, '.acn-opl');
+    await modalFoto(page, '10-resumo-da-os', 1120, '.acn-sacv-resumo');
     await alturaTotal(page, 1500);
-    await recorte(page, '10b-resumo-topo', () => { const m = [...document.querySelectorAll('.acn-opl')].pop(); if (!m) return null; const r = m.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: Math.min(1000, r.height) }; });
+    await recorte(page, '10b-resumo-topo', () => { const m = [...document.querySelectorAll('.acn-sacv-resumo')].pop(); if (!m) return null; const r = m.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: Math.min(1000, r.height) }; });
     await alturaTotal(page, 950);
     await fecha(page);
 
-    // lista
+    // lista, com a OS ao lado, e tabela
     await clicaTexto(page, 'button, [role=radio], label', '^Lista$'); await espera(700);
-    await page.evaluate(() => document.querySelector('table.acn-tabela:not([aria-label])').scrollIntoView({ block: 'start' }));
-    await espera(300);
-    await foto(page, '11-lista', { clip: { x: 0, y: 70, width: 1500, height: 880 } });
-    await clicaTexto(page, 'button, [role=radio], label', '^Kanban$'); await espera(500);
+    await page.evaluate(() => { const l = [...document.querySelectorAll('.acn-vn-item-abrir')].find(x => x.innerText.includes('OS-0103')); if (l) l.click(); }); await espera(900);
+    await foto(page, '11-lista', { clip: { x: 0, y: 56, width: 1500, height: 894 } });
+    await clicaTexto(page, 'button, [role=radio], label', '^Tabela$'); await espera(900);
+    await foto(page, '11b-tabela', { clip: { x: 0, y: 56, width: 1500, height: 894 } });
+    await clicaTexto(page, 'button, [role=radio], label', '^Quadro$'); await espera(500);
 
     // janelas de cada passo
     const janela = async (numero, botao, nome, seletor = 'button') => {
-      await page.evaluate(() => document.querySelector('.acn-kb').scrollIntoView({ block: 'start' }));
+      await page.evaluate(() => document.querySelector('.acn-sacv .acn-vn-quadro').scrollIntoView({ block: 'nearest' }));
       const r = await noCartao(page, numero, seletor, botao); console.log(nome, r);
       await espera(700);
       await modalFoto(page, nome);
@@ -220,7 +219,7 @@ const modalFoto = async (page, nome, altura = 1300, seletor = '.modal-box') => {
 
     // itens do menu ⋯
     const menuItem = async (numero, item, nome, altura, seletor) => {
-      await page.evaluate(() => document.querySelector('.acn-kb').scrollIntoView({ block: 'start' }));
+      await page.evaluate(() => document.querySelector('.acn-sacv .acn-vn-quadro').scrollIntoView({ block: 'nearest' }));
       await noCartao(page, numero, 'button', 'Mais ações da OS'); await espera(400);
       const ok = await page.evaluate((item) => { const b = [...document.querySelectorAll('[role=menu] [role=menuitem]')].find(x => x.innerText.trim() === item); if (b) b.click(); return !!b; }, item);
       console.log(nome, ok); await espera(700);
@@ -236,16 +235,16 @@ const modalFoto = async (page, nome, altura = 1300, seletor = '.modal-box') => {
     await menuItem('OS-0102', 'Cancelar OS', '28-cancelar-os-motivo', 700, '.acn-dialogo'); await fecha(page);
 
     // registrar atendimento já realizado (lote)
-    await page.evaluate(() => { const c = document.querySelector('.acn-kb-lote'); if (c) c.scrollIntoView({ block: 'center' }); });
-    await clicaTexto(page, '.acn-kb-lote > button', 'Registrar atendimento já realizado'); await espera(700);
+    await page.evaluate(() => { const c = document.querySelector('[data-teste=cartao-lote]'); if (c) c.scrollIntoView({ block: 'center' }); });
+    await clicaTexto(page, '[data-teste=cartao-lote] button', 'Registrar atendimento já realizado'); await espera(700);
     await defineCampo(page, '#registro-executor', 'Técnico Exemplo (oficina parceira)');
     await defineCampo(page, '#registro-observacao', 'Revisão da prussiana feita no pátio da Defesa Civil; nenhuma peça trocada.');
     await espera(300);
     await modalFoto(page, '29-registrar-atendimento-ja-realizado', 1100);
     await fecha(page);
     // passagens em lote (M4, 03/11/2026): a mesma passagem para as OS marcadas do lote
-    await page.evaluate(() => { const c = document.querySelector('.acn-kb-lote'); if (c) c.scrollIntoView({ block: 'center' }); });
-    await clicaTexto(page, '.acn-kb-lote > button', 'Passar as OS do lote'); await espera(700);
+    await page.evaluate(() => { const c = document.querySelector('[data-teste=cartao-lote]'); if (c) c.scrollIntoView({ block: 'center' }); });
+    await clicaTexto(page, '[data-teste=cartao-lote] button', 'Passar as OS do lote'); await espera(700);
     await modalFoto(page, '29b-passar-as-os-do-lote', 1100);
     await fecha(page);
     // registrar pelo menu de uma OS só
@@ -253,8 +252,8 @@ const modalFoto = async (page, nome, altura = 1300, seletor = '.modal-box') => {
 
     // arrastar o cartão para outra coluna (janela de escolha)
     const arrastou = await page.evaluate(async () => {
-      const k = [...document.querySelectorAll('.acn-kb-card:not(.acn-kb-lote)')].find(x => x.innerText.includes('OS-0104'));
-      const col = [...document.querySelectorAll('.acn-kb-col')].find(c => /EM ANDAMENTO/i.test(c.innerText.slice(0, 40)));
+      const k = [...document.querySelectorAll('[data-teste=cartao-os]')].find(x => x.innerText.includes('OS-0104'));
+      const col = document.querySelector('.acn-vn-coluna[data-coluna=andamento]');
       if (!k || !col) return false;
       const dt = new DataTransfer();
       k.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
@@ -266,11 +265,11 @@ const modalFoto = async (page, nome, altura = 1300, seletor = '.modal-box') => {
     console.log('arrastou', arrastou); await espera(700);
     await modalFoto(page, '31-mover-escolher-o-passo', 800); await fecha(page);
     // o quadro com a coluna destacada durante o arraste
-    await page.evaluate(() => document.querySelector('.acn-kb').scrollIntoView({ block: 'start' }));
-    await page.evaluate(() => { const k = [...document.querySelectorAll('.acn-kb-card:not(.acn-kb-lote)')].find(x => x.innerText.includes('OS-0104')); k.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: new DataTransfer() })); });
+    await page.evaluate(() => document.querySelector('.acn-sacv .acn-vn-quadro').scrollIntoView({ block: 'nearest' }));
+    await page.evaluate(() => { const k = [...document.querySelectorAll('[data-teste=cartao-os]')].find(x => x.innerText.includes('OS-0104')); k.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: new DataTransfer() })); });
     await espera(400);
-    await alturaTotal(page, 1900); await foto(page, '32-arrastando-o-cartao', { el: '.acn-kb' }); await alturaTotal(page, 950);
-    await page.evaluate(() => { const k = [...document.querySelectorAll('.acn-kb-card')].find(x => x.innerText.includes('OS-0104')); if (k) k.dispatchEvent(new DragEvent('dragend', { bubbles: true })); });
+    await alturaTotal(page, 1900); await foto(page, '32-arrastando-o-cartao', { el: '.acn-sacv .acn-vn-quadro' }); await alturaTotal(page, 950);
+    await page.evaluate(() => { const k = [...document.querySelectorAll('[data-teste=cartao-os]')].find(x => x.innerText.includes('OS-0104')); if (k) k.dispatchEvent(new DragEvent('dragend', { bubbles: true })); });
 
     // Nova OS
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -320,10 +319,10 @@ const modalFoto = async (page, nome, altura = 1300, seletor = '.modal-box') => {
 
   if (quer('nfc')) {
     await clicaTexto(page, 'button, [role=tab]', '^Chamados NFC$'); await espera(1500);
-    await page.evaluate(() => { const a = document.querySelector('.acn-sac-abas'); if (a) a.scrollIntoView({ block: 'start' }); });
-    await (async (page, nome) => recorte(page, nome, () => { const a = document.querySelector('.acn-sac-abas'); if (!a) return null; const ra = a.getBoundingClientRect(); let fim = ra.bottom; for (let n = a.nextElementSibling; n; n = n.nextElementSibling) fim = Math.max(fim, n.getBoundingClientRect().bottom); return { x: 0, y: Math.max(0, ra.top - 8), width: 1500, height: Math.min(window.innerHeight - Math.max(0, ra.top - 8) - 4, fim - ra.top + 16) }; }))(page, '40-chamados-nfc');
-    await clicaTexto(page, '.acn-nfc-card button', '^Notas$'); await espera(600);
-    await modalFoto(page, '41-chamado-nfc-notas', 800); await fecha(page);
+    await page.evaluate(() => { const l = document.querySelector('.acn-vn-item-abrir'); if (l) l.click(); }); await espera(700);
+    await foto(page, '40-chamados-nfc', { clip: { x: 0, y: 56, width: 1500, height: 894 } });
+    await page.evaluate(() => { const p = document.querySelector('#nfc-notas-input').closest('.acn-vn-parte'); p.setAttribute('data-foto-alvo', '1'); p.scrollIntoView({ block: 'center' }); }); await espera(300);
+    await foto(page, '41-chamado-nfc-notas', { el: '[data-foto-alvo]' });
   }
 
   if (quer('garantia')) {
@@ -369,12 +368,11 @@ const modalFoto = async (page, nome, altura = 1300, seletor = '.modal-box') => {
 
   if (quer('cad')) {
     await clicaTexto(page, 'button, [role=tab]', '^Cadastros$'); await espera(1200);
-    await page.evaluate(() => { const a = document.querySelector('.acn-sac-abas'); if (a) a.scrollIntoView({ block: 'start' }); });
-    await (async (page, nome) => recorte(page, nome, () => { const a = document.querySelector('.acn-sac-abas'); if (!a) return null; const ra = a.getBoundingClientRect(); let fim = ra.bottom; for (let n = a.nextElementSibling; n; n = n.nextElementSibling) fim = Math.max(fim, n.getBoundingClientRect().bottom); return { x: 0, y: Math.max(0, ra.top - 8), width: 1500, height: Math.min(window.innerHeight - Math.max(0, ra.top - 8) - 4, fim - ra.top + 16) }; }))(page, '80-cadastros-equipamentos');
+    await foto(page, '80-cadastros-equipamentos', { clip: { x: 0, y: 56, width: 1500, height: 560 } });
     await clicaTexto(page, 'button, label, [role=radio]', 'Categorias'); await espera(700);
-    await (async (page, nome) => recorte(page, nome, () => { const a = document.querySelector('.acn-sac-abas'); if (!a) return null; const ra = a.getBoundingClientRect(); let fim = ra.bottom; for (let n = a.nextElementSibling; n; n = n.nextElementSibling) fim = Math.max(fim, n.getBoundingClientRect().bottom); return { x: 0, y: Math.max(0, ra.top - 8), width: 1500, height: Math.min(window.innerHeight - Math.max(0, ra.top - 8) - 4, fim - ra.top + 16) }; }))(page, '81-cadastros-categorias');
+    await foto(page, '81-cadastros-categorias', { clip: { x: 0, y: 56, width: 1500, height: 560 } });
     await clicaTexto(page, 'button, label, [role=radio]', 'Tipos de Serviço'); await espera(700);
-    await (async (page, nome) => recorte(page, nome, () => { const a = document.querySelector('.acn-sac-abas'); if (!a) return null; const ra = a.getBoundingClientRect(); let fim = ra.bottom; for (let n = a.nextElementSibling; n; n = n.nextElementSibling) fim = Math.max(fim, n.getBoundingClientRect().bottom); return { x: 0, y: Math.max(0, ra.top - 8), width: 1500, height: Math.min(window.innerHeight - Math.max(0, ra.top - 8) - 4, fim - ra.top + 16) }; }))(page, '82-cadastros-tipos-de-servico');
+    await foto(page, '82-cadastros-tipos-de-servico', { clip: { x: 0, y: 56, width: 1500, height: 560 } });
   }
 
   console.log('gravações bloqueadas/simuladas:', s.gravacoes.length, '| erros de console:', s.consoleErros.length);

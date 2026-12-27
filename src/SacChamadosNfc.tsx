@@ -81,13 +81,15 @@ export function BarraDosChamados({ ctx, aberta }: { ctx: ContextoDosChamados; ab
   </>;
 }
 
-export function ChamadosNfc({ ctx, escolhido, onEscolher, agenda }: { ctx: ContextoDosChamados; escolhido: string | null; onEscolher: (id: string | null) => void; agenda: React.ReactNode }) {
+export function ChamadosNfc({ ctx, aberto, onEscolher, agenda }: { ctx: ContextoDosChamados; /** o chamado aberto, com o que acabou de ser gravado */ aberto: ChamadoNfc | null; onEscolher: (id: string | null) => void; agenda: React.ReactNode }) {
   const vazio = ctx.chamados.length ? null : ctx.carregando || (!ctx.jaLeu && !ctx.erro) ? <div className="acn-empty">Carregando...</div> : ctx.erro ? null : <div className="acn-empty">Nenhum chamado encontrado. Clique em "Atualizar" para ler de novo.</div>;
+  const fora = !!aberto && !ctx.chamados.some(c => c.id === aberto.id);   // o filtro o tirou da lista: continua à vista, num grupo no alto
   return (
-    <ListaDetalhe<ChamadoNfc> itens={ctx.chamados} chave={c => String(c.id)} escolhido={escolhido} onEscolher={onEscolher} rotulo="lista de chamados" aviso={vazio} avisoFora={ctx.carregando ? null : undefined}
+    <ListaDetalhe<ChamadoNfc> itens={fora ? [aberto!, ...ctx.chamados] : ctx.chamados} chave={c => String(c.id)} escolhido={aberto ? String(aberto.id) : null} onEscolher={onEscolher} rotulo="lista de chamados" aviso={vazio} avisoFora={null}
+      grupos={fora ? [{ id: 'aberto', rotulo: 'Aberto agora' }, { id: 'lista', rotulo: 'Chamados' }] : undefined} grupoDe={c => (c.id === aberto?.id ? 'aberto' : 'lista')}
       semEscolha={<div className="acn-sacv-inicio">{agenda}<p>Escolha um chamado da lista para ver o relato do cliente, atender e registrar as notas.</p></div>}
       linha={c => <ItemVn codigo={c.nome_solicitante || 'Anônimo'} selo={<SituacaoDo c={c} />} titulo={[c.chassi, c.placa].filter(Boolean).join(' · ')} sub={[c.modelo, c.orgao_cliente].filter(Boolean).join(' · ') || undefined}
         extra={<><small className="acn-garv-proximo">{c.descricao_defeito}</small><span className="acn-pcp-avisos"><IdadeDo c={c} />{c.atendido_por && <em>Atendente: {c.atendido_por}</em>}</span></>} />}
-      detalhe={c => <Detalhe c={c} ctx={ctx} />} />
+      detalhe={c => <Detalhe c={aberto && aberto.id === c.id ? aberto : c} ctx={ctx} />} />
   );
 }

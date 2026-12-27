@@ -29,7 +29,7 @@ O SAC tem **quatro abas**, no alto da tela:
 | **Garantia** | A **ficha** de cada atendimento em garantia: avaliação, fornecedor, custos, autorização, peças, apontamentos | Antes de abrir qualquer OS de garantia |
 | **Cadastros** | As listas que alimentam a Nova OS: tipos de equipamento, categorias e tipos de serviço | De vez em quando |
 
-Acima das abas fica a **Agenda do SAC**: compromissos do setor, que você marca como concluídos ou exclui.
+Cada aba traz também a **Agenda do SAC**: compromissos do setor, que você marca como concluídos ou exclui. Na **Lista** ela fica ao lado enquanto nenhuma OS foi escolhida; no **Quadro**, abre no botão **Agenda**.
 
 ### A viagem de uma OS
 
@@ -77,25 +77,27 @@ Duas variações importantes:
 
 ![A aba Ordens de Serviço inteira, com os dados de exemplo](img/01-tela-inicial.jpg)
 
-A tela tem sete partes, nesta ordem:
+De cima para baixo:
 
-1. **Agenda do SAC.** Compromissos do setor. Filtros **Hoje, Semana, Mês, Todos**; **Meus**, **Equipe** ou **De todos** (só para gerentes); **Ver concluídos**. O botão **Novo** abre o *Novo compromisso*: título, data e hora, descrição (use **@Nome** para avisar alguém), fotos ou vídeos e os participantes.
-2. **As quatro abas** (Ordens de Serviço, Chamados NFC, Garantia, Cadastros).
-3. **O título "SAC — Ordens de Serviço (N)"** com o número de OS que passam pelos filtros, o seletor **Lista | Kanban**, a hora da última leitura (**"Atualizado às 10:38"**), o botão **Atualizar** e o botão verde **Nova OS**. A lista se atualiza **sozinha a cada minuto** (e o **Atualizar** lê na hora, sem piscar a tela); se a leitura falhar, a tela **mantém a lista que já tinha** e avisa.
-4. **"Como a OS caminha".** Um botão que **começa fechado**; ao abrir, mostra três linhas com as etapas de cada caminho (Laboratório, Veículo presencial, Veículo remota). Serve de consulta: mostra por quais etapas a OS passa. Cada pessoa vê a legenda aberta ou fechada como deixou da última vez, neste computador.
-5. **O painel "O que está com cada setor hoje".**
-6. **Os filtros.**
-7. **O quadro (Kanban) ou a lista.**
+1. **As quatro abas** (Ordens de Serviço, Chamados NFC, Garantia, Cadastros).
+2. **A busca e os filtros**, a escolha de como ver (**Quadro**, **Lista** ou **Tabela**) e o botão **Nova OS**. O sistema lembra a sua escolha neste computador.
+3. **Quem tem que agir**, com o número de OS de cada setor. Do lado direito: quantas OS passam pelos filtros, a hora da última leitura (**"Atualizado às 10:38"**), o botão **Atualizar**, a **Agenda** (no Quadro) e **"Como a OS caminha"**. A tela se atualiza **sozinha a cada minuto**; se a leitura falhar, ela **mantém o que já tinha** e avisa em vermelho, com o botão **Tentar de novo**.
+4. **Os avisos:** o que espera o SAC há mais tempo.
+5. **O Quadro, a Lista ou a Tabela.**
 
 ![As quatro abas](img/02-abas.jpg)
 
-### O painel "O que está com cada setor hoje"
+**Agenda do SAC.** Compromissos do setor. Filtros **Hoje, Semana, Mês, Todos**; **Meus**, **Equipe** ou **De todos** (só para gerentes); **Ver concluídos**. O botão **Novo** abre o *Novo compromisso*: título, data e hora, descrição (use **@Nome** para avisar alguém), fotos ou vídeos e os participantes.
 
-![Painel que mostra quem tem que agir](img/04-painel-quem-age.jpg)
+**"Como a OS caminha".** Um botão que **começa fechado**; ao abrir, mostra três linhas com as etapas de cada caminho (Laboratório, Veículo presencial, Veículo remota). Cada pessoa vê a legenda aberta ou fechada como deixou da última vez, neste computador.
 
-- Os botões **SAC, Laboratório, Produção, Fiscal, Cliente** mostram quantas OS aguardam cada um e quantas já estão paradas (por exemplo, *SAC (12 · 3 paradas)*). **Clique num deles** para filtrar o quadro e a lista só com as OS daquele setor. **Todos** limpa.
-- A **faixa vermelha** aparece quando há OS esperando o SAC há 7 dias ou mais. Diz qual é a mais parada. O botão **Ver na lista** abre a lista já filtrada por SAC e por "paradas".
-- A **tabela** mostra as **3 OS mais paradas que são do SAC**, com a etapa, **o que fazer** e **há quantos dias** a OS está na etapa. **Clique numa linha** para abrir o **resumo completo** da OS. Para ver todas, use **Ver todas na lista** (ou o botão **SAC** do painel).
+### Quem tem que agir e o que espera o SAC
+
+![O que espera o SAC há mais tempo](img/04-painel-quem-age.jpg)
+
+- Os botões **SAC, Laboratório, Produção, Fiscal, Cliente** mostram quantas OS aguardam cada um e quantas já estão paradas (por exemplo, *SAC (12 · 3 paradas)*). **Clique num deles** para ver só as OS daquele setor. **Todos** limpa.
+- A **faixa vermelha** aparece quando há OS esperando o SAC há 7 dias ou mais. Diz qual é a mais parada. O botão **Ver na lista** abre a Lista já filtrada por SAC e por "paradas".
+- Ao lado, no Quadro e na Tabela, as **3 OS mais paradas que são do SAC**, com **o que fazer**, o cliente, a etapa e **há quantos dias** a OS está nela. **Clique numa delas** para abrir o **resumo completo**. Para ver todas, use **Ver todas na lista**.
 
 > **Dica:** comece o dia pela faixa vermelha. Ela lista justamente o que está esperando por você.
 
@@ -106,16 +108,16 @@ A tela tem sete partes, nesta ordem:
 | Filtro | O que faz |
 |---|---|
 | **Buscar OS / cliente / equip.** | Procura pelo número da OS, nome do cliente ou equipamento. Não diferencia acento nem maiúscula |
-| **Todos os status** | Mostra só uma etapa (por exemplo, "Orç. Enviado") |
-| **Todos os tipos** | Os tipos de serviço **do cadastro** (aba Cadastros), mais os que ainda aparecem em OS antigas |
-| **Presencial / Remota** | **Veiculares** (todas as OS de veículo), **Presencial** ou **Remota** |
-| **Todas as empresas** | ACN, DETECH ou **Sem empresa** (OS antigas) |
+| **Status** | Mostra só uma etapa (por exemplo, "Orç. Enviado") |
+| **Tipo** | Os tipos de serviço **do cadastro** (aba Cadastros), mais os que ainda aparecem em OS antigas |
+| **Atendimento** | **Veiculares** (todas as OS de veículo), **Presencial** ou **Remota** |
+| **Empresa** | ACN, DETECH ou **Sem empresa** (OS antigas) |
 | **Parada há…** | OS paradas há 7, 15 ou 30 dias ou mais |
-| **Limpar** | Desliga todos os filtros de uma vez, incluindo o painel e a busca |
+| **Limpar** | Aparece quando há filtro ligado e desliga todos de uma vez, incluindo a busca e o setor |
 
-> **Atenção:** se uma OS "sumiu", confira se há filtro ligado (o número em "(N)" no título diz quantas passaram). As OS **Reprovadas** e **Canceladas** não aparecem no quadro: ficam na lista, pelo filtro de status.
+> **Atenção:** se uma OS "sumiu", confira se há filtro ligado (o número **"N OS"**, à direita, diz quantas passaram). As OS **Reprovadas** e **Canceladas** não aparecem no Quadro: ficam na Lista, pelo filtro de status.
 
-### O quadro (Kanban)
+### O Quadro (Kanban)
 
 ![O quadro com as quatro colunas](img/06-quadro.jpg)
 
@@ -128,18 +130,24 @@ O quadro tem **quatro colunas**. Cada OS fica na coluna da etapa em que está:
 | **NO FISCAL / AGUARDANDO ENTREGA** | Aguardando Envio Fiscal, Aguardando Emissão NF, Faturada - Aguardando Entrega |
 | **CONCLUÍDO** | Concluído, Entregue |
 
-O número no canto de cada coluna é a quantidade de cartões. Você pode **arrastar o cartão** de uma coluna para outra: veja *Mover a OS entre as etapas*. **Aprovado** e **Provisionada** aparecem em **azul** (andamento): verde fica só para o que deu certo e não pede nada de você. Uma dica acima do quadro lembra que, **no celular e no tablet, o arrastar não funciona**: use o menu **⋯ > Mover para…** do cartão.
+O número no canto de cada coluna é a quantidade de cartões. Você pode **arrastar o cartão** de uma coluna para outra: veja *Mover a OS entre as etapas*. **Aprovado** e **Provisionada** aparecem em **azul** (andamento): verde fica só para o que deu certo e não pede nada de você. Também dá para mover pelo menu **⋯ > Mover para…** do cartão, que é o caminho **no celular e no tablet**, onde o arrastar não funciona. No celular o Quadro mostra **uma coluna por vez**: escolha na faixa de cima.
 
-Duas faixas podem aparecer acima do quadro: **"N OS reprovadas ficam fora do quadro"** e **"N OS canceladas ficam fora do quadro e da lista"**. O botão **Ver na lista** leva até elas.
+Acima das colunas podem aparecer dois botões: **"N OS reprovada(s) fora do quadro"** e **"N OS cancelada(s) fora do quadro"**. Clique para vê-las na Lista.
 
-### A lista
+### A Lista
 
-![A lista de OS](img/11-lista.jpg)
+![A Lista, com a OS ao lado](img/11-lista.jpg)
 
-Mostra as mesmas OS em linhas. As colunas são: **Nº OS** (com empresa, PV, ficha e lote), **Tipo**, **Atendimento** (Presencial ou Remota), **Equipamento**, **Cliente**, **Abertura**, **Prazo do orçamento**, **Valor**, **Status** e **Ações**. Os tempos (**Tempo do orçamento** e **Tempo da execução**) ficam escondidos: o botão **Mais colunas**, acima da lista, mostra os dois, e **Menos colunas** volta ao normal.
+À esquerda, as OS separadas por **quem tem que agir**, com a **mais parada primeiro** e, em cada uma, **o que fazer**. Clique numa OS: à direita aparece tudo o que está registrado nela, com os **botões da etapa no alto** e o menu **⋯**. São os mesmos botões do cartão do Quadro. Dá para passar de uma OS a outra sem abrir e fechar janela. O grupo **Sem ação pendente** (OS entregues) começa recolhido.
+
+### A Tabela
+
+![A Tabela, com todas as colunas](img/11b-tabela.jpg)
+
+Mostra as mesmas OS em linhas, com todas as colunas. **Clique no número** para abrir o resumo da OS. As colunas são: **Nº OS** (com empresa, PV, ficha e lote), **Tipo**, **Atendimento** (Presencial ou Remota), **Equipamento**, **Cliente**, **Abertura**, **Prazo do orçamento**, **Valor**, **Status** e **Ações**. Os tempos (**Tempo do orçamento** e **Tempo da execução**) ficam escondidos: o botão **Mais colunas**, acima da Tabela, mostra os dois, e **Menos colunas** volta ao normal.
 
 - A linha fica **rosada** quando a OS está **Reprovada** ou **parada**.
-- A lista **lê todas as OS**, mesmo quando passam de mil. Se o banco recusar algo, o aviso diz o motivo em português (número de OS repetido, falta de permissão, sem conexão) em vez de uma sigla técnica.
+- O sistema **lê todas as OS**, mesmo quando passam de mil. Se o banco recusar algo, o aviso diz o motivo em português (número de OS repetido, falta de permissão, sem conexão) em vez de uma sigla técnica.
 - **KPI Exec.** só aparece na OS remota: compara as **horas cobradas na cotação** com as **horas reais** apontadas pela Produção. **▲** quer dizer que você cobrou mais horas do que a Produção levou; **▼**, menos.
 - Os botões da coluna **Ações** são os mesmos do cartão do quadro.
 
@@ -162,14 +170,14 @@ Mostra as mesmas OS em linhas. As colunas são: **Nº OS** (com empresa, PV, fic
 | **Barra com "etapa 2 de 9"** | Quanto da viagem a OS já fez, pelo caminho dela. As partes **verdes** estão feitas, a **azul** é a atual |
 | **Abertura, prazo do orçamento, R$** | Datas e valor |
 | **Acompanhamento** | Acompanhamento da OS (anotações do setor) |
-| **Botão verde** (por exemplo, **Enviar**) | O passo que a OS espera de **você** nesta etapa |
+| **Botão cheio** (por exemplo, **Enviar**) | O passo que a OS espera de **você** nesta etapa |
 | **⋯** | Menu com as outras ações |
 
-> **Dica:** **clique no cartão** (fora dos botões) para abrir o **resumo completo** da OS: andamento, dados do serviço e do cliente, valores, itens, compras, responsáveis, observações, arquivos e fotos.
+> **Dica:** a lateral **vermelha** do cartão é a OS parada ou que pede revisão de valor; a **azul** com "Alterada desde que você viu" é novidade. **Clique no cartão** (fora dos botões) para abrir o **resumo completo** da OS: andamento, dados do serviço e do cliente, valores, itens, compras, responsáveis, observações, arquivos e fotos.
 
 ![O resumo da OS](img/10b-resumo-topo.jpg)
 
-Quando a etapa é de **outro setor**, no lugar do botão verde aparece um texto cinza: **"Aguardando Fiscal"**, **"Aguardando o Laboratório iniciar"** ou **"Em execução no Laboratório"**. Não há nada a fazer até o setor agir.
+Quando a etapa é de **outro setor**, no lugar do botão principal aparece um texto cinza: **"Aguardando Fiscal"**, **"Aguardando o Laboratório iniciar"** ou **"Em execução no Laboratório"**. Não há nada a fazer até o setor agir.
 
 ## Os caminhos da OS
 
@@ -246,7 +254,7 @@ A OS **nasce em "Em Provisionamento"**, sem cotação. A Produção marca a data
 A OS que nasce da **venda** (janela *Nova OP / OS* do card do CRM) já vem **vendida**: cobrada, aprovada, **sem cotação**, com o valor da venda e o pedido de venda (selo **PV**). Quem lançou escolheu **quem executa**:
 
 - **Laboratório:** nasce **Aprovado** e o Laboratório recebe a demanda de execução. No cartão aparece **"Aguardando o Laboratório iniciar"** e depois **"Em execução no Laboratório"**.
-- **O SAC conclui:** nasce **Em Execução** e o botão verde é **Concluir OS**.
+- **O SAC conclui:** nasce **Em Execução** e o botão principal é **Concluir OS**.
 
 Depois de **Concluído**, a OS segue o caminho 1: **Enviar ao Fiscal** e **Entrega**.
 

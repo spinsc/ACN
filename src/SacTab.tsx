@@ -209,7 +209,8 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   const [loadNfc,      setLoadNfc]      = useState(false);
   const [nfcStatus,    setNfcStatus]    = useState('');
   const [nfcAbertos,   setNfcAbertos]   = useState(0); // total REAL de chamados "Aberto" (R25): não depende do filtro nem do que está carregado
-  const [chamadoAberto, setChamadoAberto] = useState<string | null>(null);   // o chamado aberto ao lado da lista
+  const [chamadoAberto, setChamadoAberto] = useState<ChamadoNfc | null>(null);   // o chamado aberto ao lado da lista: guardado inteiro, porque o filtro pode tirá-lo dela (atender com o filtro "Aberto")
+  const [alertasDaAgenda, setAlertasDaAgenda] = useState(0);
   const [ordens, setOrdens]             = useState<OrdemSac[]>([]);
   // Linhas/cards com alteração não vista por este usuário — mesmo padrão
   // usado nas telas de OP (ver AuditSystem.tsx).
@@ -1737,7 +1738,8 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
   // cabeçalho é o total real de chamados abertos — antes contava só os carregados e, filtrando "Concluído", dizia "0 aberto(s)". O parâmetro tem padrão para
   // quem chama sem argumento (abrir a aba, depois de gravar); o botão "Carregar" chama sem argumento de propósito (o clique não pode virar o filtro).
   const leituraNfc = useRef(0);
-  const chamadosAgora = useRef(chamadosNfc); chamadosAgora.current = chamadosNfc;
+  const chamadoNaTela = chamadoAberto ? chamadosNfc.find((x) => x.id === chamadoAberto.id) || chamadoAberto : null;
+  const chamadosAgora = useRef<ChamadoNfc[]>([]); chamadosAgora.current = [...chamadosNfc, ...(chamadoNaTela ? [chamadoNaTela] : [])];
   const carregarChamadosNfc = async (statusFiltro: string = nfcStatus) => {
     setLoadNfc(true);
     const minha = ++leituraNfc.current;   // trocar de status depressa: a resposta atrasada não passa por cima da nova
@@ -1750,6 +1752,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
     setErroNfc(erro ? explicarErroDoBanco(erro) : '');
     if (erro) return;
     setChamadosNfc(data || []);
+    setChamadoAberto(a => (a && (data || []).find((x) => x.id === a.id)) || a);
     setNfcAbertos((abertos || []).length);
     setLeuNfc(true);
   };
@@ -1771,7 +1774,8 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
     // "Atender" / "Concluir" falhavam em silêncio (a pessoa achava que tinha gravado). Agora o erro aparece e a função devolve se gravou.
     const { error } = await supabase.from('chamados_suporte').update(payload).eq('id', id);
     if (error) { alert('Erro ao gravar o chamado: ' + explicarErroDoBanco(error)); return false; }
-    setChamadosNfc(l => l.map(x => x.id === id ? { ...x, ...payload } as ChamadoNfc : x));
+    const comGravado = (x: ChamadoNfc) => x.id === id ? { ...x, ...payload } as ChamadoNfc : x;
+    setChamadosNfc(l => l.map(comGravado)); setChamadoAberto(a => a && comGravado(a));
     carregarChamadosNfc();
     return true;
   };
@@ -1809,7 +1813,8 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
     } else setResumoOS(os || null);
   };
   const osAberta = resumoOS ? ordens.find((x) => x.id === resumoOS.id) || resumoOS : null;
-  const agenda = <AgendaWidget setor="sac" currentUser={currentUser} compactoSeVazio />;
+  // a classe do detalhe faz trocar de OS, de aba ou de visão perguntar antes, se há um compromisso digitado e não salvo (R15)
+  const agenda = <div className="acn-vn-detalhe acn-sacv-caixa-agenda"><AgendaWidget setor="sac" currentUser={currentUser} compactoSeVazio aoContarAlertas={setAlertasDaAgenda} /></div>;
   const ordensNaTela = useOrdensDoSac({
     currentUser, ordens, filtradas: ordensFiltradas, tiposServico, naoLidas: ordensNaoLidas, numerosFichas, visao: visaoOS, trocarVisao: trocarVisaoOS,
     filtros, mudarFiltro: (campo, valor) => setFiltros((f) => ({ ...f, [campo]: valor })), limparFiltros: () => setFiltros(SEM_FILTROS),
@@ -1817,11 +1822,11 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
     // Etapa 7.24 (01/10/2026): só as fotos eram zeradas ao abrir; o documento escolhido numa abertura CANCELADA ficava na memória (o contador mostrava "1 arquivo(s)" com o campo vazio) e ia junto da OS seguinte
     novaOS: () => { setForm({ ...FORM_VAZIO }); setFotosEntradaFiles([]); setArquivosEntradaFiles([]); setAcessInput(''); setEquipLista([{ ...EQUIP_VAZIO }]); setCriarEmLote(false); setModalNova(true); },
     acoesDaOS, trocarEmpresa: trocarEmpresaOS, abrirFicha: abrirFichaDaOS, aberta: osAberta, abrir: (os) => setResumoOS(os), escolher: escolherOS,
-    registrarLote: (os) => abrirRegistroDeAtendimento(os, true), passarLote: (os) => abrirPassagemEmLote(os), arrastandoId, setArrastandoId, soltarNaColuna, agenda,
+    registrarLote: (os) => abrirRegistroDeAtendimento(os, true), passarLote: (os) => abrirPassagemEmLote(os), arrastandoId, setArrastandoId, soltarNaColuna, agenda, alertasDaAgenda,
   });
   const chamados: ContextoDosChamados = {
     chamados: chamadosNfc, abertos: nfcAbertos, status: nfcStatus, carregando: loadNfc, erro: erroNfc, jaLeu: leuNfc,
-    mudarStatus: (v) => { setNfcStatus(v); carregarChamadosNfc(v); }, atualizar: () => { carregarChamadosNfc(); },
+    mudarStatus: (v) => { setNfcStatus(v); setChamadoAberto(chamadoNaTela); setChamadosNfc([]); carregarChamadosNfc(v); }, atualizar: () => { carregarChamadosNfc(); },
     atender: (c) => { atualizarStatusNfc(c.id, 'Em Atendimento'); }, concluir: concluirChamadoNfc, abrirOS: abrirNovaOsDoChamado, salvarNotas: (c, notas) => atualizarStatusNfc(c.id, c.status!, notas),
   };
   const cadastros: ContextoDosCadastros = {
@@ -1835,9 +1840,9 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
   return (
     <div className="acn-garv-moldura">
       <TelaVn rola={abaAtiva === 'os' && ordensNaTela.rola} className={'acn-cad ' + (abaAtiva === 'garantia' ? 'acn-garv' : 'acn-sacv')} abas={<AbasVn ativa={abaAtiva} onChange={trocarDeAba} itens={ABAS_DO_SAC} />}
-        barra={abaAtiva === 'os' ? ordensNaTela.barra : abaAtiva === 'chamados_nfc' ? <BarraDosChamados ctx={chamados} aberta={!!chamadoAberto} /> : abaAtiva === 'cadastros' ? <BarraDosCadastros ctx={cadastros} /> : undefined}>
+        barra={abaAtiva === 'os' ? ordensNaTela.barra : abaAtiva === 'chamados_nfc' ? <BarraDosChamados ctx={chamados} aberta={!!chamadoNaTela} /> : abaAtiva === 'cadastros' ? <BarraDosCadastros ctx={cadastros} /> : undefined}>
         {abaAtiva === 'garantia' ? <GarantiaTab currentUser={currentUser} onGerarOS={abrirNovaOsDaGarantia} agenda={agenda} />
-          : abaAtiva === 'chamados_nfc' ? <ChamadosNfc ctx={chamados} escolhido={chamadoAberto} onEscolher={setChamadoAberto} agenda={agenda} />
+          : abaAtiva === 'chamados_nfc' ? <ChamadosNfc ctx={chamados} aberto={chamadoNaTela} onEscolher={(id) => setChamadoAberto(chamadosNfc.find((x) => String(x.id) === id) || null)} agenda={agenda} />
           : abaAtiva === 'cadastros' ? <CadastrosDoSac ctx={cadastros} agenda={agenda} />
           : ordensNaTela.miolo}
       </TelaVn>

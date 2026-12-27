@@ -4,10 +4,10 @@ import React, { useEffect, useState } from 'react';
 import { mdiAccessPoint, mdiAlertOutline, mdiArrowRight, mdiCheckCircleOutline, mdiChevronDown, mdiChevronUp, mdiMapMarkerOutline, mdiMenuDown, mdiMenuUp, mdiPlus, mdiRefresh, mdiTimerOutline, mdiWrenchOutline } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Chips, Faixa, Selo, hojeISO } from './Interface';
-import { BarraVn, BuscaVn, VisaoVn } from './VisualNovo';
+import { BarraVn, BuscaVn, SeloVn, VisaoVn } from './VisualNovo';
 import { CartaoDoQuadroVn, ColunaVn, QuadroVn } from './VisualNovoQuadro';
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
-import { SeletorEtapas, etapaInicial, useCelular } from './Celular';
+import { SeletorEtapas, etapaInicial, useCelular, useToque } from './Celular';
 import { SacResumoAoLado } from './SacResumoOS';
 import {
   COLUNAS_DO_QUADRO, LEGENDAS_DE_FLUXO, OPCOES_OS_PARADA_DIAS, PRAZO_OS_PARADA_DIAS, QUEM_AGE, STATUS_OS_CANCELADA, colunaDoQuadro, diasNaEtapa, movimentosDaOS, movimentosParaAColuna,
@@ -34,7 +34,7 @@ export type ContextoDasOrdens = {
   aberta: OrdemSac | null; abrir: (os: OrdemSac) => void; escolher: (id: string | null) => void;
   registrarLote: (os: OrdemSac) => void; passarLote: (os: OrdemSac) => void;
   arrastandoId: string | null; setArrastandoId: (id: string | null) => void; soltarNaColuna: (coluna: string) => void;
-  agenda: React.ReactNode;
+  agenda: React.ReactNode; alertasDaAgenda: number;
 };
 
 const guardado = (chave: string) => { try { return localStorage.getItem(chave); } catch { return null; } };
@@ -113,6 +113,7 @@ function Barra({ ctx, legenda, tempo, agenda }: { ctx: ContextoDasOrdens; legend
           {ctx.ultimaLeitura && <span className="acn-ajuda" data-teste="ultima-leitura" title="A lista se atualiza sozinha a cada minuto">Atualizado às {ctx.ultimaLeitura.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>}
           <Botao pequeno variante="discreto" icone={mdiRefresh} disabled={ctx.atualizando} title="Ler as OS de novo agora" onClick={ctx.atualizar}>Atualizar</Botao>
           {visao === 'quadro' && <Mostra chave={agenda}>Agenda</Mostra>}
+          {ctx.alertasDaAgenda > 0 && (visao !== 'quadro' || !agenda.aberta) && <SeloVn tom="ruim" title="Compromissos da agenda que pedem atenção agora">{ctx.alertasDaAgenda} alerta{ctx.alertasDaAgenda > 1 ? 's' : ''} na agenda</SeloVn>}
           <Mostra chave={legenda}>Como a OS caminha</Mostra>
           {visao === 'tabela' && <Mostra chave={tempo} title="Mostra ou esconde as colunas Tempo do orçamento e Tempo da execução">{tempo.aberta ? 'Menos colunas' : 'Mais colunas'}</Mostra>}
         </div>
@@ -146,7 +147,7 @@ function ComOSac({ ctx }: { ctx: ContextoDasOrdens }) {
   const { doSac } = resumoDoQueEstaComQuem(ctx.ordens);
   const paradas = doSac.filter(x => osParada(x.os));
   if (!doSac.length) return null;
-  const verNaLista = (soParadas: boolean) => { ctx.mudarFiltro('quem', 'SAC'); if (soParadas) ctx.mudarFiltro('parada', String(PRAZO_OS_PARADA_DIAS)); ctx.trocarVisao('lista'); };
+  const verNaLista = (soParadas: boolean) => { ctx.mudarFiltro('quem', 'SAC'); if (soParadas) ctx.mudarFiltro('parada', String(PRAZO_OS_PARADA_DIAS)); if (ctx.visao !== 'lista') ctx.trocarVisao('lista'); };
   const aviso = paradas.length > 0 && (
     <Faixa tom="erro" acao={<Botao pequeno onClick={() => verNaLista(true)}>Ver na lista</Botao>}>
       <strong>{paradas.length} OS esperam o SAC há {PRAZO_OS_PARADA_DIAS} dias ou mais.</strong> A mais parada é a {paradas[0].os.numero_os} ({minuscula(paradas[0].oque)}), há {paradas[0].dias} dias.
@@ -173,7 +174,7 @@ function Cartao({ ctx, o, doLote }: { ctx: ContextoDasOrdens; o: OrdemSac; doLot
   const { passos, acompanhar, menu } = ctx.acoesDaOS(o);
   return (
     <CartaoDoQuadroVn codigo={o.numero_os} tom={tomDaOS(o, naoLida)} onAbrir={() => ctx.abrir(o)} data-teste={doLote ? 'os-do-lote' : 'cartao-os'} data-os={o.numero_os} className={ctx.arrastandoId === o.id ? 'acn-sacv-arrastando' : undefined}
-      draggable={!doLote && movimentosDaOS(o).some(m => m.tipo !== 'cancelar')}
+      draggable={!doLote && !ctx.lendo && movimentosDaOS(o).some(m => m.tipo !== 'cancelar')}
       onDragStart={e => { if (doLote) return; ctx.setArrastandoId(o.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(o.id)); }}
       onDragEnd={() => ctx.setArrastandoId(null)}
       canto={<Trava lendo={ctx.lendo}>{menu}</Trava>} titulo={o.cliente_nome || '—'} sub={<>{apoioDaOS(o)}{doLote && o.numero_serie ? ' · SN ' + o.numero_serie : ''}</>}
@@ -211,11 +212,11 @@ function CartaoDoLote({ ctx, oss, aberto, alternar }: { ctx: ContextoDasOrdens; 
   </>;
 }
 
-function Quadro({ ctx, vazio }: { ctx: ContextoDasOrdens; vazio: string }) {
+type Lotes = { abertos: Set<string>; alternar: (id: string) => void };
+function Quadro({ ctx, vazio, lotes }: { ctx: ContextoDasOrdens; vazio: string; lotes: Lotes }) {
   const celular = useCelular();
   const [etapaCel, setEtapaCel] = useState<string | null>(null);
   const [colunaSobre, setColunaSobre] = useState<string | null>(null);
-  const [lotesAbertos, setLotesAbertos] = useState<Set<string>>(new Set());
   const { arrastandoId } = ctx;
   const arrastada = arrastandoId ? ctx.ordens.find(x => x.id === arrastandoId) : undefined;
   const colunas = COLUNAS_DO_QUADRO.map(c => ({ ...c, titulo: c.rotulo, itens: itensDaColuna(ctx.filtradas, c.id) })).map(c => ({ ...c, total: c.itens.length }));
@@ -227,19 +228,19 @@ function Quadro({ ctx, vazio }: { ctx: ContextoDasOrdens; vazio: string }) {
       onDrop={e => { e.preventDefault(); setColunaSobre(null); ctx.soltarNaColuna(c.id); }}>
       {!c.itens.length && <p className="acn-adp-vazio">{vazio}</p>}
       {c.itens.map(i => i.tipo === 'os' ? <Cartao key={i.o.id} ctx={ctx} o={i.o} />
-        : <CartaoDoLote key={'lote-' + i.id} ctx={ctx} oss={i.oss} aberto={lotesAbertos.has(i.id)} alternar={() => setLotesAbertos(s => { const n = new Set(s); if (!n.delete(i.id)) n.add(i.id); return n; })} />)}
+        : <CartaoDoLote key={'lote-' + i.id} ctx={ctx} oss={i.oss} aberto={lotes.abertos.has(i.id)} alternar={() => lotes.alternar(i.id)} />)}
     </ColunaVn>
   );
   if (celular) {
     const ativa = colunas.find(c => c.id === etapaCel) || colunas.find(c => c.id === etapaInicial(colunas))!;
     return (
-      <div className="acn-adp-celular">
+      <div className="acn-adp-celular" onDragEnd={() => setColunaSobre(null)}>
         <SeletorEtapas etapas={colunas} ativa={ativa.id} onChange={setEtapaCel} />
         <QuadroVn rotulo="Ordens de serviço por etapa">{coluna(ativa)}</QuadroVn>
       </div>
     );
   }
-  return <QuadroVn rotulo="Ordens de serviço por etapa">{colunas.map(coluna)}</QuadroVn>;
+  return <QuadroVn rotulo="Ordens de serviço por etapa" onDragEnd={() => setColunaSobre(null)}>{colunas.map(coluna)}</QuadroVn>;
 }
 
 // ─── A lista, com a OS ao lado ───────────────────────────────────────────────────────────────────────────────
@@ -249,7 +250,7 @@ function Lista({ ctx, aviso }: { ctx: ContextoDasOrdens; aviso: React.ReactNode 
   // a OS aberta que o filtro não traz (um link, a que acabou de mudar de etapa) continua à vista, num grupo no alto
   const fora = !!aberta && !ctx.filtradas.some(o => o.id === aberta.id);
   const itens = [...(fora ? [aberta!] : []), ...[...ctx.filtradas].sort((a, b) => (diasNaEtapa(b) ?? -1) - (diasNaEtapa(a) ?? -1))];
-  const tudoEncerrado = ctx.filtradas.every(o => !quemTemQueAgir(o));   // filtro "Cancelada", "Entregue"…: o grupo é o que a pessoa pediu, então já vem aberto
+  const tudoEncerrado = ctx.filtradas.every(o => !quemTemQueAgir(o)) || (!!aberta && !fora && !quemTemQueAgir(aberta));   // ou a OS aberta mora nesse grupo   // filtro "Cancelada", "Entregue"…: o grupo é o que a pessoa pediu, então já vem aberto
   return (
     <ListaDetalhe<OrdemSac> itens={itens} chave={o => String(o.id)} escolhido={aberta ? String(aberta.id) : null} onEscolher={ctx.escolher} rotulo="lista de OS" avisoFora={null}
       grupos={tudoEncerrado ? GRUPOS.map(g => ({ ...g, fechado: false })) : GRUPOS} grupoDe={o => (fora && o.id === aberta!.id ? 'aberta' : quemTemQueAgir(o)?.quem ?? 'fim')} aviso={aviso}
@@ -346,7 +347,9 @@ export function useOrdensDoSac(ctx: ContextoDasOrdens): { barra: React.ReactNode
   useEffect(() => { const m = window.matchMedia(TELA_ESTREITA), mudou = () => setEstreita(m.matches); m.addEventListener('change', mudou); return () => m.removeEventListener('change', mudou); }, []);
   // o Quadro precisa da altura: a agenda dele abre no botão da barra (na Lista e na Tabela ela já está à vista)
   const [agenda, setAgenda] = useState(() => guardado('acn-sac-agenda') === 'aberta');
-  const celular = useCelular();
+  const celular = useCelular(), toque = useToque();
+  const [lotesAbertos, setLotesAbertos] = useState<Set<string>>(new Set());   // mora aqui para o lote continuar aberto ao trocar de visão ou de aba
+  const lotes: Lotes = { abertos: lotesAbertos, alternar: id => setLotesAbertos(s => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; }) };
   const reprovadas = ctx.filtradas.filter(o => colunaDoQuadro(o.status!) === null).length;
   const canceladas = ctx.ordens.filter(o => o.status === STATUS_OS_CANCELADA).length;
   const nuncaLeu = ctx.ultimaLeitura === null;
@@ -360,24 +363,25 @@ export function useOrdensDoSac(ctx: ContextoDasOrdens): { barra: React.ReactNode
       agenda={{ aberta: agenda, alternar: () => { guardar('acn-sac-agenda', agenda ? 'fechada' : 'aberta'); setAgenda(!agenda); } }} />
     <div className="acn-pcp-faixas acn-cad-faixas acn-sacv-faixas" data-aberta={ctx.visao === 'lista' && ctx.aberta ? '' : undefined}>
       {ctx.erroLeitura && (
-        <Faixa tom="erro" acao={<Botao pequeno icone={mdiRefresh} disabled={ctx.atualizando} onClick={ctx.atualizar}>Tentar de novo</Botao>}>
+        <div data-erro=""><Faixa tom="erro" acao={<Botao pequeno icone={mdiRefresh} disabled={ctx.atualizando} onClick={ctx.atualizar}>Tentar de novo</Botao>}>
           Não foi possível ler as OS ({ctx.erroLeitura}). {nuncaLeu ? 'Isso não quer dizer que não haja OS.' : 'A tela mostra a última leitura.'}
-        </Faixa>
+        </Faixa></div>
       )}
       {legenda && <Legenda />}
       <ComOSac ctx={ctx} />
-      {ctx.visao === 'quadro' && agenda && <div className="acn-sacv-agenda-quadro">{ctx.agenda}</div>}
+      {/* escondida, e não fora da tela: conta os alertas para o botão e guarda o que estiver digitado */}
+      {ctx.visao === 'quadro' && <div className="acn-sacv-agenda-quadro" hidden={!agenda}>{ctx.agenda}</div>}
     </div>
   </>;
 
   const miolo = ctx.visao === 'lista' ? <Lista ctx={estreita ? { ...ctx, agenda: null } : ctx} aviso={<>{estreita && <div className="acn-sacv-agenda">{ctx.agenda}</div>}{aviso}</>} />
     : ctx.visao === 'quadro' ? <>
       <div className="acn-ajuda acn-sacv-dica" data-teste="dica-mover">
-        <span>{celular ? 'Para mover uma OS, use o menu ⋯ do cartão > Mover para…' : 'Para mover uma OS, arraste o cartão para outra coluna ou use o menu ⋯ > Mover para…'}</span>
+        <span>{toque ? 'Para mover uma OS, use o menu ⋯ do cartão > Mover para…' : 'Para mover uma OS, arraste o cartão para outra coluna ou use o menu ⋯ > Mover para…'}</span>
         {reprovadas > 0 && <Botao pequeno variante="discreto" title="Ficam fora do quadro: ver na lista, no filtro de status" onClick={() => verStatus('Reprovado')}>{reprovadas} OS reprovada(s) fora do quadro</Botao>}
         {canceladas > 0 && <Botao pequeno variante="discreto" title="Ficam fora do quadro e da lista: ver pelo filtro de status" onClick={() => verStatus(STATUS_OS_CANCELADA)}>{canceladas} OS cancelada(s) fora do quadro</Botao>}
       </div>
-      <Quadro ctx={ctx} vazio={vazio} />
+      <Quadro ctx={ctx} vazio={vazio} lotes={lotes} />
     </> : <div className="acn-sacv-pagina">{ctx.agenda}{aviso ?? <Tabela ctx={ctx} tempo={tempo} />}</div>;
   return { barra, miolo, rola: celular && ctx.visao !== 'lista' };
 }

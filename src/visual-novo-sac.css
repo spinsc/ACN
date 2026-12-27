@@ -34,6 +34,8 @@ html body .acn-vn .acn-sacv-antigas > button:hover:not(#acn) { border-color: var
 .acn-sacv-antigas-mais { display: grid; align-content: center; justify-items: start; max-width: 130px; }
 .acn-vn .acn-sacv-dica { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; margin: 0; padding: 4px 18px 0; }
 .acn-sacv-agenda-quadro { grid-column: 1 / -1; min-width: 0; }
+.acn-sacv-agenda-quadro[hidden] { display: none; }
+.acn-vn .acn-sacv-caixa-agenda { padding: 0; }
 
 /* o quadro */
 .acn-sacv-pe { justify-content: flex-start; }
@@ -92,7 +94,7 @@ html body .acn-vn .acn-sacv-adicionar .acn-input:not(#acn) { flex: 1 1 240px; wi
 .acn-sacv-check input { width: 18px; height: 18px; accent-color: var(--acn-vn-acao); }
 
 @media (max-width: 1250px) { .acn-sacv-antigas, .acn-sacv-antigas[data-parada] { grid-template-columns: repeat(3, minmax(0, 1fr)); } .acn-sacv-antigas > .acn-faixa { grid-column: 1 / -1; } .acn-sacv-antigas-mais { grid-column: 1 / -1; display: flex; align-items: center; max-width: none; } }
-@media (max-width: 859.98px) { .acn-sacv-faixas[data-aberta] { display: none; } }
+@media (max-width: 859.98px) { .acn-sacv-faixas[data-aberta] > :not([data-erro]) { display: none; } }
 /* celular: as três correm de lado e o quadro rola com a página */
 @media (max-width: 639.98px) {
   .acn-sacv-antigas, .acn-sacv-antigas[data-parada] { display: flex; flex-wrap: nowrap !important; overflow-x: auto; }
@@ -112,3 +114,17 @@ html body .acn-vn .acn-sacv-adicionar .acn-input:not(#acn) { flex: 1 1 240px; wi
   html body .acn-sacv button.acn-vn-kc-codigo:not(#acn) { min-height: 40px; margin: -9px 0; padding: 9px 0; }
   html body .acn-vn :is(.acn-vn-kc, .acn-sacv-tabela, .acn-vn-titulo) .acn-selo.clicavel:not(#acn) { min-width: 44px; min-height: 40px; }
 }
+/* em 320 px o "Copiar link" saía da tela: os botões do alto da janela passam para a linha de baixo quando não cabem */
+@media (max-width: 480px) {
+  .acn-sacv-resumo .acn-vn-janela-botoes { max-width: 100%; }
+}
+/* coluna estreita (tablet e janela pela metade): o selo comprido quebra dentro do cartão, em vez de passar da borda */
+html body .acn-sacv .acn-vn-kc-selos > .acn-selo:not(#acn) { line-height: 1.25; max-width: 100%; box-sizing: border-box; height: auto; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.acn-sacv .acn-vn-kc-selos > * { min-width: 0; max-width: 100%; }
+.acn-sacv .acn-vn-kc-selos { align-items: center; }
+/* coluna estreita: sem o desenho do botão, para o nome não quebrar no meio da palavra */
+@media (min-width: 640px) and (max-width: 1000px) {
+  html body .acn-sacv .acn-vn-kc .acn-b:not(.acn-b-icone):not(#acn) > svg { display: none !important; }
+  html body .acn-sacv .acn-vn-kc .acn-b:not(.acn-b-icone):not(#acn) { line-height: 1.25; padding: 6px 10px; }
+}
+.acn-sacv .acn-vn-kc-codigo { white-space: nowrap; }

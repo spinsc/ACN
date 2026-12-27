@@ -15,6 +15,7 @@ async function sistema(tela, pronto, { falha, falhaGravar, vazio, equipe, antes,
   const b = banco({ falha, falhaGravar, vazio, equipe, usuario: o.usuario || USUARIO_ADMIN });
   const t = await entrar({ largura: 1440, altura: 900, simular: b.simular, escritaSimulada: b.escrita, ...o });
   if (antes) await t.page.evaluateOnNewDocument(antes);
+  if (tela === 'sac') await t.page.evaluateOnNewDocument(() => localStorage.setItem('acn-sac-agenda', 'aberta'));   // 27/12/2026: no Quadro do SAC a agenda fica atrás de um botão
   await t.page.goto(BASE + '#/' + tela, { waitUntil: 'domcontentloaded' }); await esperarSistema(t.page);
   await t.page.waitForSelector(pronto, { timeout: 45000 }); await espera(900);
   return { ...t, b, p: t.page };
