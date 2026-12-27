@@ -1,6 +1,6 @@
 # Plano — Locação de rádios
 
-**Situação:** proposto em 26/12/2026 e aprovado no mesmo dia ("Pode começar"). **Fatia L1 construída, aplicada no banco e publicada em 26/12 com o OK do Matheus** (ensaio completo no banco real, 49 de 49, tudo desfeito); falta o uso real. **Fatia L2 (troca, conserto, perda e histórico) aplicada no banco e publicada em 26/12 com o OK do Matheus** (ensaio completo no banco real, 41 de 41, tudo desfeito); falta o uso real. **Fatia L3 (cobrança mensal nas Contas a receber) aplicada no banco e publicada em 27/12 com o OK do Matheus** (ensaio completo no banco real, 34 de 34, tudo desfeito); primeira rodada em 01/01/2027; falta o uso real. L4 não começou.
+**Situação:** proposto em 26/12/2026 e aprovado no mesmo dia ("Pode começar"). **Fatia L1 construída, aplicada no banco e publicada em 26/12 com o OK do Matheus** (ensaio completo no banco real, 49 de 49, tudo desfeito); falta o uso real. **Fatia L2 (troca, conserto, perda e histórico) aplicada no banco e publicada em 26/12 com o OK do Matheus** (ensaio completo no banco real, 41 de 41, tudo desfeito); falta o uso real. **Fatia L3 (cobrança mensal nas Contas a receber) aplicada no banco e publicada em 27/12 com o OK do Matheus** (ensaio completo no banco real, 34 de 34, tudo desfeito); primeira rodada em 01/01/2027; falta o uso real. **Fatia L4 (reajuste, fim do prazo e avisos) aplicada no banco e publicada em 27/12 com o OK do Matheus** (ensaio 14 de 14, desfeito); falta o uso real. **As quatro fatias do plano estão feitas** (seção 9e).
 
 ## 1. O que é
 
@@ -109,6 +109,16 @@ Decisões do Matheus na janela: a cobrança nasce **sozinha no dia 1**; o preço
 - **Telas:** Telecom › Locação mostra as cobranças do contrato, o próximo preço e o contrato no endereço; Contas a receber mostra a conta feita (preço, dias, cada rádio) e o que ficou sem preço (vermelho).
 - **Banco:** `supabase/sql/locacao_l3.sql` (`_teste`): tabela `locacao_cobrancas`, coluna `vale_desde` no histórico de preços, funções `locacao_calcular`, `locacao_cobrar`, `locacao_financeiro_ler` e `locacao_cobranca_conferir`.
 - **Limite:** o faturamento da locação **não entra** no "Por empresa" (ele conta OPs e OS com nota).
+
+## 9e. L4, como ficou (27/12/2026)
+
+Decisões do Matheus na janela: o aniversário conta **do início do contrato**; o fim previsto avisa **30 dias antes** (e de novo quando vence); quem recebe é a **aba Telecom**; o contrato anota o **índice** combinado, opcional.
+
+- **Reajuste:** de um mês antes do aniversário até 15 dias depois, o contrato entra em "Pede ação" com o selo vermelho e o aviso sai no painel Avisos. Sai dos avisos quando um preço é informado com início perto do aniversário (de um mês antes a 60 dias depois); sem reajuste, informa-se o mesmo valor com o motivo. Contrato sem preço não avisa reajuste (o que aparece é "Sem preço").
+- **Fim do prazo:** selo "Vence em N dias" nos 30 dias antes; aviso um mês antes e outro quando vence (até 15 dias depois). A cobrança não muda (L3: com rádio no cliente, continua).
+- **Calendário:** as duas datas aparecem para quem tem a aba Telecom; o "Abrir" e o aviso levam ao contrato. O aviso nunca leva valor.
+- **Banco:** `supabase/sql/locacao_l4.sql` (`_teste`, `_reverter`): coluna `indice_reajuste`, funções `locacao_reajuste_devido` e `calendario_eventos_locacao`, `locacao_contrato_gravar` e `locacao_ler` novas e um ramo a mais em `calendario_eventos_base` e `calendario_alvos` (remendo, sem refazer o que já havia).
+- **Suposição a confirmar:** o aviso de reajuste para 15 dias depois do aniversário se ninguém informar o valor (os outros avisos do Calendário param assim).
 
 ## 10. Fora deste plano
 

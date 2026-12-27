@@ -71,6 +71,7 @@ const CONTRATOS_LOC = [
   contratoLoc("lc2", "LC-0002", "Condomínio de Exemplo", { fim_previsto: emDias(-12), preco_modo: "fixo", valor: 900 }),
   contratoLoc("lc3", "LC-0003", "Eventos de Demonstração", { tem_preco: false, valor: null, empresa: "DETECH" }),
   contratoLoc("lc4", "LC-0004", "Feira de Exemplo", { encerrado_em: emDias(-30) }),
+  contratoLoc("lc5", "LC-0005", "Hotel de Demonstração", { inicio: emDias(-355), fim_previsto: emDias(18), reajuste_em: emDias(10), indice_reajuste: "IPCA" }),
 ];
 const movLoc = (id, n, saida, volta) => ({ id, radio_id: "rd" + n, serie: "RD-" + (1000 + n), modelo: "Rádio portátil de exemplo", saida_dia: saida, volta_dia: volta, cancelado_em: null, cancelado_motivo: null });
 const mesPassadoLoc = (() => { const [a, m] = emDias(0).split("-").map(Number); return m === 1 ? `${a - 1}-12-01` : `${a}-${String(m - 1).padStart(2, "0")}-01`; })();
@@ -185,6 +186,7 @@ const escolher = async (page, nome) => { await page.evaluate(n => [...document.q
       await clicarBotao("Trocar"); await L.espera(900); await foto(page, "16-locacao-troca.jpg", { recorte: RECORTE_DA_JANELA }); await clicarBotao("Cancelar"); await L.espera(600);
       await clicarBotao("Mudar o preço"); await L.espera(900); await foto(page, "17-locacao-preco.jpg", { recorte: RECORTE_DA_JANELA }); await clicarBotao("Cancelar"); await L.espera(600);
       await clicarBotao("Novo contrato"); await L.espera(900); await foto(page, "14-locacao-novo-contrato.jpg", { recorte: RECORTE_DA_JANELA }); await clicarBotao("Cancelar"); await L.espera(600);
+      await page.evaluate(() => [...document.querySelectorAll(".acn-vn-item-abrir")].find(b => b.innerText.includes("LC-0005"))?.click()); await L.espera(1200); await foto(page, "18-locacao-reajuste.jpg");
       await clicarBotao("Rádios"); await L.espera(900); await foto(page, "15-locacao-radios.jpg");
     }
   } catch (e) { console.error('erro:', e && e.stack || e); process.exitCode = 1; }

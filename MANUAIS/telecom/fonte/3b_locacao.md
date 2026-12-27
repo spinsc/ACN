@@ -2,11 +2,11 @@
 
 A aba **Locação** controla os rádios que a empresa aluga: **com quem está cada um**, desde quando, e o contrato de cada cliente. Quem cadastra é o **Telecom** (e a direção). A **cobrança de cada mês** vai sozinha para as Contas a receber do Financeiro.
 
-FLUXO: Cadastrar os rádios > Criar o contrato > Registrar a saída > Cobrança no dia 1 > Trocar ou registrar a volta > Encerrar
+FLUXO: Cadastrar os rádios > Criar o contrato > Registrar a saída > Cobrança no dia 1 > Trocar ou registrar a volta > Reajustar ou renovar > Encerrar
 
 ## Contratos
 
-A tela abre nos **Contratos**. No alto da lista ficam os que **pedem ação**: prazo vencido e contrato sem preço, em vermelho. No alto, o filtro **Todas, ACN, DETECH** mostra só os contratos de uma empresa. Clique num contrato para ver os rádios que estão com o cliente, os que já voltaram, os acessórios e o histórico.
+A tela abre nos **Contratos**. No alto da lista ficam os que **pedem ação**, em vermelho: prazo vencido ou vencendo nos próximos 30 dias, reajuste a informar e contrato sem preço. No alto, o filtro **Todas, ACN, DETECH** mostra só os contratos de uma empresa. Clique num contrato para ver os rádios que estão com o cliente, os que já voltaram, os acessórios e o histórico.
 
 ![A aba Locação: os contratos à esquerda, quem pede ação primeiro; à direita, o contrato escolhido](img/12-locacao-contratos.jpg)
 
@@ -26,6 +26,7 @@ Em **Contratos**, clique em **Novo contrato** e informe:
 - o **cliente**, escolhido no cadastro;
 - o **jeito do preço**: por rádio ao mês, ou valor fechado por mês;
 - o **dia do vencimento**, o **início** e, se houver, o **fim previsto**;
+- se foi combinado, o **índice de reajuste** (IPCA, IGP-M…), que só serve de lembrete;
 - **Cobrar a partir de**: o primeiro mês que será cobrado. Contrato antigo cadastrado agora **não cobra o passado**.
 
 ![A janela do novo contrato](img/14-locacao-novo-contrato.jpg)
@@ -75,6 +76,14 @@ Mandou por engano? **Cancelar o envio ao conserto**, no menu **⋯**, cancela ta
 ## Rádio perdido
 
 No contrato, no menu **⋯** do rádio, **Dar como perdido**, com o motivo. Ele deixa de ser cobrado a partir daquele dia; se for cobrar a reposição, o Financeiro lança nas Contas a receber. Rádio que sumiu da prateleira se marca pelo mesmo menu, na lista de rádios. Se aparecer depois, use **Achado**.
+
+## Reajuste e fim do prazo
+
+Todo ano, no **aniversário do contrato** (a cada 12 meses a contar do início), quem cuida do contrato digita o novo valor; o sistema só avisa. A partir de **um mês antes**, o contrato aparece em **Pede ação** com o selo vermelho **Reajuste** e o dia, e quem tem a aba Telecom recebe o aviso no botão **Avisos** (de segunda a sexta), com o índice combinado. Clique em **Informar o novo valor**: a data já vem a do aniversário. **Sem reajuste este ano?** Informe o mesmo valor, com o motivo, e o aviso some.
+
+Com **fim previsto**, o aviso sai **30 dias antes** do fim e, se passar sem renovar, de novo como **vencido** (até 15 dias depois; no contrato o selo **Prazo vencido** fica). Renove em **Editar**, ou registre a volta e encerre. As duas datas aparecem também no **Calendário**, e o **Abrir** leva ao contrato.
+
+![O contrato com o reajuste a informar e o prazo perto, em vermelho](img/18-locacao-reajuste.jpg)
 
 ## Encerrar
 

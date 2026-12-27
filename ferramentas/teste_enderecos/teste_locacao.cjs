@@ -1,4 +1,4 @@
-// Teste de NAVEGADOR da aba Telecom › Locação e da cobrança nas contas a receber (PLANO_LOCACAO_RADIOS.md, L1 a L3, 26/12/2026). Dados INVENTADOS; a leitura e toda gravação são respondidas pelo próprio teste
+// Teste de NAVEGADOR da aba Telecom › Locação e da cobrança nas contas a receber (PLANO_LOCACAO_RADIOS.md, L1 a L4, 26 e 27/12/2026). Dados INVENTADOS; a leitura e toda gravação são respondidas pelo próprio teste
 // (só se confere o que SERIA gravado). Rode com SEM_BANCO=1, BASE e NODE_PATH com puppeteer-core. FOTOS=<pasta> guarda as fotos da tela.
 const path = require('path');
 const { abrir, espera, esperarSistema, BASE, ID_ZZTESTE } = require('./lib_enderecos.cjs');
@@ -7,7 +7,7 @@ let ok = 0, falhas = 0;
 const confere = (nome, cond, extra) => { if (cond) { ok++; console.log('OK     ' + nome); } else { falhas++; console.log('FALHOU ' + nome + (extra ? '  → ' + String(extra).slice(0, 400) : '')); } };
 const certo = body => ({ status: 200, body });
 const HOJE = '2026-12-26';
-const [C1, C2, C3, C4, C9] = [1, 2, 3, 4, 9].map(n => `00000000-0000-4000-8000-00000000000${n}`);
+const [C1, C2, C3, C4, C5, C9] = [1, 2, 3, 4, 5, 9].map(n => `00000000-0000-4000-8000-00000000000${n}`);
 
 const radio = (id, serie, extra = {}) => ({ id, serie, modelo: 'Radio Inventado 500', item_id: null, observacao: null, ativo: true, fora_motivo: null, atualizado_em: '2026-12-20T10:00:00+00:00',
   contrato_id: null, contrato_numero: null, cliente_nome: null, desde: null, ultima_volta: null, ...extra });
@@ -28,6 +28,7 @@ const CONTRATOS = [
   contrato(C2, 'LC-0002', 'CONDOMINIO INVENTADO', { fim_previsto: '2026-11-30', preco_modo: 'fixo', valor: 900 }),
   contrato(C3, 'LC-0003', 'EMPRESA SEM PRECO INVENTADA', { tem_preco: false, valor: null, empresa: 'DETECH' }),
   contrato(C4, 'LC-0004', 'CLIENTE ENCERRADO INVENTADO', { encerrado_em: '2026-11-15' }),
+  contrato(C5, 'LC-0005', 'HOTEL INVENTADO', { inicio: '2026-01-05', fim_previsto: '2027-01-10', reajuste_em: '2027-01-05', indice_reajuste: 'IPCA' }),
 ];
 const DETALHE = {
   precos: [{ id: 'p1', preco_modo: 'por_radio', valor: 100, motivo: null, em: '2026-10-01T12:00:00+00:00', por: 'Pessoa Inventada', vale_desde: '2026-10-01' }],
@@ -58,6 +59,8 @@ const PENDENCIAS = [
 let estado = { verValores: true, podeGravar: true, falhaLeitura: false, recusa: null };
 const leituraPedida = [];
 const simular = (url, r) => {
+  if (/rpc\/calendario_eventos/.test(url)) { const d = new Date(); const dia = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return certo([{ fonte: 'locacao_fim', ref_id: C5, dia, hora: null, titulo: 'Fim previsto da locação LC-0005 · HOTEL INVENTADO', detalhe: 'Renove o fim previsto', responsavel: null, emails: [], nomes: [], perfis: [], aba_destino: 'telecom', concluido: false, alerta: false, extra: {} }]); }
   if (/rpc\/locacao_financeiro_ler/.test(url)) return estado.falhaCobranca ? { status: 500, body: { message: 'boom', code: 'XX000' } } : certo({ cobrancas: [COBRANCA], pendencias: PENDENCIAS });
   if (/rpc\/financeiro_receber_ler/.test(url)) {
     const p = JSON.parse((r && r.postData()) || '{}');
@@ -126,6 +129,7 @@ const foto = async (page, nome) => { if (process.env.FOTOS) await page.screensho
     confere('A1: a aba Locação abre pelo endereço, com os contratos', /LC-0001/.test(lista) && /SHOPPING INVENTADO/.test(lista));
     confere('A2: quem pede ação vem primeiro (vencido e sem preço)', lista.toUpperCase().indexOf('PEDE AÇÃO') >= 0 && lista.indexOf('LC-0002') < lista.indexOf('LC-0001') && lista.indexOf('LC-0003') < lista.indexOf('LC-0001'), lista);
     confere('A3: selos de prazo vencido e sem preço', /Prazo vencido/i.test(lista) && /Sem preço/i.test(lista), lista);
+    confere('A5: o fim perto e o reajuste também pedem ação', /Vence em 15 dias/i.test(lista) && /Reajuste 05\/01/i.test(lista), lista);
 
     await clicar(page, 'DETECH', '[aria-label="Empresa do contrato"]'); await espera(500);
     const soDetech = await page.evaluate(() => document.querySelector('.acn-vn-ld').innerText);
@@ -144,6 +148,17 @@ const foto = async (page, nome) => { if (process.env.FOTOS) await page.screensho
     confere('B5: as cobranças do contrato aparecem, com a de "conferir" marcada', /11\/2026[\s\S]*TR-00001 · R\$ 200,00 · a receber/i.test(t) && /Conferir/i.test(t), t);
     confere('B6: o contrato aberto vai no endereço', page.url().includes('contrato=' + C1), page.url());
     await foto(page, 'locacao_contrato');
+
+    // M) reajuste e fim do prazo perto (L4)
+    await abrirContrato(page, 'LC-0005'); await espera(600);
+    t = await texto(page);
+    confere('M1: o reajuste diz o dia, o índice e o que fazer', /Reajuste: o contrato faz aniversário em 05\/01\/2027/.test(t) && /índice combinado: IPCA/.test(t) && /informe o mesmo valor, com o motivo/.test(t), t);
+    confere('M2: o fim perto avisa e o índice aparece nos dados', /Vence em 15 dias o prazo do contrato \(10\/01\/2027\)/.test(t) && /Índice de reajuste/i.test(t), t);
+    await foto(page, 'locacao_reajuste');
+    await clicar(page, 'Informar o novo valor', '[data-teste="locacao-detalhe"]'); await espera(700);
+    confere('M3: a data de partida é a do aniversário', await page.evaluate(() => document.querySelector('.modal-overlay input[type="date"]').value === '2027-01-05'));
+    await clicar(page, 'Cancelar', '.modal-overlay'); await espera(500);
+    await abrirContrato(page, 'LC-0001'); await esperarTexto(page, 'ZZ-002');
 
     // C) registrar saída: só os disponíveis
     await clicar(page, 'Registrar saída', '[data-teste="locacao-detalhe"]'); await espera(700);
@@ -198,13 +213,14 @@ const foto = async (page, nome) => { if (process.env.FOTOS) await page.screensho
     await clicar(page, 'Por rádio ao mês', '.modal-overlay');
     const moeda = await page.$('.modal-overlay input[inputmode="decimal"]'); await moeda.type('120');
     await page.type('.modal-overlay input[type="number"]', '15');
+    await page.type('.modal-overlay input[placeholder="IPCA, IGP-M…"]', 'IGP-M');
     await preencher(page, '.modal-overlay input[type="date"]', '2026-03-01', 0); await espera(300);
     confere('E2: contrato antigo sugere cobrar a partir do mês atual', await page.evaluate(() => document.querySelector('.modal-overlay input[type="month"]').value === '2026-12'));
     await foto(page, 'locacao_novo_contrato');
     await clicar(page, 'Criar contrato', '.modal-overlay'); await espera(1500);
     const novo = corpos(gravacoes, /contrato_gravar/).pop();
     confere('E3: manda o contrato como foi preenchido', novo && novo.p.acao === 'criar' && novo.p.empresa === 'DETECH' && novo.p.cliente_id === 'cli-novo' && novo.p.preco_modo === 'por_radio'
-      && novo.p.dia_vencimento === '15' && novo.p.inicio === '2026-03-01' && novo.p.cobrar_desde === '2026-12-01' && Number(novo.p.valor) === 120, JSON.stringify(novo));
+      && novo.p.dia_vencimento === '15' && novo.p.inicio === '2026-03-01' && novo.p.cobrar_desde === '2026-12-01' && Number(novo.p.valor) === 120 && novo.p.indice_reajuste === 'IGP-M', JSON.stringify(novo));
 
     // F) rádios
     await clicar(page, 'Rádios'); await espera(900);
@@ -331,6 +347,13 @@ const foto = async (page, nome) => { if (process.env.FOTOS) await page.screensho
     t = await texto(page);
     confere('K7: se as cobranças não são lidas, a tela diz e não finge que está tudo certo', /Não foi possível ler as cobranças da locação/.test(t) && !/sem preço, não cobrada/.test(t), t);
     estado.falhaCobranca = false;
+
+    // N) o aviso no Calendário abre o contrato
+    await ir(page, '#/calendario'); await esperarTexto(page, 'Fim previsto da locação');
+    await page.evaluate(() => { const hoje = document.querySelector('.acn-cal-dia.hoje'); hoje && hoje.click(); }); await espera(800);
+    await page.evaluate(() => { const linha = [...document.querySelectorAll('button')].filter(b => b.innerText.trim() === 'Abrir' && b.offsetParent).find(b => /Fim previsto da locação/.test((b.closest('.acn-acoes-linha') || b).parentElement.innerText)); linha && linha.click(); });
+    await espera(1500);
+    confere('N1: o "Abrir" do Calendário leva ao contrato na aba Locação', /telecom\/locacao/.test(page.url()) && page.url().includes('contrato=' + C5), page.url());
 
     // H) leitura que falha
     estado.falhaLeitura = true;

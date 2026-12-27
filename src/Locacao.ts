@@ -20,6 +20,8 @@ export type ContratoLocacao = {
   radios_fora: number; movimentos: number; acessorios_fora: number;
   /** o preço já marcado para uma data à frente (só para quem tem "Ver valores") */
   proximo_preco?: { valor: number; preco_modo: PrecoModo; vale_desde: string } | null;
+  /** L4: o índice combinado (só anotação) e o aniversário que pede o valor novo (o banco decide) */
+  indice_reajuste?: string | null; reajuste_em?: string | null;
 };
 export type MovimentoLocacao = { id: string; radio_id: string; serie: string; modelo: string; saida_dia: string; volta_dia: string | null; cancelado_em: string | null; cancelado_motivo: string | null; perdido?: boolean; os_numero?: string | null };
 export type AcessorioLocacao = { id: string; descricao: string; tipo: 'saida' | 'volta'; quantidade: number; dia: string; cancelado_em: string | null; cancelado_motivo: string | null };
@@ -88,11 +90,21 @@ export function situacaoDoContrato(c: Pick<ContratoLocacao, 'cancelado_em' | 'en
   return 'vigente';
 }
 
-/** o que pede ação (vermelho): prazo vencido e contrato sem preço */
-export function alertasDoContrato(c: Pick<ContratoLocacao, 'cancelado_em' | 'encerrado_em' | 'fim_previsto' | 'tem_preco'>, hoje: string): string[] {
+/** quantos dias faltam para o fim previsto, quando é em 30 dias ou menos (L4: o aviso de um mês antes) */
+export function diasParaOFim(c: Pick<ContratoLocacao, 'fim_previsto'>, hoje: string): number | null {
+  if (!c.fim_previsto) return null;
+  const n = Math.round((Date.parse(`${c.fim_previsto}T12:00:00Z`) - Date.parse(`${hoje}T12:00:00Z`)) / 86400000);
+  return n >= 0 && n <= 30 ? n : null;
+}
+export const textoDoFim = (n: number): string => (n === 0 ? 'Vence hoje' : n === 1 ? 'Vence amanhã' : `Vence em ${n} dias`);
+
+/** o que pede ação (vermelho): prazo vencido ou perto, reajuste a informar e contrato sem preço */
+export function alertasDoContrato(c: Pick<ContratoLocacao, 'cancelado_em' | 'encerrado_em' | 'fim_previsto' | 'tem_preco' | 'reajuste_em'>, hoje: string): string[] {
   const s = situacaoDoContrato(c, hoje);
   if (s === 'cancelado' || s === 'encerrado') return [];
-  return [...(s === 'vencido' ? ['Prazo vencido'] : []), ...(c.tem_preco ? [] : ['Sem preço'])];
+  const fim = s === 'vigente' ? diasParaOFim(c, hoje) : null;
+  return [...(s === 'vencido' ? ['Prazo vencido'] : []), ...(fim !== null ? [textoDoFim(fim)] : []),
+    ...(c.reajuste_em ? [`Reajuste ${c.reajuste_em.slice(8, 10)}/${c.reajuste_em.slice(5, 7)}`] : []), ...(c.tem_preco ? [] : ['Sem preço'])];
 }
 
 export const dinheiroBR = (v: number): string => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -116,7 +128,7 @@ export function saldoDeAcessorios(movs: AcessorioLocacao[]): { descricao: string
 // ── Contrato: formulário ─────────────────────────────────────────────────────
 export type FormContrato = {
   empresa: string; cliente_id: string; cliente_nome: string; preco_modo: PrecoModo | ''; valor: string; dia_vencimento: string;
-  inicio: string; fim_previsto: string; cobrar_desde: string /* AAAA-MM */; observacao: string;
+  inicio: string; fim_previsto: string; cobrar_desde: string /* AAAA-MM */; observacao: string; indice_reajuste: string;
 };
 
 const mesDe = (dia: string) => dia.slice(0, 7);
@@ -126,12 +138,12 @@ const DIA = /^\d{4}-\d{2}-\d{2}$/;
 export const mesSugerido = (inicio: string, hoje: string): string => (DIA.test(inicio) && mesDe(inicio) > mesDe(hoje) ? mesDe(inicio) : mesDe(hoje));
 
 export const formVazio = (hoje: string): FormContrato => ({
-  empresa: '', cliente_id: '', cliente_nome: '', preco_modo: '', valor: '', dia_vencimento: '', inicio: hoje, fim_previsto: '', cobrar_desde: mesDe(hoje), observacao: '',
+  empresa: '', cliente_id: '', cliente_nome: '', preco_modo: '', valor: '', dia_vencimento: '', inicio: hoje, fim_previsto: '', cobrar_desde: mesDe(hoje), observacao: '', indice_reajuste: '',
 });
 
 export const formDoContrato = (c: ContratoLocacao): FormContrato => ({
   empresa: c.empresa, cliente_id: c.cliente_id, cliente_nome: c.cliente_nome, preco_modo: c.preco_modo, valor: c.valor == null ? '' : String(c.valor),
-  dia_vencimento: String(c.dia_vencimento), inicio: c.inicio, fim_previsto: c.fim_previsto || '', cobrar_desde: mesDe(c.cobrar_desde), observacao: c.observacao || '',
+  dia_vencimento: String(c.dia_vencimento), inicio: c.inicio, fim_previsto: c.fim_previsto || '', cobrar_desde: mesDe(c.cobrar_desde), observacao: c.observacao || '', indice_reajuste: c.indice_reajuste || '',
 });
 
 export function erroDoContrato(f: FormContrato): string {
@@ -152,7 +164,7 @@ export function erroDoContrato(f: FormContrato): string {
 export function payloadDoContrato(f: FormContrato, acao: 'criar' | 'editar', extra: { id?: string; atualizado_em?: string; comValor?: boolean } = {}) {
   return {
     acao, empresa: f.empresa, cliente_id: f.cliente_id, preco_modo: f.preco_modo, dia_vencimento: f.dia_vencimento.trim(), inicio: f.inicio,
-    fim_previsto: f.fim_previsto, cobrar_desde: f.cobrar_desde + '-01', observacao: f.observacao.trim(),
+    fim_previsto: f.fim_previsto, cobrar_desde: f.cobrar_desde + '-01', observacao: f.observacao.trim(), indice_reajuste: f.indice_reajuste.trim(),
     ...(extra.id ? { id: extra.id, atualizado_em: extra.atualizado_em } : {}),
     ...(acao === 'criar' && extra.comValor && f.valor ? { valor: f.valor } : {}),
   };
