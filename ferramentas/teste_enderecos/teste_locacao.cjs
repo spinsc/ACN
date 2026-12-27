@@ -1,4 +1,4 @@
-// Teste de NAVEGADOR da aba Telecom › Locação (PLANO_LOCACAO_RADIOS.md, L1, 26/12/2026). Dados INVENTADOS; a leitura e toda gravação são respondidas pelo próprio teste
+// Teste de NAVEGADOR da aba Telecom › Locação (PLANO_LOCACAO_RADIOS.md, L1 e L2, 26/12/2026). Dados INVENTADOS; a leitura e toda gravação são respondidas pelo próprio teste
 // (só se confere o que SERIA gravado). Rode com SEM_BANCO=1, BASE e NODE_PATH com puppeteer-core. FOTOS=<pasta> guarda as fotos da tela.
 const path = require('path');
 const { abrir, espera, esperarSistema, BASE, ID_ZZTESTE } = require('./lib_enderecos.cjs');
@@ -18,6 +18,9 @@ const RADIOS = [
   radio('r1', 'ZZ-001', { contrato_id: 'c1', contrato_numero: 'LC-0001', cliente_nome: 'SHOPPING INVENTADO', desde: '2026-10-02' }),
   radio('r2', 'ZZ-002', { contrato_id: 'c1', contrato_numero: 'LC-0001', cliente_nome: 'SHOPPING INVENTADO', desde: '2026-10-02' }),
   radio('r3', 'ZZ-003'), radio('r4', 'ZZ-004', { ultima_volta: '2026-12-10' }), radio('r5', 'ZZ-005', { ativo: false, fora_motivo: 'tela quebrada' }),
+  radio('r6', 'ZZ-006', { conserto: { id: 'k6', os_numero: 'OS-0090/2026', os_status: 'Aprovado', desde: '2026-12-15', defeito: 'chiado' } }),
+  radio('r7', 'ZZ-007', { conserto: { id: 'k7', os_numero: 'OS-0091/2026', os_status: 'Concluído', desde: '2026-12-15', defeito: 'nao liga' } }),
+  radio('r8', 'ZZ-008', { perdido_em: '2026-12-01', perdido_motivo: 'cliente perdeu' }),
 ];
 const CONTRATOS = [
   contrato('c1', 'LC-0001', 'SHOPPING INVENTADO', { radios_fora: 2, movimentos: 3, acessorios_fora: 4 }),
@@ -39,6 +42,7 @@ const DETALHE = {
 let estado = { verValores: true, podeGravar: true, falhaLeitura: false, recusa: null };
 const leituraPedida = [];
 const simular = (url, r) => {
+  if (/rpc\/locacao_radio_historico/.test(url)) return certo([{ dia: '2026-12-15', texto: 'Foi para o conserto (OS-0090/2026): chiado', por: 'Pessoa Inventada' }, { dia: '2026-10-01', texto: 'Cadastrado', por: 'Pessoa Inventada' }]);
   if (/rpc\/locacao_ler/.test(url)) {
     if (estado.falhaLeitura) return { status: 500, body: { message: 'connection reset', code: 'XX000' } };
     const p = JSON.parse((r && r.postData()) || '{}');
@@ -51,9 +55,9 @@ const simular = (url, r) => {
 };
 const gravar = (url) => {
   if (/\/rest\/v1\/audit_log/.test(url)) return { status: 201, body: [] };
-  if (/rpc\/locacao_(radio|contrato|movimento)_gravar/.test(url)) {
+  if (/rpc\/locacao_(radio|contrato|movimento|conserto)_gravar/.test(url)) {
     if (estado.recusa) { const r = estado.recusa; estado.recusa = null; return { status: 400, body: r }; }
-    return certo({ ok: true, id: 'c9', numero: 'LC-0009', criados: 2 });
+    return certo({ ok: true, id: 'c9', numero: 'LC-0009', criados: 2, os: ['OS-0099/2026'] });
   }
   return null;
 };
@@ -79,6 +83,13 @@ const ir = async (page, hash) => { await page.goto(BASE + hash, { waitUntil: 'do
 const esperarTexto = (page, re) => page.waitForFunction(s => new RegExp(s).test(document.body.innerText), { timeout: 30000 }, re);
 const corpos = (gravacoes, re) => gravacoes.filter(g => re.test(g.url)).map(g => { try { return JSON.parse(g.corpo); } catch (e) { return g.corpo; } });
 const abrirContrato = async (page, numero) => { await page.evaluate(n => [...document.querySelectorAll('.acn-vn-ld button')].find(b => b.innerText.includes(n)).click(), numero); await espera(900); };
+const menu = async (page, aria, item) => {
+  await page.evaluate(a => [...document.querySelectorAll(`button[aria-label="${a}"]`)].find(b => b.offsetParent).click(), aria); await espera(300);
+  const achou = await page.evaluate(i => { const el = [...document.querySelectorAll('[role="menuitem"], .acn-menu-item, .acn-menu button')].find(x => x.offsetParent !== null && x.innerText.trim().startsWith(i)); if (el) { el.click(); return true; } return false; }, item);
+  await espera(700); return achou;
+};
+const opcoesDaJanela = page => page.evaluate(() => [...document.querySelectorAll('.modal-overlay .acn-loc-opcao')].map(x => x.innerText.trim()));
+const desligado = (page, rotulo) => page.evaluate(r => [...document.querySelectorAll('.modal-overlay button')].some(b => b.innerText.trim().startsWith(r) && b.disabled), rotulo);
 const foto = async (page, nome) => { if (process.env.FOTOS) await page.screenshot({ path: path.join(process.env.FOTOS, nome + '.png') }); };
 
 (async () => {
@@ -192,6 +203,75 @@ const foto = async (page, nome) => { if (process.env.FOTOS) await page.screensho
     confere('G2: contrato sem preço avisa em vermelho a quem pedir', /não será cobrado/.test(await texto(page)) && /Peça a quem tem "Ver valores"/.test(await texto(page)));
     estado.verValores = true;
 
+    // J) troca, perda, conserto, achado e histórico (L2)
+    await ir(page, '#/telecom/locacao'); await esperarTexto(page, 'LC-0001');
+    await abrirContrato(page, 'LC-0001'); await esperarTexto(page, 'ZZ-002');
+    await clicar(page, 'Trocar', '[data-teste="locacao-detalhe"]'); await espera(700);
+    let ops = await opcoesDaJanela(page);
+    confere('J1: a troca oferece só quem está disponível (nem conserto, nem perdido) e "sem substituto"', ops.some(x => /Sem substituto/.test(x)) && ops.some(x => x.includes('ZZ-003')) && !ops.some(x => /ZZ-00[125678]/.test(x)), JSON.stringify(ops));
+    confere('J2: sem escolher o substituto a troca fica desligada', await desligado(page, 'Registrar troca'));
+    await page.evaluate(() => [...document.querySelectorAll('.modal-overlay .acn-loc-opcao input')].find(i => /ZZ-003/.test(i.parentElement.innerText)).click()); await espera(300);
+    const movs = () => corpos(gravacoes, /movimento_gravar/).filter(g => g.p.acao === 'troca');
+    await clicar(page, 'Registrar troca', '.modal-overlay'); await espera(800);
+    confere('J3: sem defeito não grava e avisa', movs().length === 0 && /Descreva o defeito/.test(await tudo(page)));
+    await page.type('.modal-overlay textarea', 'nao liga mais');
+    await foto(page, 'locacao_troca');
+    await clicar(page, 'Registrar troca', '.modal-overlay'); await espera(1500);
+    const troca = movs()[0];
+    confere('J4: manda o defeituoso, o substituto e o defeito', troca && troca.p.movimento_id === troca.p.movimento_id && troca.p.substituto_id === 'r3' && troca.p.defeito === 'nao liga mais' && troca.p.dia === HOJE && troca.p.contrato_id === 'c1', JSON.stringify(troca));
+    confere('J5: o aviso diz o número da OS aberta', /OS-0099\/2026/.test(await tudo(page)));
+
+    await clicar(page, 'Registrar volta', '[data-teste="locacao-detalhe"]'); await espera(700);
+    confere('J6: antes de marcar não há pergunta de defeito', !(await page.evaluate(() => !!document.querySelector('[data-teste="locacao-defeitos"]'))));
+    await page.evaluate(() => [...document.querySelectorAll('.modal-overlay .acn-loc-opcao input')].find(i => /ZZ-002/.test(i.parentElement.innerText)).click()); await espera(300);
+    await page.type('.modal-overlay [data-teste="locacao-defeitos"] input', 'antena quebrada');
+    await clicar(page, 'Registrar volta de 1', '.modal-overlay'); await espera(1500);
+    const vd = corpos(gravacoes, /movimento_gravar/).filter(g => g.p.acao === 'volta').pop();
+    confere('J7: a volta com defeito leva o defeito do movimento', vd && JSON.stringify(vd.p.defeitos) === JSON.stringify({ m2: 'antena quebrada' }), JSON.stringify(vd));
+
+    confere('J8: o menu do rádio tem "Dar como perdido"', await menu(page, 'Mais ações do rádio ZZ-001', 'Dar como perdido'));
+    await page.type('.modal-overlay input:not([type="date"])', 'cliente perdeu no evento');
+    await clicar(page, 'Registrar perda', '.modal-overlay'); await espera(1500);
+    const perda = corpos(gravacoes, /movimento_gravar/).filter(g => g.p.acao === 'perda')[0];
+    confere('J9: a perda no contrato leva o movimento e o motivo', perda && perda.p.movimento_id === 'm1' && perda.p.motivo === 'cliente perdeu no evento' && perda.p.dia === HOJE, JSON.stringify(perda));
+
+    await clicar(page, 'Rádios'); await espera(900);
+    t = await texto(page);
+    confere('J10: a situação mostra conserto, OS e perdido', /No conserto \(2\)/.test(t) && /Perdidos \(1\)/.test(t) && /OS-0090\/2026 · Aprovado/.test(t) && /cliente perdeu/.test(t), t);
+    confere('J11: OS concluída pede "Confirmar a volta" em vermelho', await page.evaluate(() => [...document.querySelectorAll('[data-teste="locacao-radio"]')].find(x => /ZZ-007/.test(x.innerText)).innerText.toUpperCase().includes('CONFIRMAR A VOLTA')));
+    await foto(page, 'locacao_radios_l2');
+    const doRadio = (s, rotulo) => page.evaluate((serie, r) => { const tr = [...document.querySelectorAll('[data-teste="locacao-radio"]')].find(x => x.innerText.includes(serie)); const b = [...tr.querySelectorAll('button')].find(x => x.innerText.trim().startsWith(r)); if (b) b.click(); return !!b; }, s, rotulo);
+    await doRadio('ZZ-006', 'Voltou do conserto'); await espera(700);
+    confere('J12: com a OS ainda "Aprovado" não dá para confirmar a volta', await desligado(page, 'Confirmar a volta') && /ainda está em "Aprovado"/.test(await tudo(page)));
+    await clicar(page, 'Cancelar', '.modal-overlay'); await espera(500);
+    await doRadio('ZZ-007', 'Voltou do conserto'); await espera(700);
+    confere('J13: com a OS concluída avisa que ela será encerrada', /encerrada como entregue/.test(await tudo(page)));
+    await clicar(page, 'Confirmar a volta', '.modal-overlay'); await espera(1500);
+    const vc = corpos(gravacoes, /conserto_gravar/)[0];
+    confere('J14: manda a volta do conserto', vc && vc.p.acao === 'voltou' && vc.p.conserto_id === 'k7' && vc.p.dia === HOJE, JSON.stringify(vc));
+
+    confere('J15: o rádio disponível pode ir ao conserto', await menu(page, 'Mais ações do rádio ZZ-004', 'Mandar para o conserto'));
+    await page.type('.modal-overlay textarea', 'display apagado');
+    await clicar(page, 'Abrir a OS', '.modal-overlay'); await espera(800);
+    confere('J16: sem empresa escolhida não grava', corpos(gravacoes, /conserto_gravar/).filter(g => g.p.acao === 'enviar').length === 0 && /Escolha a empresa da OS/.test(await tudo(page)));
+    await clicar(page, 'ACN', '.modal-overlay');
+    await clicar(page, 'Abrir a OS', '.modal-overlay'); await espera(1500);
+    const env = corpos(gravacoes, /conserto_gravar/).filter(g => g.p.acao === 'enviar')[0];
+    confere('J17: manda o rádio, a empresa e o defeito', env && env.p.radio_id === 'r4' && env.p.empresa === 'ACN' && env.p.defeito === 'display apagado', JSON.stringify(env));
+
+    await doRadio('ZZ-008', 'Achado'); await espera(700);
+    await page.type('.acn-dialogo-campo', 'estava na gaveta');
+    await page.evaluate(() => [...document.querySelectorAll('.acn-dialogo-rodape button')].pop().click()); await espera(1500);
+    const ach = corpos(gravacoes, /radio_gravar/).filter(g => g.p.acao === 'achado')[0];
+    confere('J18: achado leva o motivo', ach && ach.p.id === 'r8' && ach.p.motivo === 'estava na gaveta', JSON.stringify(ach));
+
+    confere('J19: histórico abre pelo menu', await menu(page, 'Mais ações do rádio ZZ-006', 'Histórico'));
+    await espera(500);
+    const hist = await page.evaluate(() => (document.querySelector('[data-teste="locacao-historico"]') || {}).innerText || '');
+    confere('J20: o histórico lista do mais novo ao mais antigo', /Foi para o conserto[\s\S]*Cadastrado/.test(hist), hist);
+    await foto(page, 'locacao_historico');
+    await clicar(page, 'Fechar', '.modal-overlay'); await espera(400);
+
     // H) leitura que falha
     estado.falhaLeitura = true;
     await ir(page, '#/telecom/locacao'); await espera(1500);
@@ -217,6 +297,10 @@ const foto = async (page, nome) => { if (process.env.FOTOS) await page.screensho
     const foraJ = await cel.page.evaluate(() => [...document.querySelectorAll('.modal-overlay button, .modal-overlay input')].filter(b => b.offsetParent && b.getBoundingClientRect().right > window.innerWidth + 1).length);
     confere('I4: a janela da saída cabe no celular', foraJ === 0, foraJ);
     await foto(cel.page, 'locacao_celular_saida');
+    await clicar(cel.page, 'Cancelar', '.modal-overlay'); await espera(500);
+    await ir(cel.page, '#/telecom/locacao?ver=radios'); await esperarTexto(cel.page, 'ZZ-007');
+    confere('I5: no celular a lista de rádios não estoura a largura', (await largo()) <= 1, await largo());
+    await foto(cel.page, 'locacao_celular_radios');
   } catch (e) { falhas++; console.log('FALHOU com erro: ' + e.message); }
   await cel.browser.close();
 

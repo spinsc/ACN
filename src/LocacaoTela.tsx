@@ -1,11 +1,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Telecom › Locação (PLANO_LOCACAO_RADIOS.md, fatia L1, 26/12/2026): contratos de aluguel de rádios e o cadastro dos rádios pela série.
+// Telecom › Locação (PLANO_LOCACAO_RADIOS.md, fatias L1 e L2, 26/12/2026): contratos de aluguel de rádios e o cadastro dos rádios pela série.
 // Contratos em lista e detalhe (quem pede ação primeiro); Rádios em tabela ("onde está este rádio?"). Só grava pelas funções locacao_* (LocacaoDados.ts);
 // quem pode gravar e quem vê o preço vêm do banco (`pode_gravar`, `ver_valores`). Leitura que falha é faixa vermelha, nunca "nenhum rádio".
-// A cobrança (L3), a troca pelo SAC (L2) e o reajuste (L4) vêm depois.
+// L2: troca e conserto abrem sozinhos a OS do Laboratório (sem cobrança), perda, achado e o histórico de cada rádio. A cobrança (L3) e o reajuste (L4) vêm depois.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Botao, Chips, Faixa, Selo, diaBR, type Familia } from './Interface';
+import { Botao, Chips, Faixa, MenuAcoes, Selo, diaBR, type Familia, type ItemMenu } from './Interface';
 import { AcoesVn, BarraVn, BuscaVn, DadosVn, LinhaVn, ParteVn, TituloVn, VisaoVn } from './VisualNovo';
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
 import { JanelaVn } from './VisualNovoJanela';
@@ -19,21 +19,25 @@ import { OPCOES_DO_FILTRO_DE_EMPRESA, codigoDaEmpresa, filtroDeEmpresaValido, pa
 import {
   ROTULO_DO_CONTRATO, ROTULO_DO_PRECO, ROTULO_DO_RADIO, alertasDoContrato, dinheiroBR, erroDoContrato, erroDoDia, formDoContrato, formVazio, jaCadastradas, lerSeries,
   mesSugerido, normalizarSerie, payloadDoContrato, radiosQuePodemSair, saldoDeAcessorios, situacaoDoContrato, situacaoDoRadio,
-  type ContratoLocacao, type FormContrato, type LeituraDaLocacao, type MovimentoLocacao, type RadioLocacao, type SituacaoDoContrato, type SituacaoDoRadio,
+  consertoCancelavel, consertoPronto, defeitosPreenchidos, erroDoDefeito,
+  type ContratoLocacao, type FormContrato, type HistoricoDoRadio, type LeituraDaLocacao, type MovimentoLocacao, type RadioLocacao, type SituacaoDoContrato, type SituacaoDoRadio,
 } from './Locacao';
-import { gravarContrato, gravarMovimento, gravarRadio, lerLocacao, type ResultadoDaGravacao } from './LocacaoDados';
+import { gravarConserto, gravarContrato, gravarMovimento, gravarRadio, lerHistoricoDoRadio, lerLocacao, type ResultadoDaGravacao } from './LocacaoDados';
 import './locacao.css';
 
 const FAMILIA_DO_CONTRATO: Record<SituacaoDoContrato, Familia> = { vigente: 'ok', vencido: 'erro', encerrado: 'neutro', cancelado: 'neutro' };
-const FAMILIA_DO_RADIO: Record<SituacaoDoRadio, Familia> = { disponivel: 'ok', com_cliente: 'info', fora: 'neutro' };
+const FAMILIA_DO_RADIO: Record<SituacaoDoRadio, Familia> = { disponivel: 'ok', com_cliente: 'info', no_conserto: 'atencao', perdido: 'erro', fora: 'neutro' };
 
 type Janela =
   | { tipo: 'cadastrar' } | { tipo: 'radio'; radio: RadioLocacao }
+  | { tipo: 'perder' | 'conserto' | 'voltou' | 'historico'; radio: RadioLocacao }
+  | { tipo: 'troca' | 'perda'; contrato: ContratoLocacao; movimento: MovimentoLocacao }
   | { tipo: 'contrato'; contrato: ContratoLocacao | null }
   | { tipo: 'preco' | 'saida' | 'volta' | 'acessorio' | 'encerrar'; contrato: ContratoLocacao }
   | null;
 
-type Gravar = (fazer: () => Promise<ResultadoDaGravacao>, certo: string) => Promise<boolean>;
+type Certo = string | ((r: Extract<ResultadoDaGravacao, { ok: true }>) => string);
+type Gravar = (fazer: () => Promise<ResultadoDaGravacao>, certo: Certo) => Promise<boolean>;
 
 export default function LocacaoTela() {
   const [dados, setDados] = useState<LeituraDaLocacao | null>(null);
@@ -67,7 +71,7 @@ export default function LocacaoTela() {
     try {
       const r = await fazer();
       if (r.ok === false) { mostrarAviso(r.erro, 'erro'); if (r.reler) await ler(escolhido); return false; }
-      mostrarAviso(certo, 'ok');
+      mostrarAviso(typeof certo === 'function' ? certo(r) : certo, 'ok');
       await ler(escolhido);
       return true;
     } finally { ocupado.current = false; setGravando(false); }
@@ -84,7 +88,7 @@ export default function LocacaoTela() {
   const radiosFiltrados = useMemo(() => radios.filter(r => (filtroRadio === 'todos' || situacaoDoRadio(r) === filtroRadio)
     && (!q || `${r.serie} ${r.modelo} ${r.cliente_nome || ''} ${r.contrato_numero || ''}`.toLowerCase().includes(q)
       || (normalizarSerie(q) !== '' && normalizarSerie(r.serie).includes(normalizarSerie(q))))), [radios, filtroRadio, q]);
-  const contagemRadios = useMemo(() => radios.reduce((n, r) => { n[situacaoDoRadio(r)] += 1; return n; }, { disponivel: 0, com_cliente: 0, fora: 0 } as Record<SituacaoDoRadio, number>), [radios]);
+  const contagemRadios = useMemo(() => radios.reduce((n, r) => { n[situacaoDoRadio(r)] += 1; return n; }, { disponivel: 0, com_cliente: 0, no_conserto: 0, perdido: 0, fora: 0 } as Record<SituacaoDoRadio, number>), [radios]);
 
   const grupoDe = (c: ContratoLocacao) => {
     const s = situacaoDoContrato(c, hoje);
@@ -108,15 +112,9 @@ export default function LocacaoTela() {
     const voltaram = (det?.movimentos || []).filter(m => !m.cancelado_em && m.volta_dia);
     const cancelados = (det?.movimentos || []).filter(m => m.cancelado_em);
     const acessorios = det?.acessorios || [];
-    const motivoE = async (pergunta: string, fazer: (motivo: string) => Promise<ResultadoDaGravacao>, certo: string) => {
-      const motivo = await pedirTexto(pergunta);
-      if (motivo === null) return;
-      if (motivo.trim().length < 5) { mostrarAviso('Escreva o motivo com pelo menos 5 letras.', 'atencao'); return; }
-      await gravar(() => fazer(motivo.trim()), certo);
-    };
     const linhaDoRadio = (m: MovimentoLocacao, acao: React.ReactNode) => (
       <LinhaVn key={m.id} nome={<b>{m.serie}</b>}>
-        <span className="acn-loc-linha">{m.modelo} · saiu {diaBR(m.saida_dia)}{m.volta_dia ? ` · voltou ${diaBR(m.volta_dia)}` : ''}{m.cancelado_em ? ` · cancelado: ${m.cancelado_motivo}` : ''}{acao}</span>
+        <span className="acn-loc-linha">{m.modelo} · saiu {diaBR(m.saida_dia)}{m.volta_dia ? ` · ${m.perdido ? 'perdido em' : 'voltou'} ${diaBR(m.volta_dia)}` : ''}{m.os_numero ? ` · conserto ${m.os_numero}` : ''}{m.cancelado_em ? ` · cancelado: ${m.cancelado_motivo}` : ''}{acao}</span>
       </LinhaVn>
     );
     return (
@@ -126,7 +124,7 @@ export default function LocacaoTela() {
         {vivo && !c.tem_preco && <Faixa tom="erro">Contrato sem preço: não será cobrado. {dados?.ver_valores ? 'Informe o preço.' : 'Peça a quem tem "Ver valores" para informar.'}</Faixa>}
         {s === 'cancelado' && <Faixa tom="atencao">Contrato cancelado: {c.cancelado_motivo}</Faixa>}
         <AcoesVn fim={vivo && podeGravar && !c.movimentos && !c.acessorios_fora
-          ? <Botao variante="perigo-sec" disabled={gravando} onClick={() => motivoE(`Cancelar o contrato ${c.numero}? Escreva o motivo.`, m => gravarContrato({ acao: 'cancelar', id: c.id, motivo: m }), 'Contrato cancelado.')}>Cancelar o contrato</Botao>
+          ? <Botao variante="perigo-sec" disabled={gravando} onClick={() => perguntarMotivo(`Cancelar o contrato ${c.numero}? Escreva o motivo.`, m => gravarContrato({ acao: 'cancelar', id: c.id, motivo: m }), 'Contrato cancelado.')}>Cancelar o contrato</Botao>
           : undefined}>
           {vivo && podeGravar && <Botao variante="primario" onClick={() => setJanela({ tipo: 'saida', contrato: c })}>Registrar saída</Botao>}
           {vivo && podeGravar && c.radios_fora > 0 && <Botao onClick={() => setJanela({ tipo: 'volta', contrato: c })}>Registrar volta</Botao>}
@@ -134,7 +132,7 @@ export default function LocacaoTela() {
           {vivo && dados?.ver_valores && <Botao onClick={() => setJanela({ tipo: 'preco', contrato: c })}>{c.tem_preco ? 'Mudar o preço' : 'Informar o preço'}</Botao>}
           {vivo && podeGravar && <Botao onClick={() => setJanela({ tipo: 'contrato', contrato: c })}>Editar</Botao>}
           {vivo && podeGravar && <Botao onClick={() => setJanela({ tipo: 'encerrar', contrato: c })}>Encerrar</Botao>}
-          {s === 'encerrado' && podeGravar && <Botao onClick={() => motivoE(`Reabrir o contrato ${c.numero}? Escreva o motivo.`, m => gravarContrato({ acao: 'reabrir', id: c.id, motivo: m }), 'Contrato reaberto.')}>Reabrir</Botao>}
+          {s === 'encerrado' && podeGravar && <Botao onClick={() => perguntarMotivo(`Reabrir o contrato ${c.numero}? Escreva o motivo.`, m => gravarContrato({ acao: 'reabrir', id: c.id, motivo: m }), 'Contrato reaberto.')}>Reabrir</Botao>}
         </AcoesVn>
         <DadosVn dados={[
           { rotulo: 'Rádios com o cliente', valor: c.radios_fora },
@@ -150,12 +148,17 @@ export default function LocacaoTela() {
         {!det ? <p className="acn-loc-vazio">{erro ? 'Sem leitura do contrato.' : 'Carregando…'}</p> : <>
           <ParteVn titulo={`Rádios com o cliente (${fora.length})`}>
             {fora.length === 0 && <p className="acn-loc-vazio">Nenhum rádio com o cliente.</p>}
-            {fora.map(m => linhaDoRadio(m, vivo && podeGravar && <Botao pequeno variante="discreto" disabled={gravando}
-              onClick={() => motivoE(`Cancelar a saída do rádio ${m.serie} (registrada por engano)? Escreva o motivo.`, mt => gravarMovimento({ acao: 'cancelar', movimento_id: m.id, motivo: mt }), 'Saída cancelada.')}>Cancelar saída</Botao>))}
+            {fora.map(m => linhaDoRadio(m, vivo && podeGravar && <>
+              <Botao pequeno disabled={gravando} onClick={() => setJanela({ tipo: 'troca', contrato: c, movimento: m })}>Trocar</Botao>
+              <MenuAcoes rotulo={`Mais ações do rádio ${m.serie}`} itens={[
+                { rotulo: 'Dar como perdido', perigo: true, onClick: () => setJanela({ tipo: 'perda', contrato: c, movimento: m }) },
+                { rotulo: 'Cancelar saída (engano)', onClick: () => perguntarMotivo(`Cancelar a saída do rádio ${m.serie} (registrada por engano)? Escreva o motivo.`, mt => gravarMovimento({ acao: 'cancelar', movimento_id: m.id, motivo: mt }), 'Saída cancelada.') },
+              ]} />
+            </>))}
           </ParteVn>
           {voltaram.length > 0 && <ParteVn titulo={`Já voltaram (${voltaram.length})`}>
             {voltaram.map(m => linhaDoRadio(m, vivo && podeGravar && <Botao pequeno variante="discreto" disabled={gravando}
-              onClick={() => motivoE(`Desfazer a volta do rádio ${m.serie}? Escreva o motivo.`, mt => gravarMovimento({ acao: 'desfazer_volta', movimento_id: m.id, motivo: mt }), 'Volta desfeita.')}>Desfazer a volta</Botao>))}
+              onClick={() => perguntarMotivo(`Desfazer a ${m.perdido ? 'perda' : 'volta'} do rádio ${m.serie}? Escreva o motivo.`, mt => gravarMovimento({ acao: 'desfazer_volta', movimento_id: m.id, motivo: mt }), m.perdido ? 'Perda desfeita.' : 'Volta desfeita.')}>{m.perdido ? 'Desfazer a perda' : 'Desfazer a volta'}</Botao>))}
           </ParteVn>}
           {acessorios.length > 0 && <ParteVn titulo="Acessórios">
             {saldoDeAcessorios(acessorios).map(a => <LinhaVn key={a.descricao} nome={<b>{a.descricao}</b>}>{a.quantidade} com o cliente</LinhaVn>)}
@@ -163,7 +166,7 @@ export default function LocacaoTela() {
               <LinhaVn key={a.id} nome={diaBR(a.dia)}>
                 <span className="acn-loc-linha">{a.tipo === 'saida' ? 'saiu' : 'voltou'} {a.quantidade} {a.descricao}{a.cancelado_em ? ` · cancelado: ${a.cancelado_motivo}` : ''}
                   {vivo && podeGravar && !a.cancelado_em && <Botao pequeno variante="discreto" disabled={gravando}
-                    onClick={() => motivoE('Cancelar este lançamento de acessório? Escreva o motivo.', mt => gravarMovimento({ acao: 'cancelar_acessorio', acessorio_id: a.id, motivo: mt }), 'Lançamento cancelado.')}>Cancelar</Botao>}
+                    onClick={() => perguntarMotivo('Cancelar este lançamento de acessório? Escreva o motivo.', mt => gravarMovimento({ acao: 'cancelar_acessorio', acessorio_id: a.id, motivo: mt }), 'Lançamento cancelado.')}>Cancelar</Botao>}
                 </span>
               </LinhaVn>
             ))}
@@ -180,6 +183,49 @@ export default function LocacaoTela() {
     );
   };
 
+  const perguntarMotivo = async (pergunta: string, fazer: (motivo: string) => Promise<ResultadoDaGravacao>, certo: string) => {
+    const motivo = await pedirTexto(pergunta);
+    if (motivo === null) return;
+    if (motivo.trim().length < 5) { mostrarAviso('Escreva o motivo com pelo menos 5 letras.', 'atencao'); return; }
+    await gravar(() => fazer(motivo.trim()), certo);
+  };
+  const acoesDoRadio = (r: RadioLocacao): { principal: React.ReactNode; menu: ItemMenu[] } => {
+    const historico: ItemMenu = { rotulo: 'Histórico', onClick: () => setJanela({ tipo: 'historico', radio: r }) };
+    if (!podeGravar) return { principal: <Botao pequeno variante="discreto" onClick={historico.onClick}>Histórico</Botao>, menu: [] };
+    const editar: ItemMenu = { rotulo: 'Editar', onClick: () => setJanela({ tipo: 'radio', radio: r }) };
+    const botaoEditar = <Botao pequeno onClick={editar.onClick}>Editar</Botao>;
+    const s = situacaoDoRadio(r);
+    if (s === 'no_conserto' && r.conserto) {
+      const k = r.conserto;
+      return {
+        principal: <Botao pequeno onClick={() => setJanela({ tipo: 'voltou', radio: r })}>Voltou do conserto</Botao>,
+        menu: [{ rotulo: 'Cancelar o envio ao conserto', oculto: !consertoCancelavel(k), onClick: () => perguntarMotivo(`Cancelar o envio do rádio ${r.serie} ao conserto? A ${k.os_numero} também é cancelada. Escreva o motivo.`,
+          m => gravarConserto({ acao: 'cancelar', conserto_id: k.id, motivo: m }), 'Envio ao conserto cancelado.') }, editar, historico],
+      };
+    }
+    if (s === 'perdido') return {
+      principal: <Botao pequeno disabled={gravando} onClick={() => perguntarMotivo(`O rádio ${r.serie} foi achado? Escreva onde estava.`, m => gravarRadio({ acao: 'achado', id: r.id, motivo: m }), 'Rádio de volta.')}>Achado</Botao>,
+      menu: [editar, historico],
+    };
+    if (s === 'fora') return {
+      principal: <Botao pequeno disabled={gravando} onClick={() => gravar(() => gravarRadio({ acao: 'voltar_ao_uso', id: r.id }), 'Rádio de volta ao uso.')}>Voltar ao uso</Botao>,
+      menu: [editar, historico],
+    };
+    if (s === 'com_cliente') return {
+      principal: botaoEditar,
+      menu: [{ rotulo: 'Abrir o contrato', onClick: () => { setBusca(''); setEscolhido(r.contrato_id); setVer('contratos'); } }, historico],
+    };
+    return {
+      principal: botaoEditar,
+      menu: [
+        { rotulo: 'Mandar para o conserto', onClick: () => setJanela({ tipo: 'conserto', radio: r }) },
+        { rotulo: 'Dar como perdido', perigo: true, onClick: () => setJanela({ tipo: 'perder', radio: r }) },
+        { rotulo: 'Tirar de uso', onClick: () => perguntarMotivo(`Tirar o rádio ${r.serie} de uso? Escreva o motivo.`, m => gravarRadio({ acao: 'tirar_de_uso', id: r.id, motivo: m }), 'Rádio fora de uso.') },
+        historico,
+      ],
+    };
+  };
+
   const semLeitura = !dados ? <div className="acn-loc-vazio">{erro ? 'Sem leitura da locação.' : 'Carregando…'}</div> : undefined;
 
   return (
@@ -189,7 +235,8 @@ export default function LocacaoTela() {
         {ver === 'contratos' && <Chips rotulo="Empresa do contrato" ativo={empresa} onChange={setEmpresa} itens={OPCOES_DO_FILTRO_DE_EMPRESA.map(o => ({ id: o.id, rotulo: o.rotulo }))} />}
         {ver === 'radios' && <Chips rotulo="Situação do rádio" ativo={filtroRadio} onChange={setFiltroRadio} itens={[
           { id: 'todos', rotulo: `Todos (${radios.length})` }, { id: 'disponivel', rotulo: `Disponíveis (${contagemRadios.disponivel})` },
-          { id: 'com_cliente', rotulo: `Com cliente (${contagemRadios.com_cliente})` }, { id: 'fora', rotulo: `Fora de uso (${contagemRadios.fora})` },
+          { id: 'com_cliente', rotulo: `Com cliente (${contagemRadios.com_cliente})` }, { id: 'no_conserto', rotulo: `No conserto (${contagemRadios.no_conserto})` },
+          { id: 'perdido', rotulo: `Perdidos (${contagemRadios.perdido})` }, { id: 'fora', rotulo: `Fora de uso (${contagemRadios.fora})` },
         ]} />}
         {podeGravar && (ver === 'contratos'
           ? <Botao variante="primario" onClick={() => setJanela({ tipo: 'contrato', contrato: null })}>Novo contrato</Botao>
@@ -217,23 +264,22 @@ export default function LocacaoTela() {
                 <tbody>
                   {radiosFiltrados.map(r => {
                     const s = situacaoDoRadio(r);
+                    const k = s === 'no_conserto' ? r.conserto : null;
+                    const { principal, menu } = acoesDoRadio(r);
                     return (
                       <tr key={r.id} data-teste="locacao-radio">
                         <td><b>{r.serie}</b></td>
                         <td>{r.modelo}{r.observacao && <div className="acn-fraco">{r.observacao}</div>}</td>
-                        <td><Selo familia={FAMILIA_DO_RADIO[s]} ponto={false}>{ROTULO_DO_RADIO[s]}</Selo>{s === 'fora' && <div className="acn-fraco">{r.fora_motivo}</div>}</td>
-                        <td>{r.cliente_nome ? <>{r.cliente_nome}<div className="acn-fraco">{r.contrato_numero}</div></> : <span className="acn-fraco">na casa</span>}</td>
-                        <td>{r.desde ? diaBR(r.desde) : r.ultima_volta ? <span className="acn-fraco">voltou {diaBR(r.ultima_volta)}</span> : '—'}</td>
-                        <td className="acn-loc-acoes">
-                          {podeGravar && <Botao pequeno onClick={() => setJanela({ tipo: 'radio', radio: r })}>Editar</Botao>}
-                          {podeGravar && s === 'disponivel' && <Botao pequeno variante="discreto" disabled={gravando} onClick={async () => {
-                            const motivo = await pedirTexto(`Tirar o rádio ${r.serie} de uso? Escreva o motivo.`);
-                            if (motivo === null) return;
-                            if (motivo.trim().length < 5) { mostrarAviso('Escreva o motivo com pelo menos 5 letras.', 'atencao'); return; }
-                            await gravar(() => gravarRadio({ acao: 'tirar_de_uso', id: r.id, motivo: motivo.trim() }), 'Rádio fora de uso.');
-                          }}>Tirar de uso</Botao>}
-                          {podeGravar && s === 'fora' && <Botao pequeno variante="discreto" disabled={gravando} onClick={() => gravar(() => gravarRadio({ acao: 'voltar_ao_uso', id: r.id }), 'Rádio de volta ao uso.')}>Voltar ao uso</Botao>}
+                        <td>
+                          <Selo familia={FAMILIA_DO_RADIO[s]} ponto={false}>{ROTULO_DO_RADIO[s]}</Selo>
+                          {s === 'fora' && <div className="acn-fraco">{r.fora_motivo}</div>}
+                          {s === 'perdido' && <div className="acn-fraco">{r.perdido_motivo}</div>}
+                          {k && <div className="acn-fraco">{k.os_numero}{k.os_status ? ` · ${k.os_status}` : ''}</div>}
+                          {k && consertoPronto(k) && <div><Selo familia="erro" ponto={false}>Confirmar a volta</Selo></div>}
                         </td>
+                        <td>{r.cliente_nome ? <>{r.cliente_nome}<div className="acn-fraco">{r.contrato_numero}</div></> : <span className="acn-fraco">{s === 'no_conserto' ? 'no conserto' : s === 'perdido' ? '—' : 'na casa'}</span>}</td>
+                        <td>{r.desde ? diaBR(r.desde) : k ? diaBR(k.desde) : r.perdido_em ? diaBR(r.perdido_em) : r.ultima_volta ? <span className="acn-fraco">voltou {diaBR(r.ultima_volta)}</span> : '—'}</td>
+                        <td className="acn-loc-acoes">{principal}{menu.length > 0 && <MenuAcoes rotulo={`Mais ações do rádio ${r.serie}`} itens={menu} />}</td>
                       </tr>
                     );
                   })}
@@ -253,6 +299,14 @@ export default function LocacaoTela() {
       {janela?.tipo === 'volta' && <JanelaDaVolta contrato={janela.contrato} movimentos={(doContrato === janela.contrato.id && dados?.detalhe?.movimentos) || []} hoje={hoje} gravando={gravando} gravar={gravar} fechar={() => setJanela(null)} />}
       {janela?.tipo === 'acessorio' && <JanelaDoAcessorio contrato={janela.contrato} nomes={((doContrato === janela.contrato.id && dados?.detalhe?.acessorios) || []).map(a => a.descricao)} hoje={hoje} gravando={gravando} gravar={gravar} fechar={() => setJanela(null)} />}
       {janela?.tipo === 'encerrar' && <JanelaDoEncerramento contrato={janela.contrato} hoje={hoje} gravando={gravando} gravar={gravar} fechar={() => setJanela(null)} />}
+      {janela?.tipo === 'troca' && <JanelaDaTroca contrato={janela.contrato} movimento={janela.movimento} radios={radios} hoje={hoje} gravando={gravando} gravar={gravar} fechar={() => setJanela(null)} />}
+      {janela?.tipo === 'perda' && <JanelaDaPerda serie={janela.movimento.serie} sub={`${janela.contrato.numero} · ${janela.contrato.cliente_nome}`} desde={janela.movimento.saida_dia} cobranca hoje={hoje} gravando={gravando} gravar={gravar} fechar={() => setJanela(null)}
+        fazer={(dia, motivo) => { const j = janela; return gravarMovimento({ acao: 'perda', contrato_id: j.contrato.id, movimento_id: j.movimento.id, dia, motivo }); }} />}
+      {janela?.tipo === 'perder' && <JanelaDaPerda serie={janela.radio.serie} sub={janela.radio.modelo} desde={janela.radio.ultima_volta || ''} hoje={hoje} gravando={gravando} gravar={gravar} fechar={() => setJanela(null)}
+        fazer={(dia, motivo) => gravarRadio({ acao: 'perder', id: janela.radio.id, dia, motivo })} />}
+      {janela?.tipo === 'conserto' && <JanelaDoConserto radio={janela.radio} hoje={hoje} gravando={gravando} gravar={gravar} fechar={() => setJanela(null)} />}
+      {janela?.tipo === 'voltou' && janela.radio.conserto && <JanelaDaVoltaDoConserto radio={janela.radio} hoje={hoje} gravando={gravando} gravar={gravar} fechar={() => setJanela(null)} />}
+      {janela?.tipo === 'historico' && <JanelaDoHistorico radio={janela.radio} fechar={() => setJanela(null)} />}
     </div>
   );
 }
@@ -264,8 +318,8 @@ function Campo({ rotulo, ajuda, children }: { rotulo: string; ajuda?: React.Reac
   return <label className="acn-loc-campo"><span className="acn-label">{rotulo}</span>{children}{ajuda && <span className="acn-ajuda">{ajuda}</span>}</label>;
 }
 
-function Rodape({ fechar, gravando, desligado, onClick, children }: { fechar: () => void; gravando: boolean; desligado?: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <><Botao variante="secundario" onClick={fechar}>Cancelar</Botao><Botao variante="primario" disabled={gravando || desligado} onClick={onClick}>{children}</Botao></>;
+function Rodape({ fechar, gravando, desligado, perigo, onClick, children }: { fechar: () => void; gravando: boolean; desligado?: boolean; perigo?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return <><Botao variante="secundario" onClick={fechar}>Cancelar</Botao><Botao variante={perigo ? 'perigo' : 'primario'} disabled={gravando || desligado} onClick={onClick}>{children}</Botao></>;
 }
 
 function JanelaDosRadios({ radios, gravando, gravar, fechar }: { radios: RadioLocacao[] } & DaJanela) {
@@ -437,11 +491,16 @@ function JanelaDaSaida({ contrato, radios, hoje, gravando, gravar, fechar }: { c
 function JanelaDaVolta({ contrato, movimentos, hoje, gravando, gravar, fechar }: { contrato: ContratoLocacao; movimentos: MovimentoLocacao[]; hoje: string } & DaJanela) {
   const [dia, setDia] = useState(hoje);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  const [defeitos, setDefeitos] = useState<Record<string, string>>({});
   const fora = movimentos.filter(m => !m.cancelado_em && !m.volta_dia);
   const escolhidos = fora.filter(m => marcados.has(m.id));
   const erro = erroDoDia(dia, hoje, contrato.inicio) || (escolhidos.some(m => m.saida_dia > dia) ? 'A volta não pode ser antes da saída.' : '');
+  const comDefeito = defeitosPreenchidos(defeitos, escolhidos.map(m => m.id));
   const salvar = async () => {
-    if (await gravar(() => gravarMovimento({ acao: 'volta', contrato_id: contrato.id, movimento_ids: escolhidos.map(m => m.id), dia }), `${escolhidos.length} rádio(s) de volta.`)) fechar();
+    const curto = Object.values(comDefeito).map(erroDoDefeito).find(Boolean);
+    if (curto) { mostrarAviso(curto, 'atencao'); return; }
+    if (await gravar(() => gravarMovimento({ acao: 'volta', contrato_id: contrato.id, movimento_ids: escolhidos.map(m => m.id), dia, defeitos: comDefeito }),
+      r => `${escolhidos.length} rádio(s) de volta.${r.os?.length ? ` Para o conserto: ${r.os.join(', ')}.` : ''}`)) fechar();
   };
   return (
     <JanelaVn titulo={`Volta de rádios · ${contrato.numero}`} sub={contrato.cliente_nome} tamanho="media" onFechar={fechar}
@@ -451,6 +510,11 @@ function JanelaDaVolta({ contrato, movimentos, hoje, gravando, gravar, fechar }:
         {erro && <Faixa tom="erro">{erro}</Faixa>}
         {fora.length === 0 ? <p className="acn-loc-vazio">Carregando os rádios do contrato…</p>
           : <Marcar<MovimentoLocacao> itens={fora} chave={m => m.id} rotulo={m => <><b>{m.serie}</b> · {m.modelo} · saiu {diaBR(m.saida_dia)}</>} marcados={marcados} setMarcados={setMarcados} />}
+        {escolhidos.length > 0 && <div className="acn-loc-form" data-teste="locacao-defeitos">
+          <span className="acn-label">Algum voltou com defeito?</span>
+          {escolhidos.map(m => <Campo key={m.id} rotulo={m.serie}><input className="acn-input" placeholder="Deixe em branco se está bom" value={defeitos[m.id] || ''} onChange={e => setDefeitos(d => ({ ...d, [m.id]: e.target.value }))} /></Campo>)}
+          {Object.keys(comDefeito).length > 0 && <span className="acn-ajuda">Cada um com defeito abre uma OS do Laboratório, sem cobrança, da {contrato.empresa}.</span>}
+        </div>}
       </div>
     </JanelaVn>
   );
@@ -493,6 +557,125 @@ function JanelaDoEncerramento({ contrato, hoje, gravando, gravar, fechar }: { co
         {pendente && <Faixa tom="erro">Ainda há {contrato.radios_fora} rádio(s) e {contrato.acessorios_fora} acessório(s) com o cliente. Registre a volta antes de encerrar.</Faixa>}
         <Campo rotulo="Encerrado em"><input className="acn-input" type="date" value={dia} max={hoje} onChange={e => setDia(e.target.value)} /></Campo>
         {erro && <Faixa tom="erro">{erro}</Faixa>}
+      </div>
+    </JanelaVn>
+  );
+}
+
+function JanelaDaTroca({ contrato, movimento, radios, hoje, gravando, gravar, fechar }: { contrato: ContratoLocacao; movimento: MovimentoLocacao; radios: RadioLocacao[]; hoje: string } & DaJanela) {
+  const [dia, setDia] = useState(hoje);
+  const [defeito, setDefeito] = useState('');
+  const [sub, setSub] = useState('');   // id do substituto, 'nenhum' ou '' (ainda não escolheu)
+  const [busca, setBusca] = useState('');
+  const podem = radiosQuePodemSair(radios, dia);
+  const q = normalizarSerie(busca);
+  const lista = podem.filter(r => !q || normalizarSerie(r.serie).includes(q));
+  const escolhido = sub === 'nenhum' || podem.some(r => r.id === sub) ? sub : '';
+  const erro = erroDoDia(dia, hoje, contrato.inicio) || (movimento.saida_dia > dia ? 'O dia não pode ser antes da saída do rádio.' : '');
+  const salvar = async () => {
+    const e = erroDoDefeito(defeito);
+    if (e) { mostrarAviso(e, 'atencao'); return; }
+    if (await gravar(() => gravarMovimento({ acao: 'troca', contrato_id: contrato.id, movimento_id: movimento.id, dia, substituto_id: escolhido === 'nenhum' ? '' : escolhido, defeito: defeito.trim() }),
+      r => `Troca registrada. ${r.os?.[0] || 'A OS'} aberta para o Laboratório.`)) fechar();
+  };
+  return (
+    <JanelaVn titulo={`Trocar o rádio ${movimento.serie}`} sub={`${contrato.numero} · ${contrato.cliente_nome}`} tamanho="media" onFechar={fechar}
+      rodape={<Rodape fechar={fechar} gravando={gravando} desligado={!escolhido || !!erro} onClick={salvar}>Registrar troca</Rodape>}>
+      <div className="acn-loc-form">
+        <Campo rotulo="Dia da troca" ajuda="O defeituoso deixa de ser cobrado nesse dia; o substituto começa a ser."><input className="acn-input" type="date" value={dia} max={hoje} onChange={e => setDia(e.target.value)} /></Campo>
+        {erro && <Faixa tom="erro">{erro}</Faixa>}
+        <Campo rotulo="Defeito" ajuda={`Abre a OS do Laboratório, sem cobrança, da ${contrato.empresa}.`}><textarea className="acn-input" rows={2} value={defeito} onChange={e => setDefeito(e.target.value)} /></Campo>
+        <div className="acn-loc-campo"><span className="acn-label">Rádio substituto</span>
+          {podem.length > 6 && <BuscaVn valor={busca} onChange={setBusca} dica="Procurar o número de série" data-acn-nao-suja="" />}
+          <div className="acn-loc-marcar" role="radiogroup" aria-label="Rádio substituto">
+            <label className="acn-loc-opcao"><input type="radio" name="acn-loc-sub" checked={escolhido === 'nenhum'} onChange={() => setSub('nenhum')} /><span>Sem substituto agora</span></label>
+            {lista.map(r => <label key={r.id} className="acn-loc-opcao"><input type="radio" name="acn-loc-sub" checked={escolhido === r.id} onChange={() => setSub(r.id)} /><span><b>{r.serie}</b> · {r.modelo}</span></label>)}
+          </div>
+        </div>
+      </div>
+    </JanelaVn>
+  );
+}
+
+function JanelaDaPerda({ serie, sub, desde, cobranca, hoje, fazer, gravando, gravar, fechar }: { serie: string; sub: string; desde: string; cobranca?: boolean; hoje: string; fazer: (dia: string, motivo: string) => Promise<ResultadoDaGravacao> } & DaJanela) {
+  const [dia, setDia] = useState(hoje);
+  const [motivo, setMotivo] = useState('');
+  const erro = !dia ? 'Informe o dia.' : dia > hoje ? 'O dia não pode ser no futuro.' : desde && dia < desde ? 'O dia não pode ser antes de o rádio sair ou voltar pela última vez.' : '';
+  const salvar = async () => {
+    if (motivo.trim().length < 5) { mostrarAviso('Escreva o motivo com pelo menos 5 letras.', 'atencao'); return; }
+    if (await gravar(() => fazer(dia, motivo.trim()), `Rádio ${serie} dado como perdido.`)) fechar();
+  };
+  return (
+    <JanelaVn titulo={`Rádio ${serie} perdido`} sub={sub} tamanho="pequena" onFechar={fechar}
+      rodape={<Rodape fechar={fechar} gravando={gravando} perigo desligado={!!erro} onClick={salvar}>Registrar perda</Rodape>}>
+      <div className="acn-loc-form">
+        {cobranca && <Faixa tom="atencao">O rádio deixa de ser cobrado a partir desse dia. Se for cobrar a reposição, o Financeiro lança nas Contas a receber.</Faixa>}
+        <Campo rotulo="Dia da perda"><input className="acn-input" type="date" value={dia} max={hoje} onChange={e => setDia(e.target.value)} /></Campo>
+        {erro && <Faixa tom="erro">{erro}</Faixa>}
+        <Campo rotulo="O que aconteceu"><input className="acn-input" value={motivo} onChange={e => setMotivo(e.target.value)} /></Campo>
+      </div>
+    </JanelaVn>
+  );
+}
+
+function JanelaDoConserto({ radio, hoje, gravando, gravar, fechar }: { radio: RadioLocacao; hoje: string } & DaJanela) {
+  const [dia, setDia] = useState(hoje);
+  const [defeito, setDefeito] = useState('');
+  const [empresa, setEmpresa] = useState('');
+  const erro = !dia ? 'Informe o dia.' : dia > hoje ? 'O dia não pode ser no futuro.' : radio.ultima_volta && dia < radio.ultima_volta ? 'O dia não pode ser antes da última volta do rádio.' : '';
+  const salvar = async () => {
+    const e = erroDoDefeito(defeito);
+    if (e) { mostrarAviso(e, 'atencao'); return; }
+    if (!codigoDaEmpresa(empresa)) { mostrarAviso('Escolha a empresa da OS (ACN ou DETECH).', 'atencao'); return; }
+    if (await gravar(() => gravarConserto({ acao: 'enviar', radio_id: radio.id, dia, defeito: defeito.trim(), empresa }), r => `${r.os?.[0] || 'A OS'} aberta para o Laboratório.`)) fechar();
+  };
+  return (
+    <JanelaVn titulo={`Mandar o ${radio.serie} para o conserto`} sub={radio.modelo} tamanho="pequena" onFechar={fechar}
+      rodape={<Rodape fechar={fechar} gravando={gravando} desligado={!!erro} onClick={salvar}>Abrir a OS</Rodape>}>
+      <div className="acn-loc-form">
+        <EscolhaDeEmpresa rotulo="Empresa da OS" valor={codigoDaEmpresa(empresa)} onChange={v => setEmpresa(v)} />
+        <Campo rotulo="Dia"><input className="acn-input" type="date" value={dia} max={hoje} onChange={e => setDia(e.target.value)} /></Campo>
+        {erro && <Faixa tom="erro">{erro}</Faixa>}
+        <Campo rotulo="Defeito" ajuda="A OS vai para o Laboratório, sem cobrança."><textarea className="acn-input" rows={2} value={defeito} onChange={e => setDefeito(e.target.value)} /></Campo>
+      </div>
+    </JanelaVn>
+  );
+}
+
+function JanelaDaVoltaDoConserto({ radio, hoje, gravando, gravar, fechar }: { radio: RadioLocacao; hoje: string } & DaJanela) {
+  const k = radio.conserto!;
+  const [dia, setDia] = useState(hoje);
+  const pronto = consertoPronto(k);
+  const erro = !dia ? 'Informe o dia.' : dia > hoje ? 'O dia não pode ser no futuro.' : dia < k.desde ? 'A volta não pode ser antes de ir para o conserto.' : '';
+  const salvar = async () => { if (await gravar(() => gravarConserto({ acao: 'voltou', conserto_id: k.id, dia }), `Rádio ${radio.serie} disponível de novo.`)) fechar(); };
+  return (
+    <JanelaVn titulo={`Voltou do conserto · ${radio.serie}`} sub={`${k.os_numero} · ${k.defeito}`} tamanho="pequena" onFechar={fechar}
+      rodape={<Rodape fechar={fechar} gravando={gravando} desligado={!pronto || !!erro} onClick={salvar}>Confirmar a volta</Rodape>}>
+      <div className="acn-loc-form">
+        {!pronto && <Faixa tom="erro">A {k.os_numero} ainda está em "{k.os_status}". Peça ao Laboratório para concluir (ou ao SAC para cancelar).</Faixa>}
+        {pronto && k.os_status === 'Concluído' && <Faixa tom="info">A {k.os_numero} será encerrada como entregue à própria empresa.</Faixa>}
+        <Campo rotulo="Dia em que voltou à prateleira"><input className="acn-input" type="date" value={dia} min={k.desde} max={hoje} onChange={e => setDia(e.target.value)} /></Campo>
+        {erro && <Faixa tom="erro">{erro}</Faixa>}
+      </div>
+    </JanelaVn>
+  );
+}
+
+function JanelaDoHistorico({ radio, fechar }: { radio: RadioLocacao; fechar: () => void }) {
+  const [linhas, setLinhas] = useState<HistoricoDoRadio[] | null>(null);
+  const [erro, setErro] = useState('');
+  useEffect(() => {
+    let vale = true;
+    void lerHistoricoDoRadio(radio.id).then(r => { if (!vale) return; if (r.erro) setErro(r.erro); else setLinhas(r.linhas || []); });
+    return () => { vale = false; };
+  }, [radio.id]);
+  return (
+    <JanelaVn titulo={`Histórico do rádio ${radio.serie}`} sub={radio.modelo} tamanho="media" onFechar={fechar}
+      rodape={<Botao variante="secundario" onClick={fechar}>Fechar</Botao>}>
+      <div data-teste="locacao-historico">
+        {erro ? <Faixa tom="erro">Não foi possível ler o histórico ({erro}).</Faixa>
+          : !linhas ? <p className="acn-loc-vazio">Carregando…</p>
+          : linhas.map((h, i) => <LinhaVn key={i} nome={diaBR(h.dia)}>{h.texto}{h.por ? ` · ${h.por}` : ''}</LinhaVn>)}
       </div>
     </JanelaVn>
   );

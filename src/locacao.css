@@ -7,6 +7,7 @@
 .acn-loc-obs { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .acn-loc-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 10px; }
 .acn-loc-acoes { white-space: nowrap; }
+.acn-loc-acoes > * { vertical-align: middle; margin-right: 4px; }
 .acn-loc-form { display: flex; flex-direction: column; gap: 14px; }
 .acn-loc-campo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; }
 .acn-loc-campo > .acn-input, .acn-loc-campo input, .acn-loc-campo textarea { width: 100%; min-width: 0; box-sizing: border-box; }

@@ -1,21 +1,25 @@
-// Regras puras da locação de rádios (PLANO_LOCACAO_RADIOS.md, fatia L1, 26/12/2026). O banco repete as que protegem o dado (supabase/sql/locacao_l1.sql).
+// Regras puras da locação de rádios (PLANO_LOCACAO_RADIOS.md, fatias L1 e L2, 26/12/2026). O banco repete as que protegem o dado (supabase/sql/locacao_l1.sql e locacao_l2.sql).
 import { explicarErroDoBanco } from './ErroDoBanco';
 
 export type PrecoModo = 'por_radio' | 'fixo';
-export type SituacaoDoRadio = 'disponivel' | 'com_cliente' | 'fora';
+export type SituacaoDoRadio = 'disponivel' | 'com_cliente' | 'no_conserto' | 'perdido' | 'fora';
 export type SituacaoDoContrato = 'vigente' | 'vencido' | 'encerrado' | 'cancelado';
 
 export type RadioLocacao = {
   id: string; serie: string; modelo: string; item_id: string | null; observacao: string | null; ativo: boolean; fora_motivo: string | null; atualizado_em: string;
   contrato_id: string | null; contrato_numero: string | null; cliente_nome: string | null; desde: string | null; ultima_volta: string | null;
+  perdido_em?: string | null; perdido_motivo?: string | null; conserto?: ConsertoAberto | null;
 };
+/** o conserto em aberto do rádio: a OS do Laboratório e em que etapa ela está */
+export type ConsertoAberto = { id: string; os_numero: string; os_status: string | null; desde: string; defeito: string };
+export type HistoricoDoRadio = { dia: string; texto: string; por: string | null };
 export type ContratoLocacao = {
   id: string; numero: string; empresa: string; cliente_id: string; cliente_nome: string; preco_modo: PrecoModo; tem_preco: boolean; valor: number | null;
   dia_vencimento: number; inicio: string; fim_previsto: string | null; cobrar_desde: string; observacao: string | null;
   encerrado_em: string | null; cancelado_em: string | null; cancelado_motivo: string | null; atualizado_em: string;
   radios_fora: number; movimentos: number; acessorios_fora: number;
 };
-export type MovimentoLocacao = { id: string; radio_id: string; serie: string; modelo: string; saida_dia: string; volta_dia: string | null; cancelado_em: string | null; cancelado_motivo: string | null };
+export type MovimentoLocacao = { id: string; radio_id: string; serie: string; modelo: string; saida_dia: string; volta_dia: string | null; cancelado_em: string | null; cancelado_motivo: string | null; perdido?: boolean; os_numero?: string | null };
 export type AcessorioLocacao = { id: string; descricao: string; tipo: 'saida' | 'volta'; quantidade: number; dia: string; cancelado_em: string | null; cancelado_motivo: string | null };
 export type HistoricoLocacao = { em: string; por: string; texto: string };
 export type PrecoDoHistorico = { id: string; preco_modo: PrecoModo; valor: number; motivo: string | null; em: string; por: string | null };
@@ -56,10 +60,21 @@ export function jaCadastradas(series: string[], radios: Pick<RadioLocacao, 'seri
   return series.map(s => existentes.get(normalizarSerie(s))).filter((s): s is string => !!s);
 }
 
-export const situacaoDoRadio = (r: Pick<RadioLocacao, 'ativo' | 'contrato_id'>): SituacaoDoRadio => (!r.ativo ? 'fora' : r.contrato_id ? 'com_cliente' : 'disponivel');
+export const situacaoDoRadio = (r: Pick<RadioLocacao, 'ativo' | 'contrato_id' | 'perdido_em' | 'conserto'>): SituacaoDoRadio =>
+  (r.perdido_em ? 'perdido' : r.conserto ? 'no_conserto' : !r.ativo ? 'fora' : r.contrato_id ? 'com_cliente' : 'disponivel');
+
+/** o rádio pode voltar à prateleira: a OS foi concluída, entregue ou cancelada (o banco recusa nas outras etapas) */
+export const consertoPronto = (c: Pick<ConsertoAberto, 'os_status'>): boolean => !c.os_status || ['Concluído', 'Entregue', 'Cancelada'].includes(c.os_status);
+/** o envio ao conserto só se desfaz antes de o Laboratório começar */
+export const consertoCancelavel = (c: Pick<ConsertoAberto, 'os_status'>): boolean => !c.os_status || c.os_status === 'Aprovado' || c.os_status === 'Cancelada';
+export const erroDoDefeito = (texto: string): string => (texto.trim().length >= 3 ? '' : 'Descreva o defeito com 3 letras ou mais.');
+
+/** "voltou com defeito" por movimento: só os preenchidos vão ao conserto */
+export const defeitosPreenchidos = (porMovimento: Record<string, string>, escolhidos: string[]): Record<string, string> =>
+  Object.fromEntries(escolhidos.filter(id => (porMovimento[id] || '').trim()).map(id => [id, porMovimento[id].trim()]));
 
 /** quem pode sair naquele dia: em uso, na casa e que já tinha voltado até ele (sair no dia em que voltou vale) */
-export const radiosQuePodemSair = <T extends Pick<RadioLocacao, 'ativo' | 'contrato_id' | 'ultima_volta'>>(radios: T[], dia: string): T[] =>
+export const radiosQuePodemSair = <T extends Pick<RadioLocacao, 'ativo' | 'contrato_id' | 'ultima_volta' | 'perdido_em' | 'conserto'>>(radios: T[], dia: string): T[] =>
   radios.filter(r => situacaoDoRadio(r) === 'disponivel' && (!r.ultima_volta || r.ultima_volta <= dia));
 
 export function situacaoDoContrato(c: Pick<ContratoLocacao, 'cancelado_em' | 'encerrado_em' | 'fim_previsto'>, hoje: string): SituacaoDoContrato {
@@ -79,7 +94,7 @@ export function alertasDoContrato(c: Pick<ContratoLocacao, 'cancelado_em' | 'enc
 export const dinheiroBR = (v: number): string => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 export const ROTULO_DO_PRECO: Record<PrecoModo, string> = { por_radio: 'Por rádio ao mês', fixo: 'Valor fechado por mês' };
 export const ROTULO_DO_CONTRATO: Record<SituacaoDoContrato, string> = { vigente: 'Vigente', vencido: 'Prazo vencido', encerrado: 'Encerrado', cancelado: 'Cancelado' };
-export const ROTULO_DO_RADIO: Record<SituacaoDoRadio, string> = { disponivel: 'Disponível', com_cliente: 'Com cliente', fora: 'Fora de uso' };
+export const ROTULO_DO_RADIO: Record<SituacaoDoRadio, string> = { disponivel: 'Disponível', com_cliente: 'Com cliente', no_conserto: 'No conserto', perdido: 'Perdido', fora: 'Fora de uso' };
 
 /** quanto de cada acessório está com o cliente (o nome é comparado sem maiúscula nem espaço nas pontas) */
 export function saldoDeAcessorios(movs: AcessorioLocacao[]): { descricao: string; quantidade: number }[] {
@@ -147,7 +162,7 @@ export function erroDoDia(dia: string, hoje: string, inicio: string): string {
 }
 
 /** as recusas do banco já vêm em português (códigos LR); algumas pedem ler de novo porque o dado mudou */
-const PEDEM_RELER = new Set(['LR002', 'LR004', 'LR031', 'LR040', 'LR050', 'LR052', 'LR053', 'LR060', 'LR061']);
+const PEDEM_RELER = new Set(['LR002', 'LR004', 'LR031', 'LR040', 'LR050', 'LR052', 'LR053', 'LR060', 'LR061', 'LR071', 'LR072', 'LR074', 'LR075', 'LR079']);
 export function erroDaLocacao(erro: unknown): { mensagem: string; reler: boolean } {
   const codigo = String((erro as { code?: unknown } | null)?.code ?? '');
   const msg = String((erro as { message?: unknown } | null)?.message ?? '');

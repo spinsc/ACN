@@ -1,8 +1,8 @@
-// Locação de rádios (PLANO_LOCACAO_RADIOS.md, L1): regras puras. Dados inventados.
+// Locação de rádios (PLANO_LOCACAO_RADIOS.md, L1 e L2): regras puras. Dados inventados.
 import { describe, expect, it } from 'vitest';
 import {
   alertasDoContrato, erroDaLocacao, erroDoContrato, erroDoDia, formVazio, jaCadastradas, lerLeitura, lerSeries, mesSugerido, normalizarSerie,
-  payloadDoContrato, radiosQuePodemSair, saldoDeAcessorios, situacaoDoContrato, situacaoDoRadio, type AcessorioLocacao,
+  payloadDoContrato, radiosQuePodemSair, consertoCancelavel, consertoPronto, defeitosPreenchidos, erroDoDefeito, saldoDeAcessorios, situacaoDoContrato, situacaoDoRadio, type AcessorioLocacao,
 } from '../../Locacao';
 
 const HOJE = '2026-12-26';
@@ -105,5 +105,35 @@ describe('dias, leitura e erros', () => {
     expect(erroDaLocacao({ code: 'LR004', message: 'Outra pessoa mudou este contrato. Leia de novo.' })).toEqual({ mensagem: 'Outra pessoa mudou este contrato. Leia de novo.', reler: true });
     expect(erroDaLocacao({ code: 'LR023', message: 'Informe o modelo do rádio.' }).reler).toBe(false);
     expect(erroDaLocacao({ code: '42501', message: 'permission denied' }).mensagem).toMatch(/permissão/);
+  });
+});
+
+describe('troca, conserto e perda (L2)', () => {
+  const r = (extra: Record<string, unknown> = {}) => ({ id: 'a', ativo: true, contrato_id: null, ultima_volta: null, perdido_em: null, conserto: null, ...extra });
+  const conserto = (os_status: string | null) => ({ id: 'k', os_numero: 'OS-0001/2026', os_status, desde: '2026-12-20', defeito: 'não liga' });
+  it('perdido vence conserto, que vence fora de uso e com cliente', () => {
+    expect(situacaoDoRadio(r({ perdido_em: '2026-12-01', ativo: false }))).toBe('perdido');
+    expect(situacaoDoRadio(r({ conserto: conserto('Aprovado'), ativo: false }))).toBe('no_conserto');
+    expect(situacaoDoRadio(r({ contrato_id: 'c' }))).toBe('com_cliente');
+    expect(situacaoDoRadio(r())).toBe('disponivel');
+  });
+  it('quem está no conserto ou perdido não sai', () => {
+    const radios = [r({ id: '1' }), r({ id: '2', conserto: conserto('Concluído') }), r({ id: '3', perdido_em: '2026-12-01' })];
+    expect(radiosQuePodemSair(radios, HOJE).map(x => x.id)).toEqual(['1']);
+  });
+  it('a volta do conserto só com a OS concluída, entregue ou cancelada; o envio só se desfaz antes de o Laboratório começar', () => {
+    expect(['Concluído', 'Entregue', 'Cancelada', null].map(s => consertoPronto(conserto(s)))).toEqual([true, true, true, true]);
+    expect(['Aprovado', 'Em Execução'].map(s => consertoPronto(conserto(s)))).toEqual([false, false]);
+    expect(['Aprovado', 'Cancelada', null].map(s => consertoCancelavel(conserto(s)))).toEqual([true, true, true]);
+    expect(['Em Execução', 'Concluído'].map(s => consertoCancelavel(conserto(s)))).toEqual([false, false]);
+  });
+  it('defeito curto não passa; na volta só vão ao conserto os escolhidos com texto', () => {
+    expect(erroDoDefeito('  x ')).toBeTruthy();
+    expect(erroDoDefeito('chia')).toBe('');
+    expect(defeitosPreenchidos({ m1: ' antena ', m2: '   ', m3: 'quebrado' }, ['m1', 'm2'])).toEqual({ m1: 'antena' });
+  });
+  it('recusas que mudaram o dado pedem reler; as de preenchimento não', () => {
+    for (const code of ['LR071', 'LR072', 'LR074', 'LR075', 'LR079']) expect(erroDaLocacao({ code, message: 'x' }).reler).toBe(true);
+    for (const code of ['LR070', 'LR076', 'LR077']) expect(erroDaLocacao({ code, message: 'x' }).reler).toBe(false);
   });
 });

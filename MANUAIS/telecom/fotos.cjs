@@ -61,7 +61,9 @@ const EXTERNAS = [
 const radioLoc = (n, extra) => ({ id: "rd" + n, serie: "RD-" + (1000 + n), modelo: "Rádio portátil de exemplo", item_id: null, observacao: null, ativo: true, fora_motivo: null, atualizado_em: agora,
   contrato_id: null, contrato_numero: null, cliente_nome: null, desde: null, ultima_volta: null, ...extra });
 const comCliente = { contrato_id: "lc1", contrato_numero: "LC-0001", cliente_nome: "Shopping de Demonstração", desde: emDias(-60) };
-const RADIOS_LOC = [radioLoc(1, comCliente), radioLoc(2, comCliente), radioLoc(3, comCliente), radioLoc(4), radioLoc(5, { ultima_volta: emDias(-9) }), radioLoc(6, { ativo: false, fora_motivo: "botão de fala quebrado" })];
+const consertoLoc = (id, os, status) => ({ conserto: { id, os_numero: os, os_status: status, desde: emDias(-6), defeito: "não liga" } });
+const RADIOS_LOC = [radioLoc(1, comCliente), radioLoc(2, comCliente), radioLoc(3, comCliente), radioLoc(4), radioLoc(5, { ultima_volta: emDias(-9) }), radioLoc(6, { ativo: false, fora_motivo: "botão de fala quebrado" }),
+  radioLoc(7, consertoLoc("k1", "OS-0091/2026", "Em Execução")), radioLoc(8, consertoLoc("k2", "OS-0088/2026", "Concluído")), radioLoc(9, { perdido_em: emDias(-20), perdido_motivo: "extraviado num evento" })];
 const contratoLoc = (id, numero, cliente, extra) => ({ id, numero, empresa: "ACN", cliente_id: "c-" + id, cliente_nome: cliente, preco_modo: "por_radio", tem_preco: true, valor: 100, dia_vencimento: 10, inicio: emDias(-75),
   fim_previsto: emDias(290), cobrar_desde: emDias(-26).slice(0, 7) + "-01", observacao: null, encerrado_em: null, cancelado_em: null, cancelado_motivo: null, atualizado_em: agora, radios_fora: 0, movimentos: 0, acessorios_fora: 0, ...extra });
 const CONTRATOS_LOC = [
@@ -177,6 +179,7 @@ const escolher = async (page, nome) => { await page.evaluate(n => [...document.q
       await ir(page, "#/telecom/locacao", 3000); await page.evaluate(() => [...document.querySelectorAll(".acn-vn-item-abrir")].find(b => b.innerText.includes("LC-0001"))?.click()); await L.espera(1500);
       await foto(page, "12-locacao-contratos.jpg");
       await clicarBotao("Registrar saída"); await L.espera(900); await foto(page, "13-locacao-saida.jpg", { recorte: RECORTE_DA_JANELA }); await clicarBotao("Cancelar"); await L.espera(600);
+      await clicarBotao("Trocar"); await L.espera(900); await foto(page, "16-locacao-troca.jpg", { recorte: RECORTE_DA_JANELA }); await clicarBotao("Cancelar"); await L.espera(600);
       await clicarBotao("Novo contrato"); await L.espera(900); await foto(page, "14-locacao-novo-contrato.jpg", { recorte: RECORTE_DA_JANELA }); await clicarBotao("Cancelar"); await L.espera(600);
       await clicarBotao("Rádios"); await L.espera(900); await foto(page, "15-locacao-radios.jpg");
     }

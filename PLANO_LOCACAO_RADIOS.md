@@ -1,6 +1,6 @@
 # Plano — Locação de rádios
 
-**Situação:** proposto em 26/12/2026 e aprovado no mesmo dia ("Pode começar"). **Fatia L1 construída, aplicada no banco e publicada em 26/12 com o OK do Matheus** (ensaio completo no banco real, 49 de 49, tudo desfeito); falta o uso real. L2 a L4 não começaram.
+**Situação:** proposto em 26/12/2026 e aprovado no mesmo dia ("Pode começar"). **Fatia L1 construída, aplicada no banco e publicada em 26/12 com o OK do Matheus** (ensaio completo no banco real, 49 de 49, tudo desfeito); falta o uso real. **Fatia L2 (troca, conserto, perda e histórico) construída em 26/12, falta aplicar `supabase/sql/locacao_l2.sql` e publicar** (com o OK dele). L3 e L4 não começaram.
 
 ## 1. O que é
 
@@ -88,6 +88,16 @@ Cada fatia sai com testes, o manual do Telecom (e o do Financeiro na L3) atualiz
 - **Empresa:** filtro Todas, ACN, DETECH nos contratos.
 - **Limite até a L3:** o Financeiro só chega à aba se tiver a aba Telecom.
 
+## 9c. L2, como ficou (26/12/2026)
+
+Decisões do Matheus na janela: a OS da troca **nasce sozinha** (o Telecom não tem a aba SAC); o consertado volta a ficar disponível **quando o Telecom confirma**; o defeito também vai ao conserto **na volta comum e da prateleira**.
+
+- **OS que nasce sozinha:** do Laboratório, tipo "Conserto", categoria "Manutenção Corretiva" (não gera viagem), sem cobrança, "Aprovado", com a demanda de execução, na empresa do contrato (rádio na prateleira: a pessoa escolhe). Nada mudou na tela do SAC.
+- **Voltou do conserto:** só com a OS "Concluído", "Entregue" ou "Cancelada"; a concluída vira "Entregue" (retirada: quem confirmou, "voltou à prateleira da locação"), sem assinatura.
+- **Cancelar o envio:** só antes de o Laboratório começar (OS "Aprovado"): cancela a OS e põe o recado na demanda; depois, o SAC cancela.
+- **Perda:** no contrato (o rádio para de ser cobrado no dia) ou da prateleira; **Achado** devolve o rádio; a volta por perda se desfaz como as outras.
+- **Banco:** tabela `locacao_consertos`; funções `locacao_conserto_gravar` e `locacao_radio_historico`; `locacao_movimento_gravar` ganhou `troca`, `perda` e os defeitos na volta; `locacao_radio_gravar` ganhou `perder` e `achado`. Erros LR070 a LR079.
+
 ## 10. Fora deste plano
 
 Nota ou fatura da locação (falta a contabilidade), boleto e banco, baixa de estoque, venda de rádio, multa por atraso.
@@ -100,3 +110,4 @@ Nota ou fatura da locação (falta a contabilidade), boleto e banco, baixa de es
 4. Se alguém corrigir um movimento de mês já cobrado, o sistema **não muda a cobrança sozinho**: marca "conferir" para o Financeiro.
 5. A OS de troca nasce sem cobrança ao cliente; quem decide cobrar mau uso é uma pessoa.
 6. O vencimento é o dia escolhido no contrato, no mês em que a cobrança sai.
+7. (L2) A OS da troca é tipo "Conserto" na categoria "Manutenção Corretiva"; a OS encerrada pela volta do conserto não pede assinatura.

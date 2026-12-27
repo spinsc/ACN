@@ -23,6 +23,8 @@ export type Database = {
     Functions: {
       locacao_ler: { Args: { p_contrato?: string }; Returns: Json }
       locacao_radio_gravar: { Args: { p: Json }; Returns: Json }
+      locacao_conserto_gravar: { Args: { p: Json }; Returns: Json }
+      locacao_radio_historico: { Args: { p_radio: string }; Returns: Json }
       locacao_contrato_gravar: { Args: { p: Json }; Returns: Json }
       locacao_movimento_gravar: { Args: { p: Json }; Returns: Json }
     }
