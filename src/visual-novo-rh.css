@@ -1,0 +1,107 @@
+/* VISUAL NOVO: RH, Comissões e Ponto (etapa 22 do PLANO_VISUAL_NOVO.md, 26/12/2026). A moldura, a barra e as faixas são as do Fiscal e do PCP. */
+.acn-rh [hidden] { display: none !important; }
+.acn-rh-inicio { max-width: 760px; }
+.acn-rh-inicio > .acn-faixa { margin: 12px 0; }
+.acn-rh .acn-vn-dados { margin: 0 0 12px; }
+.acn-rh .acn-vn-titulo + .acn-vn-dados { margin-top: 12px; }
+.acn-rh .acn-ponto-rodape { margin: 10px 0; font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-rh .acn-ponto-topo { color: var(--acn-vn-tinta); }
+.acn-rh .acn-rh-resumo { margin: 0 0 12px; }
+.acn-rh .acn-vn-ferramentas :is(.acn-rh-contagem, .acn-ponto-topo) { margin: 0; }
+
+/* Visão geral */
+.acn-rh .acn-rh-grade2 { margin: 0 0 12px; }
+.acn-vn .acn-rh-lista { max-height: none; }
+.acn-vn .acn-rh-lista li { padding: 7px 0; font-size: 14px; border-bottom-color: var(--acn-vn-linha-2); }
+.acn-vn .acn-rh-lista li:last-child { border-bottom: 0; }
+.acn-vn .acn-rh-lista li.passou, .acn-vn .acn-rh-vazio { font-size: 14px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-rh-cartoes + .acn-vn-cartao, .acn-vn .acn-rh-solta { margin-top: 12px; }
+
+/* a ficha ao lado */
+.acn-rh-cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; margin-top: 14px; }
+.acn-rh .acn-vn-linha > :first-child { color: var(--acn-vn-apagado); }
+.acn-rh-atividades p { margin: 0 0 6px; white-space: pre-line; overflow-wrap: anywhere; }
+.acn-rh-situacao { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+html body .acn-vn select.acn-sel-status:not(#acn) { min-height: 40px; padding: 4px 10px; border-radius: 8px; font-size: 14px; }
+html body .acn-vn td select.acn-sel-status:not(#acn) { min-height: 34px; font-size: 13px; }
+.acn-rh-remuneracao { margin-top: 12px; }
+.acn-rh-remuneracao > summary { display: flex; align-items: center; min-height: 40px; font-weight: 700; color: var(--acn-vn-link); cursor: pointer; }
+.acn-rh-remuneracao > summary::before { content: '▸'; margin-right: 6px; }
+.acn-rh-remuneracao[open] > summary::before { content: '▾'; }
+
+/* as janelas */
+.acn-rh-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; align-items: start; }
+.acn-vn .acn-rh-form > .acn-quadro { min-width: 0; margin: 0; padding: 14px 16px; gap: 12px; border-color: var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
+.acn-vn .acn-rh-form > .acn-quadro > * { min-width: 0; }
+.acn-vn .acn-rh-form .acn-quadro-titulo { font-size: 13px; color: var(--acn-vn-tinta); }
+.acn-rh-campos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+:is(.acn-rh-form, .acn-rh-campos) .acn-label { display: block; margin: 0 0 4px; font-weight: 700; }
+html body .acn-vn :is(.acn-rh-form, .acn-rh-campos) .acn-input:not(#acn) { min-height: 40px; }
+html body .acn-vn .acn-rh-form .acn-rh-pct-campo:not(#acn) { width: 96px; }
+.acn-vn .acn-dpr-ajuda, .acn-vn .acn-dpr-pessoas { font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-dpr-pessoas { white-space: normal; overflow-wrap: anywhere; }
+.acn-vn .acn-dpr-linha { border-color: var(--acn-vn-linha); border-radius: 8px; background: var(--acn-vn-folha); }
+.acn-vn .acn-dpr-nome { flex: 0 1 180px; min-width: 0; overflow-wrap: anywhere; }
+
+/* o ponto */
+.acn-rh-mes { margin-top: 16px; }
+html body .acn-vn .acn-rh-mes > h3:not(#acn) { margin: 0 0 10px; padding: 0; font-size: 15px; font-weight: 700; color: var(--acn-vn-tinta); }
+.acn-rh-mes > .acn-chips { margin-bottom: 12px; }
+html body .acn-vn.acn-rh table.acn-tabela :is(td, th).num:not(#acn) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.acn-vn .acn-ponto-negativo { color: var(--acn-vn-ruim); font-weight: 700; }
+.acn-vn .acn-ponto-hoje { font-size: 12px; text-transform: none; }
+.acn-vn :is(.acn-ponto-sub, .acn-ponto-rodadas, .acn-ponto-dias-extra) { font-size: 13px; }
+.acn-vn .acn-ponto-rodadas { margin: 14px 0 0; }
+.acn-vn .acn-ponto-rodadas > summary { display: flex; align-items: center; min-height: 32px; }
+.acn-vn .acn-ponto-secao { margin: 16px 0 8px; font-size: 15px; }
+.acn-vn .acn-ponto-secao-linha { margin-top: 8px; }
+.acn-vn .acn-ponto-voltar { margin-bottom: 12px; }
+.acn-vn .acn-ponto-voltar > strong { font-size: 18px; color: var(--acn-vn-tinta); }
+.acn-rh .acn-ponto-filtros { margin: 12px 0; }
+.acn-rh .acn-vn-ferramentas .acn-ponto-filtros { margin: 0; gap: 8px; }
+html body .acn-vn.acn-rh .acn-ponto-filtros select.acn-input:not(#acn) { flex: 1 1 150px; width: auto; min-width: 0; max-width: 260px; }
+.acn-rh-ferramenta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.acn-rh .acn-vn-conteudo > .acn-chips { margin: 0 0 12px; }
+/* a grade do mês: uma linha por pessoa, uma coluna por dia */
+.acn-vn table.acn-ponto-grade { font-size: 12px; background: var(--acn-vn-folha); }
+.acn-vn table.acn-ponto-grade thead th em { font-size: 12px; }
+.acn-vn .acn-ponto-legenda { margin-bottom: 8px; font-size: 13px; }
+html body .acn-vn button.acn-ponto-cel:not(#acn) { width: 42px; height: 30px; min-height: 30px; padding: 0; font-size: 12px; }
+html body .acn-vn .acn-ponto-cel[data-acn-familia="erro"]:not(#acn) { color: var(--acn-vn-ruim); }
+
+/* comissões */
+.acn-rh .acn-com-pipeline { margin: 0 0 14px; }
+.acn-vn .acn-pipe-card { border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-vn :is(.acn-pipe-apoio, .acn-pipe-qtd span) { font-size: 12px; }
+.acn-rh-com { margin-bottom: 14px; }
+.acn-vn .acn-rh-com .acn-com-cab { margin-bottom: 10px; padding: 0; border: 0; background: transparent; }
+.acn-vn .acn-rh-com .acn-com-valores { font-size: 13px; }
+.acn-vn .acn-com-total { color: var(--acn-vn-tinta); }
+.acn-vn .acn-com-total.ok { color: var(--acn-vn-bom); }
+
+/* relatórios e horas lançadas */
+.acn-rh-filtros-bloco { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+html body .acn-vn.acn-rh select.acn-select-mini:not(#acn) { width: auto; max-width: 100%; min-height: 40px; }
+.acn-vn .acn-grafico { padding: 14px 0; border-bottom: 0; }
+.acn-vn .acn-grafico-titulo { font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--acn-vn-tinta); }
+.acn-vn .acn-uni-grupo-titulo { font-size: 13px; color: var(--acn-vn-texto); }
+.acn-vn .acn-peca { border-color: var(--acn-vn-linha); background: var(--acn-vn-folha); }
+.acn-vn .acn-peca strong { color: var(--acn-vn-tinta); }
+.acn-vn .acn-rhrel-campo .acn-label { font-weight: 700; }
+html body .acn-vn .acn-rhrel-campo .acn-input:not(#acn) { width: 100%; min-height: 40px; box-sizing: border-box; }
+.acn-vn .acn-rhrel .acn-faixa { margin: 0; }
+
+@media (pointer: coarse) {
+  html body .acn-vn td select.acn-sel-status:not(#acn), html body .acn-vn button.acn-ponto-cel:not(#acn) { min-height: 40px; }
+  html body .acn-vn button.acn-ponto-cel:not(#acn) { height: 40px; }
+  .acn-vn .acn-ponto-rodadas > summary { min-height: 40px; }
+  .acn-rh td .acn-link { display: inline-flex; align-items: center; min-height: 40px; }
+}
+@media (max-width: 639.98px) {
+  .acn-vn .acn-dpr-linha { flex-wrap: wrap; }
+  .acn-rh-mes > .acn-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px !important; }
+  .acn-rh-mes > .acn-chips > button { flex: 0 0 auto; }
+  .acn-rh .acn-vn-barra > .acn-vn-barra-dir { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; min-width: 0; margin: 0; padding-bottom: 4px; }
+  .acn-rh .acn-vn-barra-dir > * { flex: 0 0 auto; }
+  .acn-rh .acn-vn-barra-dir .acn-vn-visao { order: -1; }
+}
