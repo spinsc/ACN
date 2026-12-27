@@ -16,7 +16,6 @@ export const CSS_DO_PAPEL = `
   /* sem DOCTYPE a tabela não herda a letra do corpo (sairia com 16 px): por isso o inherit */
   table{width:100%;border-collapse:collapse;font-size:inherit;line-height:inherit;color:inherit}
   thead{display:table-header-group}
-  tr{break-inside:avoid;page-break-inside:avoid}
   th{background:#e7f2f5;color:#0b3f50;font-weight:700;font-size:11px;text-align:left;padding:6px 8px;border-bottom:2px solid #0f5f78}
   td{padding:6px 8px;border-bottom:1px solid #c5ced5;vertical-align:top}
   .cod,.nf{font-family:${LETRA_DE_CODIGO}}

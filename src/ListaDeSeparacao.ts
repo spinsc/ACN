@@ -40,6 +40,7 @@ export function htmlDaListaDeSeparacao(opl: Opl, linhas: Livre[], setor = 'Almox
       td { padding: 8px; }
       .c { text-align: center; width: 40px; } .loc { width: 90px; font-weight: bold; white-space: nowrap; } .cod { width: 90px; } .q { width: 110px; text-align: right; font-weight: bold; white-space: nowrap; }
       tr.filha td { padding-top: 5px; padding-bottom: 5px; font-size: 11px; background: #f7f9fa; } tr.filha td.nome { padding-left: 26px; } .seta { color: #52606b; }
+      tr { page-break-inside: avoid; }
       .rodape { margin-top: 24px; }
     </style></head>
     <body>

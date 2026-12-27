@@ -95,6 +95,7 @@ export function htmlDaListaDeContagem(itens: readonly ItemDaContagem[], { descri
       .c { text-align: center; width: 28px; } .loc { width: 78px; font-weight: bold; } .cod { width: 62px; } .un { width: 34px; }
       .branco { width: 92px; } .obs { width: 110px; }
       .achados td { height: 26px; }
+      tr { page-break-inside: avoid; }
       .rodape { margin-top: 18px; }
     </style></head>
     <body>

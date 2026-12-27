@@ -66,15 +66,16 @@ export function htmlDasListasDeConferencia(folhas: FolhaDeConferencia[], agora: 
   return `<html><head><meta charset="utf-8"><title>${esc(titulo)}</title>
     <style>${CSS_DO_PAPEL}
       body { padding: 20px; }
-      .cab { margin-bottom: 10px; line-height: 1.6; }
+      tr { page-break-inside: avoid; }
+      .cab { margin-bottom: 8px; line-height: 1.35; }
       .aviso { border: 1.5px solid #b3221f; background: #fdf0f0; color: #9c1b18; padding: 4px 8px; margin-top: 4px; font-weight: bold; }
       th, td { padding-left: 6px; padding-right: 6px; } td { padding-top: 9px; padding-bottom: 9px; border-bottom-color: #9fb0ba; }
       .c { text-align: center; width: 28px; } .cod { width: 60px; }
       .q { width: 62px; text-align: right; white-space: nowrap; } .forte { font-weight: bold; }
-      .escrever { width: 78px; border-left: 1px solid #9fb0ba; } .obs { width: 100px; border-left: 1px solid #9fb0ba; }
+      .escrever { width: 90px; border-left: 1px solid #9fb0ba; } .obs { width: 150px; border-left: 1px solid #9fb0ba; }
       .caixa { width: 15px; height: 15px; }
-      .pe { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-top: 22px; } .pe .largo { flex-basis: 100%; margin-top: 8px; }
-      .rodape { margin-top: 16px; }
+      .pe { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 16px; } .pe .largo { flex-basis: 100%; margin-top: 8px; }
+      .rodape { margin-top: 10px; }
       .quebra { page-break-after: always; }
     </style></head>
     <body>${folhas.map((f, i) => folhaHtml(f, i + 1, folhas.length, agora)).join('')}

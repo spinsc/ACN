@@ -59,6 +59,7 @@ export function htmlDaOrdem(item: Livre, solicitante = '', agora: Date = new Dat
       .texto { white-space: pre-wrap; border: 1px solid #c5ced5; border-radius: 6px; padding: 8px 10px; min-height: 40px; }
       .assin { display: flex; gap: 40px; margin-top: 48px; }
       .assin div { flex: 1; border-top: 1px solid #14222b; padding-top: 4px; font-size: 10px; text-align: center; }
+      tr { page-break-inside: avoid; }
       .rodape { margin-top: 20px; }
     </style></head>
     <body>

@@ -106,6 +106,7 @@ export function htmlDaListaDaOnda(onda: Onda, locais: Readonly<Record<string, st
       td { padding: 8px; }
       .c { text-align: center; width: 40px; } .loc { width: 80px; font-weight: bold; white-space: nowrap; } .cod { width: 70px; } .q { width: 80px; text-align: right; font-weight: bold; white-space: nowrap; }
       .rep { font-size: 10px; overflow-wrap: anywhere; }
+      tr { page-break-inside: avoid; }
       .rodape { margin-top: 24px; }
     </style></head>
     <body>

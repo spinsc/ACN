@@ -119,6 +119,7 @@ export function htmlDosRecebidos(lista: Recebido[], dia: string, agora: Date = n
       .res { margin-bottom: 10px; }
       .nf, td:nth-child(2) { white-space: nowrap; } .c { text-align: center; width: 40px; }
       .caixa { width: 14px; height: 14px; }
+      tr { page-break-inside: avoid; }
       .rodape { margin-top: 14px; }
     </style></head>
     <body>
