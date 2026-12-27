@@ -49,17 +49,19 @@ Depois de conciliar, o lançamento continua à vista, já com o que foi ligado e
 
 **Em que fatura cai:** a compra feita **no dia do fechamento ou depois** vai para a fatura do mês seguinte. O banco pode contar diferente: confira na primeira fatura.
 
-**Na tela:** escolha o mês da fatura e a empresa. Cada cartão mostra as linhas, o total e o dia do vencimento; **Planilha** baixa o que está à vista. A lista **Acertar entre as duas empresas** junta o que foi pago no cartão de uma e comprado pela outra.
+![A aba Cartões, com uma fatura aberta ao lado](img/37-cartoes.jpg)
+
+**Na tela:** escolha o mês da fatura e a empresa. Em **Lista**, à esquerda ficam as **faturas do mês** (com o total e o selo **Pode fechar**), os **estornos esperados** e o que **acertar entre as duas empresas** (pago no cartão de uma e comprado pela outra); clique num deles para ver as linhas e os botões ao lado. O botão **Tabela** mostra tudo numa página só. **Planilha** baixa as faturas do mês escolhido.
 
 **Fechar a fatura:** depois do dia do fechamento, confira com o PDF do banco e clique em **Fechar fatura**. Nasce **um título por cartão e mês** nas Contas a pagar, que segue o caminho de sempre (programar, aprovar, dar baixa). Fatura fechada não recebe nem perde linha.
 
 - **O PDF não bate?** Use **Lançar diferença** na própria fatura (anuidade, juros, IOF, compra que ninguém lançou) ou, no tipo **Estorno ou crédito**, o que o banco devolveu. O título é sempre a soma das linhas.
 - **Errou depois de fechar?** Cancele o título nas Contas a pagar (só antes de programar): a fatura volta a ficar aberta e se fecha de novo.
 
-**Estorno que o fornecedor vai devolver:** abaixo das faturas fica a lista **Estornos esperados**. Clique em **Esperar um estorno** (ou em **Esperar estorno** na linha da compra, que já traz o cartão, o dia, a descrição e o valor) e informe o valor e, se souber, a data em que espera o dinheiro. Quando o crédito aparecer na fatura, lance-o (**Lançar gasto no cartão**, tipo **Estorno ou crédito**) e clique em **Ligar à linha da fatura…**: o sistema já marca a linha de valor igual. Se o valor for diferente, liga mesmo assim e avisa a diferença para você cobrar o fornecedor.
+**Estorno que o fornecedor vai devolver:** os estornos ficam no grupo **Estornos esperados**. Clique em **Esperar um estorno** (ou em **Esperar estorno** na linha da compra, que já traz o cartão, o dia, a descrição e o valor) e informe o valor e, se souber, a data em que espera o dinheiro. Quando o crédito aparecer na fatura, lance-o (**Lançar gasto no cartão**, tipo **Estorno ou crédito**) e clique em **Ligar à linha da fatura…**: o sistema já marca a linha de valor igual. Se o valor for diferente, liga mesmo assim e avisa a diferença para você cobrar o fornecedor.
 
-- **Vermelho:** o estorno que **não veio em 2 faturas** do banco depois da fatura da compra. A faixa no alto da lista avisa; cobre o fornecedor ou cancele com o motivo. **Âmbar:** já passou a data que você esperava, mas ainda não deu 2 faturas.
-- **Corrigir** muda valor, data e texto (o cartão e o dia da compra ficam). **Cancelar…** e **Desligar…** pedem o motivo. Os filtros **Esperando**, **Não vieram**, **Vieram**, **Cancelados** e **Todos** mostram cada grupo. Nada se apaga.
+- **Vermelho:** o estorno que **não veio em 2 faturas** do banco depois da fatura da compra. A faixa vermelha avisa; cobre o fornecedor ou cancele com o motivo. **Âmbar:** já passou a data que você esperava, mas ainda não deu 2 faturas.
+- **Corrigir** muda valor, data e texto (o cartão e o dia da compra ficam). **Cancelar…** e **Desligar…** pedem o motivo. No campo **Estornos**, no alto, escolha **Esperando**, **Não vieram**, **Vieram**, **Cancelados** ou **Todos**. Nada se apaga.
 
 **Assinatura paga no cartão:** cadastre em Contas a pagar › **Contas fixas** (veja lá) e, em **Como é paga**, escolha o cartão. Todo mês, no **dia da cobrança**, nasce a linha na fatura aberta, com o selo **Assinatura**: com o valor combinado ou, se a assinatura é de valor que muda (dólar, por exemplo), com o da linha do mês anterior. O banco cobrou outro valor? Na linha, clique em **Corrigir valor** e ponha o do PDF (só com a fatura aberta; o mês seguinte já nasce com ele, se a assinatura é de valor que muda). A linha que você **tirar** da fatura não nasce de novo naquele mês. Se duas pessoas corrigirem a mesma linha, a segunda recebe o aviso de que o valor mudou e precisa ler a tela de novo. Mudou a forma de pagamento da assinatura no meio do mês (de boleto para cartão, ou o contrário)? Naquele mês vale o que já nasceu: a linha e o título nunca nascem juntos.
 
@@ -77,7 +79,9 @@ Depois de conciliar, o lançamento continua à vista, já com o que foi ligado e
 
 > **Atenção:** a nota vem em nome do **vendedor**, não do Mercado Livre, então o sistema não a liga sozinho. Enquanto ninguém ligar, ela fica nas Contas a pagar como se faltasse pagar.
 
-**O que aparece:** as compras marcadas como Mercado Livre e os pedidos com esse fornecedor, pagos no cartão, Pix ou boleto, de 01/12/2026 em diante, além dos gastos lançados à mão. No alto, o aviso vermelho diz quantas estão sem nota; com **Ver valores**, aparecem o total e o de cada empresa. Os filtros separam por empresa, sem nota, sem forma de pagamento, juntadas e com nota.
+![A aba Mercado Livre, com uma compra aberta ao lado](img/38-mercado-livre.jpg)
+
+**O que aparece:** as compras marcadas como Mercado Livre e os pedidos com esse fornecedor, pagos no cartão, Pix ou boleto, de 01/12/2026 em diante, além dos gastos lançados à mão. No alto, o aviso vermelho diz quantas estão sem nota; com **Ver valores**, aparecem o total e o de cada empresa. Os filtros separam por empresa, sem nota, sem forma de pagamento, juntadas e com nota. Em **Lista**, clique na compra para ver ao lado o pagamento, a nota e os botões; **Tabela** traz todas as colunas.
 
 **Ligar a nota:** no botão **Nota** da compra,
 
@@ -88,7 +92,7 @@ Se a compra foi no cartão, o título da nota sai das Contas a pagar sozinho. Se
 
 **Vendedor sem nota:** clique em **Sem nota…** e escreva o porquê. A compra deixa de ficar em vermelho e o motivo fica à vista. Isso não trava o fechamento da fatura.
 
-**Juntar numa cobrança (só o Financeiro):** marque as compras que o Mercado Livre cobrou de uma vez e clique em **Juntar numa cobrança**, com o número da compra ou como ela aparece na fatura. O bloco mostra o total para bater com a fatura. Só se juntam compras com a mesma forma, o mesmo cartão e o mesmo número de parcelas. **Desfazer** separa de novo.
+**Juntar numa cobrança (só o Financeiro):** marque as compras que o Mercado Livre cobrou de uma vez e clique em **Juntar numa cobrança**, com o número da compra ou como ela aparece na fatura. Elas passam a um grupo só, com o total para bater com a fatura. Só se juntam compras com a mesma forma, o mesmo cartão e o mesmo número de parcelas. **Desfazer** separa de novo.
 
 **Compra sem forma de pagamento:** o botão **Informar pagamento** registra na própria aba.
 

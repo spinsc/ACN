@@ -79,7 +79,7 @@ const veiculos = () => cena('fiscal/veiculos', {}, async (p, b) => {
 });
 const veiculosFalha = async () => {
   await cena('fiscal/veiculos', { antes: b => { b.falha.veiculos = true; } }, async p => { confere('veículos falha: não diz nenhum', /Não foi possível ler o controle/.test(await texto(p, '.acn-pcp-faixas')) && /Sem leitura/.test(await texto(p, '.acn-vn-itens')) && /Carros com remessa ?—/.test((await textos(p, '.acn-fveic-kpi')).join())); });
-  await cena('financeiro/veiculos', {}, async p => { await ate(() => p.$('.acn-fveic table tbody td')); await foto(p, 'financeiro-veiculos'); confere('no Financeiro: a Tabela, com as peças novas e as abas da tela', !!(await p.$('.acn-fis-embutida table')) && !(await p.$('.acn-fis-embutida .acn-vn-visao')) && /Veículos/.test(await texto(p, '.acn-abas'))); const r = await medir(p, '.acn-fis-embutida'); confere('no Financeiro: medidas', !r.length, r); });
+  await cena('financeiro/veiculos', {}, async p => { await ate(() => p.$('.acn-fveic .acn-vn-item-abrir')); await foto(p, 'financeiro-veiculos'); confere('no Financeiro: a Lista, a Tabela e as abas da tela', !!(await p.$('.acn-fveic .acn-vn-visao')) && /Veículos/.test(await texto(p, '.acn-abas'))); const r = await medir(p, '.acn-fveic'); confere('no Financeiro: medidas', !r.length, r); });
 };
 
 // ── CADASTROS FISCAIS ─────────────────────────────────────────────────────────

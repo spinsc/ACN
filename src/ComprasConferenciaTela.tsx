@@ -251,7 +251,7 @@ export function ConferenciaDosPedidos({ moldura, currentUser, verValores }: { mo
     }]);
   };
 
-  const { ver, troca, visoes, embutida } = moldura;
+  const { ver, troca, visoes } = moldura;
   const naLista = ver === 'lista';
   const lerDeNovo = async () => { setResultado(null); if (await carregar()) setResultado({ tom: 'info', texto: 'Lista lida de novo.' }); setVersao(v => v + 1); };
   const depoisDeMudar = async (texto: string, tom: Tom) => { setResultado({ tom, texto }); await carregar(); setVersao(v => v + 1); };
@@ -269,14 +269,14 @@ export function ConferenciaDosPedidos({ moldura, currentUser, verValores }: { mo
   const limite = filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando os {LIMITE_NA_TELA} primeiros de {filtradas.length}. Use a busca; a planilha leva todos.</Faixa>;
 
   return (
-    <AbaFis className="acn-fis-entrada" visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhida}
+    <AbaFis className="acn-fis-entrada" visoes={visoes} rola={!naLista} aberta={!!escolhida}
       barra={(
         <BarraVn direita={<>
           <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
           {podeLigar && <Botao pequeno icone={mdiAutoFix} onClick={procurar} disabled={procurando || carregando || semLeitura} title="Liga sozinho as notas guardadas cujo número bate com o digitado no recebimento (mesmo fornecedor, uma nota só)">{procurando ? 'Procurando…' : 'Ligar as que batem'}</Botao>}
           <Botao pequeno icone={mdiCog} onClick={() => setTolerancia(true)}>Tolerância</Botao>
           <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
-          {!embutida && troca}
+          {troca}
         </>}>
           <BuscaVn valor={filtro.busca} onChange={v => set({ busca: v })} aria-label="Buscar pedido" dica="Pedido, OC, fornecedor, nota…" />
           <select className="acn-input acn-select-mini" value={filtro.momento} onChange={e => set({ momento: e.target.value as FiltroDaConferencia['momento'] })} aria-label="Situação do pedido">

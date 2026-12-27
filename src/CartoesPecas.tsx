@@ -1,6 +1,5 @@
 // A forma de pagamento da compra (16/12/2026, fatia C1 dos cartões): os campos, usados na confirmação da compra, no Resumo do pedido e na aba Cartões do Financeiro.
 import React, { useCallback, useEffect, useState } from 'react';
-import { mdiClose } from '@mdi/js';
 import { Botao, Faixa, Selo, hojeISO, diaBR } from './Interface';
 import { CampoMoeda } from './CampoMoeda';
 import { mostrarAviso } from './Feedback';
@@ -13,6 +12,7 @@ import {
 import { ehMercadoLivre } from './MercadoLivreRegras';
 import { lerCartoes, lerPagamentosDoPedido, gravarPagamento, type Pagamento, type PedidoDoPagamento } from './CartoesDados';
 import type { PedidoCompra } from './PedidoCompraTipo';
+import { JanelaFis } from './FiscalPecasVn';   // visual novo (etapa 20, 26/12/2026)
 import type { UsuarioLogado } from './UsuarioLogado';
 import './cartoes.css';
 
@@ -72,15 +72,7 @@ export function CamposDoPagamento({ form, onChange, cartoes, empresaDaCompra, ve
 }
 
 export function JanelaDoCartao({ titulo, onClose, children, rodape }: { titulo: string; onClose: () => void; children?: React.ReactNode; rodape?: React.ReactNode }) {
-  return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro" role="dialog" aria-label={titulo}>
-        <div className="acn-modal-cab"><span className="modal-title">{titulo}</span><Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} /></div>
-        <div className="acn-modal-corpo acn-form-cheio">{children}</div>
-        {rodape && <div className="acn-modal-rodape">{rodape}</div>}
-      </div>
-    </div>
-  );
+  return <JanelaFis titulo={titulo} onClose={onClose} rodape={rodape}><div className="acn-fis-jan acn-cart-jan">{children}</div></JanelaFis>;
 }
 
 /** A janela de informar ou corrigir a forma de pagamento de um fornecedor de um pedido. */
@@ -109,7 +101,7 @@ export function JanelaDoPagamento({ de, anterior, empresaDaCompra, valorSugerido
   };
   return (
     <JanelaDoCartao titulo={`${anterior ? 'Corrigir' : 'Informar'} pagamento · ${de.fornecedor}`} onClose={onClose}
-      rodape={<><Botao onClick={onClose}>Cancelar</Botao><Botao variante="primario" onClick={() => void salvar()} disabled={ocupado}>{ocupado ? 'Salvando…' : 'Salvar'}</Botao></>}>
+      rodape={<><Botao variante="primario" onClick={() => void salvar()} disabled={ocupado}>{ocupado ? 'Salvando…' : 'Salvar'}</Botao><Botao onClick={onClose}>Cancelar</Botao></>}>
       {erro && <Faixa tom="erro">{erro}</Faixa>}
       <CamposDoPagamento form={form} onChange={setForm} cartoes={cartoes} empresaDaCompra={empresaDaCompra} verValores={ver} desabilitado={ocupado} />
       {anterior && <label className="acn-fcad-campo"><span>Por que está corrigindo *</span><input className="acn-input" value={motivo} onChange={e => setMotivo(e.target.value)} /></label>}

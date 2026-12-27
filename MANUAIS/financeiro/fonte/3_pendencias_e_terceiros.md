@@ -2,7 +2,7 @@
 
 ## Pendências
 
-A aba **Pendências** mostra o que **as viagens** esperam do Financeiro. Nada se preenche aqui: clicar numa linha abre a viagem, onde só a parte do Financeiro fica liberada.
+A aba **Pendências** mostra o que **as viagens** esperam do Financeiro. Nada se preenche aqui: escolha a pendência na lista, veja o resumo da viagem ao lado e clique em **Abrir a viagem**, onde só a parte do Financeiro fica liberada. O botão **Tabela** mostra todas de uma vez; ali, clicar na linha já abre a viagem.
 
 ![A aba Pendências, com os três grupos](img/12-pendencias.jpg)
 
@@ -14,7 +14,7 @@ A aba **Pendências** mostra o que **as viagens** esperam do Financeiro. Nada se
 
 **Liberar a verba**
 
-1. Clique na linha da viagem.
+1. Escolha a viagem na lista e clique em **Abrir a viagem**.
 2. Confira a **verba total**, escolha a **Empresa que paga a verba** (ACN ou DETECH) e salve.
 3. Clique em **Liberar verba**.
 
@@ -29,6 +29,8 @@ Os pedidos de pagamento dos **serviços de fora** (película, pintura, lavagem�
 FLUXO: Solicitado > Em análise > Nas contas a pagar > Programado > Pago
 
 ![O quadro de pagamentos de terceiros](img/13-terceiros.jpg)
+
+O botão **Lista** mostra os mesmos pedidos em fila, com o escolhido aberto ao lado: os dados para pagar, os arquivos, o histórico e os botões.
 
 | Coluna | O que significa | Quem move |
 |---|---|---|

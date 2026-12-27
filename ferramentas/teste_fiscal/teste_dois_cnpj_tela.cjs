@@ -99,7 +99,7 @@ async function cenaPagamentos() {
     await espera(1200);
     const g1 = gravacoes.filter(g => /terceiros_pagamento_mover/.test(g.url)).map(g => JSON.parse(g.corpo));
     confere('com a empresa escolhida, a gravação leva a chave empresa = DETECH', g1.length === 1 && g1[0].p_para === 'pago' && g1[0].p_dados.empresa === 'DETECH' && !!g1[0].p_dados.pago_em, JSON.stringify(g1));
-    const depois = await page.evaluate(i => { const c = document.querySelector(`.acn-terc-card[data-pagamento="${i}"]`); return c ? { col: c.closest('.acn-terc-col').getAttribute('data-coluna'), selos: [...c.querySelectorAll('.acn-selo')].map(s => s.innerText.trim()) } : null; }, uuid(1));
+    const depois = await page.evaluate(i => { const c = document.querySelector(`.acn-terc-card[data-pagamento="${i}"]`); return c ? { col: c.closest('[data-coluna]').getAttribute('data-coluna'), selos: [...c.querySelectorAll('.acn-selo')].map(s => s.innerText.trim()) } : null; }, uuid(1));
     confere('o cartão foi a Pago e passou a mostrar o selo DETECH', !!depois && depois.col === 'pago' && depois.selos.includes('DETECH'), JSON.stringify(depois));
 
     // o cartão 4 (programado pela ACN) já vem com a ACN marcada ao pagar

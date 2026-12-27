@@ -31,7 +31,7 @@ export function VisoesFis({ onChange, ativo, ...resto }: React.ComponentProps<ty
 
 /**
  * Uma aba do Fiscal: as visões, a barra (busca, filtros, botões), as faixas de aviso e o conteúdo. Sem `rola`, o conteúdo é a lista com o registro ao lado e ocupa a altura toda.
- * `embutida`: dentro de uma tela que ainda não migrou (Financeiro › Veículos): só as peças novas, sem tomar a área da tela.
+ * `embutida`: dentro de uma página que rola (Financeiro › Por empresa): só as peças, sem tomar a área da tela.
  */
 export function AbaFis({ visoes, barra, faixas, rola, aberta, embutida, className = '', children }: {
   visoes?: React.ReactNode; barra?: React.ReactNode; faixas?: React.ReactNode; rola?: boolean;
@@ -50,8 +50,8 @@ export function AbaFis({ visoes, barra, faixas, rola, aberta, embutida, classNam
   return <TelaVn className={'acn-pcp acn-fis ' + className} rola={rola} barra={topo}>{children}</TelaVn>;
 }
 
-/** O que cada visão das Notas de entrada recebe da aba: os botões das visões, Lista ou Tabela, e se está dentro de uma tela que ainda não migrou. */
-export type MolduraFis = { visoes: React.ReactNode; ver: 'lista' | 'tabela'; troca: React.ReactNode; embutida: boolean;
+/** O que cada visão das Notas de entrada recebe da aba: os botões das visões e Lista ou Tabela. */
+export type MolduraFis = { visoes: React.ReactNode; ver: 'lista' | 'tabela'; troca: React.ReactNode;
   /** o que a aba tem a avisar nas visões sem a área de receber (as empresas não lidas) */
   avisos: React.ReactNode };
 

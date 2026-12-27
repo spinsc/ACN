@@ -146,7 +146,7 @@ export function ListaDeServicos({ moldura, recebimento, dados, carregando, empre
     }]);
   };
 
-  const { ver, troca, visoes, embutida } = moldura;
+  const { ver, troca, visoes } = moldura;
   const naLista = ver === 'lista' && !vazio;
   const propsDe = (n: NotaDoBanco): PropsDoServico => ({ nota: n, valores: dados?.valores.get(n.chave), temXml: comXml.has(n.chave), verValores: veValores, quadroDoPdf: quadroDoPdf(n.chave) });
   const semNotas = carregando ? 'Carregando…' : dados?.erros.notas ? 'Não foi possível ler.' : 'Nenhuma nota de serviço com esse filtro.';
@@ -163,7 +163,7 @@ export function ListaDeServicos({ moldura, recebimento, dados, carregando, empre
     <BarraVn direita={<>
       <Botao pequeno icone={mdiRefresh} onClick={onAtualizar} disabled={carregando}>Atualizar</Botao>
       <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
-      {!embutida && troca}
+      {troca}
     </>}>
       <BuscaVn valor={filtro.busca} onChange={v => set({ busca: v })} aria-label="Buscar nota de serviço" dica="Quem prestou, número, CPF/CNPJ…" />
       <select className="acn-input acn-select-mini" value={filtro.empresa} onChange={e => set({ empresa: e.target.value })} aria-label="Empresa da nota de serviço"><option value="todas">Todas as empresas</option>{empresas.map(x => <option key={x}>{x}</option>)}</select>
@@ -180,7 +180,7 @@ export function ListaDeServicos({ moldura, recebimento, dados, carregando, empre
   const erroDaLeitura = erros.length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={onAtualizar}>Tentar de novo</Botao>}>Não foi possível ler {erros.join('; ')}. {dados?.erros.notas ? 'A lista está incompleta e os números abaixo estão errados.' : 'Os números que dependem disso aparecem como "—".'}</Faixa>;
 
   return (
-    <AbaFis className="acn-fis-entrada" visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhida} barra={naLista ? barra : undefined} faixas={<>{ver === 'lista' && recebimento.avisos}{naLista && erroDaLeitura}</>}>
+    <AbaFis className="acn-fis-entrada" visoes={visoes} rola={!naLista} aberta={!!escolhida} barra={naLista ? barra : undefined} faixas={<>{ver === 'lista' && recebimento.avisos}{naLista && erroDaLeitura}</>}>
       {naLista ? (
         <ListaDetalhe<NotaDoBanco | typeof RECEBER> itens={[...(recebimento.tem ? [RECEBER] as const : []), ...filtradas.slice(0, LIMITE_NA_TELA)]} chave={n => (n === RECEBER ? n : n.chave)} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de notas de serviço"
           linha={n => { if (n === RECEBER) return recebimento.linha; const nota = n, v = dados?.valores.get(nota.chave), retido = retidoDe(v); return (

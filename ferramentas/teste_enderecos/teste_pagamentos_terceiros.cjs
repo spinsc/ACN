@@ -57,12 +57,12 @@ const ANEXOS = ESTADO.filter(p => p.id !== 'zz-pg-001').map((p, i) => ({ id: 'zz
     const dt = new DataTransfer();
     const card = document.querySelector(`.acn-terc-card[data-pagamento="${idc}"]`);
     card.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
-    const alvo = document.querySelector(`.acn-terc-col[data-coluna="${col}"]`);
+    const alvo = document.querySelector(`[data-coluna="${col}"]`);
     alvo.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
     alvo.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
     card.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
   }, i, coluna);
-  const colunaDe = (i) => page.evaluate(idc => { const c = document.querySelector(`.acn-terc-card[data-pagamento="${idc}"]`); return c ? c.closest('.acn-terc-col').getAttribute('data-coluna') : null; }, i);
+  const colunaDe = (i) => page.evaluate(idc => { const c = document.querySelector(`.acn-terc-card[data-pagamento="${idc}"]`); return c ? c.closest('[data-coluna]').getAttribute('data-coluna') : null; }, i);
   const abrirCartao = async (i) => { await page.evaluate(idc => document.querySelector(`.acn-terc-card[data-pagamento="${idc}"]`).click(), i); await page.waitForSelector('.acn-pgt-jan', { timeout: 10000 }); await espera(500); };
   const janela = () => page.evaluate(() => ({ texto: document.querySelector('.acn-pgt-jan').innerText.replace(/\s+/g, ' '), botoes: [...document.querySelectorAll('.acn-pgt-jan .acn-modal-rodape button')].map(b => b.innerText.trim()) }));
   const fecharJanela = () => page.evaluate(() => [...document.querySelectorAll('.acn-pgt-jan .acn-modal-rodape button')].find(b => b.innerText.trim() === 'Fechar').click());
@@ -78,16 +78,17 @@ const ANEXOS = ESTADO.filter(p => p.id !== 'zz-pg-001').map((p, i) => ({ id: 'zz
     const quadro = await page.evaluate(() => ({
       hash: location.hash,
       classe: document.querySelector('.acn-terc-quadro').className,
-      colunas: [...document.querySelectorAll('.acn-terc-col')].map(c => ({ id: c.getAttribute('data-coluna'), n: c.querySelectorAll('.acn-terc-card').length, cab: c.querySelector('.acn-terc-col-cab').innerText.replace(/\s+/g, ' ') })),
+      desenho: document.querySelector(".acn-terc-quadro").getAttribute("data-colunas"),
+      colunas: [...document.querySelectorAll('.acn-terc-quadro [data-coluna]')].map(c => ({ id: c.getAttribute('data-coluna'), n: c.querySelectorAll('.acn-terc-card').length, cab: c.querySelector('header').innerText.replace(/\s+/g, ' ') })),
       ajuda: (document.querySelector('[data-ajuda-p4]') || {}).innerText || '',
       faixa: [...document.querySelectorAll('.acn-faixa')].map(f => f.innerText.replace(/\s+/g, ' ').trim()),
-      seloTitulo: [...document.querySelectorAll('.acn-terc-card[data-pagamento="zz-pg-003"] .acn-terc-card-selos *')].some(e => e.innerText.trim() === 'TP-90003'),
+      seloTitulo: [...document.querySelectorAll('.acn-terc-card[data-pagamento="zz-pg-003"] .acn-vn-kc-selos *')].some(e => e.innerText.trim() === 'TP-90003'),
       arrastavelProg: document.querySelector('.acn-terc-card[data-pagamento="zz-pg-004"]').classList.contains('arrastavel'),
       arrastavelAceito: document.querySelector('.acn-terc-card[data-pagamento="zz-pg-003"]').classList.contains('arrastavel'),
     }));
     console.log(JSON.stringify(quadro.colunas));
     confere('o endereço é #/financeiro/pagamentos', quadro.hash === '#/financeiro/pagamentos', quadro.hash);
-    confere('o quadro tem 6 colunas na ordem (Solicitado, Em análise, Nas contas a pagar, Programado, Pago, Devolvido) e o desenho de 6', quadro.colunas.map(c => c.id).join(',') === 'solicitado,em_analise,aceito,programado,pago,devolvido' && /\bc6\b/.test(quadro.classe), JSON.stringify(quadro.colunas.map(c => c.cab)) + ' ' + quadro.classe);
+    confere('o quadro tem 6 colunas na ordem (Solicitado, Em análise, Nas contas a pagar, Programado, Pago, Devolvido) e o desenho de 6', quadro.colunas.map(c => c.id).join(',') === 'solicitado,em_analise,aceito,programado,pago,devolvido' && quadro.desenho === "6", JSON.stringify(quadro.colunas.map(c => c.cab)) + ' ' + quadro.classe);
     confere('cada cartão inventado está na sua coluna', JSON.stringify(quadro.colunas.map(c => c.n)) === '[1,1,1,1,2,1]', JSON.stringify(quadro.colunas.map(c => c.n)));
     confere('a coluna nova se chama "Nas contas a pagar"', /Nas contas a pagar/i.test(quadro.colunas[2].cab), quadro.colunas[2].cab);
     confere('a tela explica que aceitar cria o título e que programar e pagar é nas Contas a pagar', /aceita/.test(quadro.ajuda) && /Contas a pagar/.test(quadro.ajuda), quadro.ajuda);
@@ -104,7 +105,7 @@ const ANEXOS = ESTADO.filter(p => p.id !== 'zz-pg-001').map((p, i) => ({ id: 'zz
     confere('"Quem paga" diz que a empresa é pedida ao aceitar', /pedido ao aceitar/.test(jan.texto), jan.texto.slice(0, 300));
     await page.evaluate(() => [...document.querySelectorAll('.acn-pgt-jan .acn-modal-rodape button')].find(b => b.innerText.trim() === 'Aceitar (vira título)').click());
     await page.waitForSelector('.acn-pgt-jan-passo', { timeout: 10000 });
-    const passo = await page.evaluate(() => ({ titulo: document.querySelector('.acn-pgt-jan-passo .modal-title').innerText, texto: document.querySelector('.acn-pgt-jan-passo').innerText.replace(/\s+/g, ' '), campos: document.querySelectorAll('.acn-pgt-jan-passo input[type="date"], .acn-pgt-jan-passo input[type="file"]').length }));
+    const passo = await page.evaluate(() => ({ titulo: document.querySelector('.acn-pgt-jan-passo h1').innerText, texto: document.querySelector('.acn-pgt-jan-passo').innerText.replace(/\s+/g, ' '), campos: document.querySelectorAll('.acn-pgt-jan-passo input[type="date"], .acn-pgt-jan-passo input[type="file"]').length }));
     confere('o passo de aceitar explica o título, mostra o vencimento que ele terá e não pede dia nem comprovante', /vira título nas Contas a pagar/.test(passo.titulo) && /20\/01\/2027/.test(passo.texto) && passo.campos === 0, JSON.stringify(passo));
     const antesSemEmpresa = movimentos().length;
     await page.evaluate(() => [...document.querySelectorAll('.acn-pgt-jan-passo .acn-modal-rodape button')].find(b => /Aceitar e criar o título/.test(b.innerText)).click());
@@ -116,8 +117,8 @@ const ANEXOS = ESTADO.filter(p => p.id !== 'zz-pg-001').map((p, i) => ({ id: 'zz
     await espera(1500);
     const g1 = movimentos(); const c1 = g1.length ? JSON.parse(g1[g1.length - 1].corpo) : null;
     confere('aceitar grava pela função do banco: de Solicitado para "aceito", só com a empresa', !!c1 && c1.p_id === 'zz-pg-001' && c1.p_de === 'solicitado' && c1.p_para === 'aceito' && JSON.stringify(c1.p_dados) === '{"empresa":"DETECH"}', JSON.stringify(c1));
-    const depoisDeAceitar = await page.evaluate(() => ({ col: document.querySelector('.acn-terc-card[data-pagamento="zz-pg-001"]').closest('.acn-terc-col').getAttribute('data-coluna'),
-      selos: [...document.querySelectorAll('.acn-terc-card[data-pagamento="zz-pg-001"] .acn-terc-card-selos *')].map(e => e.innerText.trim()), passoAberto: !!document.querySelector('.acn-pgt-jan-passo') }));
+    const depoisDeAceitar = await page.evaluate(() => ({ col: document.querySelector('.acn-terc-card[data-pagamento="zz-pg-001"]').closest('[data-coluna]').getAttribute('data-coluna'),
+      selos: [...document.querySelectorAll('.acn-terc-card[data-pagamento="zz-pg-001"] .acn-vn-kc-selos *')].map(e => e.innerText.trim()), passoAberto: !!document.querySelector('.acn-pgt-jan-passo') }));
     const av1 = await avisos();
     confere('depois do que o banco confirmou, o cartão está em "Nas contas a pagar" com o número do título', depoisDeAceitar.col === 'aceito' && depoisDeAceitar.selos.includes('TP-90777') && !depoisDeAceitar.passoAberto, JSON.stringify(depoisDeAceitar));
     confere('o aviso diz que virou título nas Contas a pagar', av1.some(a => /virou o título TP-90777/.test(a)), JSON.stringify(av1));
@@ -135,7 +136,7 @@ const ANEXOS = ESTADO.filter(p => p.id !== 'zz-pg-001').map((p, i) => ({ id: 'zz
     // ── com título: só devolver (e só fora da programação) ──
     await abrirCartao('zz-pg-003');
     jan = await janela();
-    confere('a janela do aceito diz que o pagamento anda nas Contas a pagar e só oferece Devolver', /anda nas Contas a pagar/.test(jan.texto) && /Título TP-90003/.test(jan.texto) && JSON.stringify(jan.botoes) === '["Fechar","Devolver"]', JSON.stringify(jan.botoes));
+    confere('a janela do aceito diz que o pagamento anda nas Contas a pagar e só oferece Devolver', /anda nas Contas a pagar/.test(jan.texto) && /Título TP-90003/.test(jan.texto) && JSON.stringify(jan.botoes) === '["Devolver","Fechar"]', JSON.stringify(jan.botoes));
     const temBotaoTitulo = await page.evaluate(() => [...document.querySelectorAll('.acn-pgt-jan button')].some(b => b.innerText.trim() === 'Abrir o título TP-90003'));
     confere('a janela leva ao título nas Contas a pagar', temBotaoTitulo);
     await page.evaluate(() => [...document.querySelectorAll('.acn-pgt-jan .acn-modal-rodape button')].find(b => b.innerText.trim() === 'Devolver').click());
@@ -167,7 +168,7 @@ const ANEXOS = ESTADO.filter(p => p.id !== 'zz-pg-001').map((p, i) => ({ id: 'zz
     // o pago antigo (sem título) só reabre para Em análise
     await abrirCartao('zz-pg-006');
     jan = await janela();
-    confere('o pago de antes das Contas a pagar só oferece "Reabrir o pagamento"', JSON.stringify(jan.botoes) === '["Fechar","Reabrir o pagamento"]', JSON.stringify(jan.botoes));
+    confere('o pago de antes das Contas a pagar só oferece "Reabrir o pagamento"', JSON.stringify(jan.botoes) === '["Reabrir o pagamento","Fechar"]', JSON.stringify(jan.botoes));
     await fecharJanela(); await espera(300);
 
     // soltar na mesma coluna não grava

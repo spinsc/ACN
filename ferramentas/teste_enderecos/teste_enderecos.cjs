@@ -3598,10 +3598,10 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
   // ───────────────────────────────────────────────────────────────────────────
   await cenario('C88 Tarefa do Financeiro: o clique no cartão escreve o endereço; Voltar fecha, Avançar reabre e o Cancelar volta um passo', { simular: bancoDeTarefas([T1, T2]) }, async ({ page }) => {
     await page.goto(BASE + ENDERECO_DAS_TAREFAS, { waitUntil: 'domcontentloaded' });
-    await esperarSistema(page); await page.waitForSelector('.acn-kb-card', { timeout: 40000 }); await espera(900);
+    await esperarSistema(page); await page.waitForSelector('.acn-kbt-card', { timeout: 40000 }); await espera(900);
     const antes = await estadoT(page);
     confere('a aba Tarefas abre pelo link da aba (#/financeiro/kanban)', antes.hash === ENDERECO_DAS_TAREFAS && antes.abaAtiva === 'Tarefas', JSON.stringify({ h: antes.hash, a: antes.abaAtiva }));
-    await page.evaluate((n) => [...document.querySelectorAll('.acn-kb-card')].find(t => t.innerText.includes(n)).click(), T1.titulo);
+    await page.evaluate((n) => [...document.querySelectorAll('.acn-kbt-card')].find(t => t.innerText.includes(n)).click(), T1.titulo);
     await esperarTarefa(page); await espera(900);
     let e = await estadoT(page);
     confere('o endereço da tarefa foi escrito (#/financeiro/tarefa/<código>), com o código da tarefa clicada', e.hash === '#/financeiro/tarefa/' + T1.id, e.hash);
@@ -3616,7 +3616,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     await fecharTarefa(page); await esperarSemTarefa(page); await espera(900);
     e = await estadoT(page);
     confere('o Cancelar volta um passo (endereço da aba), sem janela', e.hash === ENDERECO_DAS_TAREFAS && e.janelas === 0, JSON.stringify({ h: e.hash, j: e.janelas }));
-    await page.evaluate((n) => [...document.querySelectorAll('.acn-kb-card')].find(t => t.innerText.includes(n)).click(), T2.titulo);
+    await page.evaluate((n) => [...document.querySelectorAll('.acn-kbt-card')].find(t => t.innerText.includes(n)).click(), T2.titulo);
     await esperarTarefa(page); await espera(700);
     e = await estadoT(page);
     confere('a segunda tarefa tem o endereço dela, e só uma janela', e.hash === '#/financeiro/tarefa/' + T2.id && e.janelas === 1 && e.tarefa === T2.titulo, JSON.stringify({ h: e.hash, j: e.janelas, t: e.tarefa }));

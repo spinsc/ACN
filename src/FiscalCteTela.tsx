@@ -167,7 +167,7 @@ export function ListaDeFretes({ moldura, recebimento, dados, carregando, notasGu
     }]);
   };
 
-  const { ver, troca, visoes, embutida } = moldura;
+  const { ver, troca, visoes } = moldura;
   const naLista = ver === 'lista' && !vazio;
   const situacaoDe = (c: CteDoBanco) => (canceladas.has(c.chave) ? 'Cancelado' : c.so_pdf ? 'Só PDF' : c.autorizada ? 'Válido' : 'Sem protocolo');
   const valorDe = (c: CteDoBanco) => (dados?.erros.valores ? '—' : dinheiro(numero(dados?.valores.get(c.chave)?.valor_prestacao)));
@@ -187,7 +187,7 @@ export function ListaDeFretes({ moldura, recebimento, dados, carregando, notasGu
     <BarraVn direita={<>
       <Botao pequeno icone={mdiRefresh} onClick={onAtualizar} disabled={carregando}>Atualizar</Botao>
       <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtrados.length}>Baixar planilha</Botao>
-      {!embutida && troca}
+      {troca}
     </>}>
       <BuscaVn valor={filtro.busca} onChange={v => set({ busca: v })} aria-label="Buscar frete" dica="Transportadora, número, nº da nota…" />
       <select className="acn-input acn-select-mini" value={filtro.empresa} onChange={e => set({ empresa: e.target.value })} aria-label="Empresa do frete"><option value="todas">Todas as empresas</option>{empresas.map(x => <option key={x}>{x}</option>)}</select>
@@ -198,7 +198,7 @@ export function ListaDeFretes({ moldura, recebimento, dados, carregando, notasGu
   const erroDaLeitura = erros.length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={onAtualizar}>Tentar de novo</Botao>}>Não foi possível ler {erros.join('; ')}. {dados?.erros.ctes ? 'A lista está incompleta e os números abaixo estão errados.' : 'Os números que dependem disso aparecem como "—".'}</Faixa>;
 
   return (
-    <AbaFis className="acn-fis-entrada" visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhido} barra={naLista ? barra : undefined} faixas={<>{ver === 'lista' && recebimento.avisos}{naLista && erroDaLeitura}</>}>
+    <AbaFis className="acn-fis-entrada" visoes={visoes} rola={!naLista} aberta={!!escolhido} barra={naLista ? barra : undefined} faixas={<>{ver === 'lista' && recebimento.avisos}{naLista && erroDaLeitura}</>}>
       {naLista ? (
         <ListaDetalhe<CteDoBanco | typeof RECEBER> itens={[...(recebimento.tem ? [RECEBER] as const : []), ...filtrados.slice(0, LIMITE_NA_TELA)]} chave={c => (c === RECEBER ? c : c.chave)} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de fretes"
           linha={c => (c === RECEBER ? recebimento.linha : (

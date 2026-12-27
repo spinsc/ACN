@@ -607,24 +607,24 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
 
   const abas = <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />;
 
-  // As outras abas entram no visual novo nas próximas fatias da etapa 20: por ora, só a moldura e as cores.
-  // Contas a pagar já tem a tela inteira dela: a lista com o título ao lado ocupa a altura toda.
+  // A lista com o registro ao lado ocupa a altura toda; Por empresa e Demandas são páginas que rolam.
   if (abaFin === 'contas_a_pagar') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><TelaSobDemanda><ContasAPagarTela currentUser={currentUser} /></TelaSobDemanda></TelaVn>;
   if (abaFin === 'contas_a_receber') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><TelaSobDemanda><ContasAReceberTela currentUser={currentUser} /></TelaSobDemanda></TelaVn>;
   if (abaFin === 'fluxo_de_caixa') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><TelaSobDemanda><FluxoDeCaixaTela currentUser={currentUser} /></TelaSobDemanda></TelaVn>;
   if (abaFin === 'conciliacao') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><ConciliacaoBancaria currentUser={currentUser} /></TelaVn>;
   if (abaFin === 'custoop') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><CustoPorOp currentUser={currentUser} /></TelaVn>;
+  if (abaFin === 'pendencias') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><PendenciasDoFinanceiro currentUser={currentUser} /></TelaVn>;
+  if (abaFin === 'pagamentos') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><PagamentosTerceirosTab currentUser={currentUser} /></TelaVn>;
+  if (abaFin === 'kanban') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><FinanceiroKanban currentUser={currentUser} /></TelaVn>;
+  if (abaFin === 'cartoes') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><TelaSobDemanda><CartoesTela currentUser={currentUser} /></TelaSobDemanda></TelaVn>;
+  if (abaFin === 'mercado_livre') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><TelaSobDemanda><MercadoLivreTela currentUser={currentUser} tela="financeiro" /></TelaSobDemanda></TelaVn>;
+  // as duas abas que são do Fiscal usam a moldura dele, a mesma do Compras
+  if (abaFin === 'entrada') return <TelaVn className="acn-fis-moldura" abas={abas}><TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} /></TelaSobDemanda></TelaVn>;
+  if (abaFin === 'veiculos') return <TelaVn className="acn-fis-moldura" abas={abas}><TelaSobDemanda><FiscalVeiculosTela currentUser={currentUser} tela="financeiro" /></TelaSobDemanda></TelaVn>;
   if (abaFin !== 'centros') {
     return (
       <TelaVn rola className="acn-fin acn-finv" abas={abas}>
-        {abaFin === 'pendencias' && <PendenciasDoFinanceiro currentUser={currentUser} />}
         {abaFin === 'por_empresa' && <TelaSobDemanda><VisaoPorEmpresaTela currentUser={currentUser} /></TelaSobDemanda>}
-        {abaFin === 'pagamentos' && <PagamentosTerceirosTab currentUser={currentUser} />}
-        {abaFin === 'entrada' && <TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} /></TelaSobDemanda>}
-        {abaFin === 'cartoes' && <TelaSobDemanda><CartoesTela currentUser={currentUser} /></TelaSobDemanda>}
-        {abaFin === 'mercado_livre' && <TelaSobDemanda><MercadoLivreTela currentUser={currentUser} tela="financeiro" /></TelaSobDemanda>}
-        {abaFin === 'veiculos' && <TelaSobDemanda><FiscalVeiculosTela currentUser={currentUser} tela="financeiro" /></TelaSobDemanda>}
-        {abaFin === 'kanban' && <FinanceiroKanban currentUser={currentUser} />}
         {abaFin === 'demandas' && (<>
           <Faixa tom="info" acao={<Botao pequeno onClick={() => setAbaFin('pagamentos')}>Abrir Pagamentos de terceiros</Botao>}>
             O pedido de pagamento de serviço de terceiro não nasce mais aqui: ele chega como cartão na aba Pagamentos de terceiros, com a nota fiscal anexada.
