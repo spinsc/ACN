@@ -23,7 +23,6 @@ body.dark .acn-pnd-setor { color: #a78bfa !important; }
 .acn-cal-ev, .acn-cal-evsem { color: #fff !important; }`;
 
 const PECAS = [
-  ['acn-crm-resp (CRM, iniciais do responsável)', '<span class="acn-crm-resp">AB</span>'],
   ['acn-pnd-setor (PCP, setor da pendência)', '<span class="acn-pnd-setor">Serralheria</span>'],
   ['acn-ats-link (link da análise)', '<span class="acn-ats-link">Análise 12</span>'],
   ['acn-ajuda erro', '<div class="acn-ajuda" data-acn-familia="erro">Falta o contato</div>'],

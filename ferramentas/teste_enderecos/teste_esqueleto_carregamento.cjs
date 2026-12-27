@@ -12,7 +12,7 @@ const RAIZ = path.join(__dirname, '..', '..');
 (async () => {
   const { browser, page, gravacoes, falhasDePagina } = await abrir({ largura: 1500, altura: 900 });
   try {
-    await page.goto(BASE + '#/calendario', { waitUntil: 'domcontentloaded' });
+    await page.goto(BASE + '#/pcp', { waitUntil: 'domcontentloaded' });
     await esperarSistema(page);
     await espera(1500);
     const r = await page.evaluate(async () => {
@@ -59,32 +59,35 @@ const RAIZ = path.join(__dirname, '..', '..');
     confere('o texto trocado no mesmo nó (sem trocar o elemento) também tira o esqueleto', r.jAntes && !r.jDepois, JSON.stringify([r.jAntes, r.jDepois]));
     confere('botão, etiqueta, cabeçalho e cartão pintados à mão NÃO ganham mais nenhuma marca do TonsVisuais', r.marcasAntigas.every(m => m === ''), JSON.stringify(r.marcasAntigas));
     confere('e ficam com as cores que a tela escreveu (azul, âmbar, azul)', r.bg.bt === 'rgb(37, 99, 235)' && r.bg.sp === 'rgb(253, 230, 138)' && r.bg.sc === 'rgb(37, 99, 235)', JSON.stringify(r.bg));
-    // o cabeçalho de quadro com a cor do setor (Engenharia › Análises, demandas do setor): mesmos valores que a fotografia de ANTES da 13a mostrou, quando o TonsVisuais o repintava
+    // o cabeçalho de quadro com a cor do setor (demandas do setor): desde 27/12/2026 mede o do visual novo (acn-dse-cab); a classe antiga acn-cab-ponto saiu do design.css, sem uso
     const cab = async (escuro) => page.evaluate(async (escuro) => {
       const main = document.querySelector('.acn-main'); const w = document.createElement('div'); w.id = 'zz-cab';
-      w.innerHTML = '<div class="sec-card"><div class="sec-hdr acn-cab-ponto" style="--acn-cab-cor: #2563eb"><span>Demandas / Ajustes</span></div></div>';
+      w.innerHTML = '<section class="acn-vn"><header class="acn-dse-cab" style="--acn-cab-cor: #2563eb"><h3>Demandas / Ajustes</h3></header></section>';
       main.appendChild(w);
       if (escuro) document.body.classList.add('dark');
       await new Promise(r => setTimeout(r, 500));
-      const h = w.querySelector('.sec-hdr'); const cs = getComputedStyle(h); const pb = getComputedStyle(h, '::before');
-      const o = { cor: cs.color, fundo: cs.backgroundColor, linha: cs.borderBottomColor, espessura: cs.borderBottomWidth, disp: cs.display, tam: cs.fontSize, peso: cs.fontWeight, pad: cs.paddingTop + ' ' + cs.paddingRight, ponto: pb.backgroundColor, pontoLarg: pb.width, pontoForma: pb.borderTopLeftRadius };
+      const h = w.querySelector('.acn-dse-cab > h3'); const cs = getComputedStyle(h); const pb = getComputedStyle(h, '::before');
+      const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(x => { x = x / 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+      const prova = document.createElement('i'); prova.style.cssText = 'color: var(--acn-vn-tinta)'; h.parentElement.appendChild(prova);
+      const o = { cor: cs.color, tinta: getComputedStyle(prova).color, lum: lum(cs.color), disp: cs.display, tam: cs.fontSize, peso: cs.fontWeight, ponto: pb.backgroundColor, pontoLarg: pb.width, pontoAlt: pb.height, pontoForma: pb.borderTopLeftRadius, fundo: getComputedStyle(h.parentElement).backgroundColor, linhaH: getComputedStyle(h.parentElement).display };
       document.body.classList.remove('dark'); w.remove();
       return o;
     }, escuro);
     const cabClaro = await cab(false), cabEscuro = await cab(true);
-    confere('cabeçalho de quadro com a cor do setor, no claro: branco, letra escura, linha cinza, ponto azul (como antes)', cabClaro.fundo === 'rgb(255, 255, 255)' && cabClaro.cor === 'rgb(23, 33, 43)' && cabClaro.linha === 'rgb(222, 228, 234)' && cabClaro.espessura === '1px' && cabClaro.ponto === 'rgb(37, 99, 235)' && cabClaro.pontoLarg === '8px' && cabClaro.pontoForma.startsWith('50') && cabClaro.disp === 'flex' && cabClaro.tam === '13px' && cabClaro.peso === '600' && cabClaro.pad === '10px 14px', JSON.stringify(cabClaro));
-    confere('e no escuro: fundo #1e293b, letra clara, linha #334155, ponto azul (como antes)', cabEscuro.fundo === 'rgb(30, 41, 59)' && cabEscuro.cor === 'rgb(241, 245, 249)' && cabEscuro.linha === 'rgb(51, 65, 85)' && cabEscuro.ponto === 'rgb(37, 99, 235)', JSON.stringify(cabEscuro));
+    const pontoCerto = c => c.ponto === 'rgb(37, 99, 235)' && c.pontoLarg === '10px' && c.pontoAlt === '10px' && c.pontoForma.startsWith('50') && c.disp === 'flex' && c.linhaH === 'flex' && c.tam === '16px' && c.peso === '700' && c.fundo === 'rgba(0, 0, 0, 0)' && c.cor === c.tinta;
+    confere('cabeçalho de quadro com a cor do setor, no claro: letra escura, sem fundo pintado, ponto azul de 10 px', pontoCerto(cabClaro) && cabClaro.lum < .05, JSON.stringify(cabClaro));
+    confere('e no escuro: letra clara, sem fundo pintado, ponto azul', pontoCerto(cabEscuro) && cabEscuro.lum > .6, JSON.stringify(cabEscuro));
     const gravou = gravacoes.filter(g => !/\/rpc\/ver_como_encerrar/.test(g.url));
     confere('nenhuma gravação (fora o ver_como_encerrar da abertura) nem erro de página', gravou.length === 0 && falhasDePagina.length === 0, JSON.stringify({ g: gravou.map(x => x.url), f: falhasDePagina }));
   } finally { await browser.close(); }
 
   // o código: o arquivo antigo saiu, nenhuma marca antiga sobrou e o cabeçalho de Engenharia tem classe própria
   const le = (p) => fs.readFileSync(path.join(RAIZ, p), 'utf8');
-  const css = le('src/design.css'), main = le('src/main.tsx'), shared = le('src/AcnTabShared.tsx'), contraste = le('src/ContrasteEscuro.ts'), esq = le('src/EsqueletoDeCarregamento.ts');
+  const css = le('src/design.css'), cssOp = le('src/visual-novo-op.css'), main = le('src/main.tsx'), shared = le('src/AcnTabShared.tsx'), contraste = le('src/ContrasteEscuro.ts'), esq = le('src/EsqueletoDeCarregamento.ts');
   confere('código: src/TonsVisuais.ts não existe mais', !fs.existsSync(path.join(RAIZ, 'src', 'TonsVisuais.ts')));
   confere('código: o design.css não tem mais regra de data-acn-tom, -grupo, -ativa, -numero nem -borda', !/data-acn-(tom|grupo|ativa|numero|borda)\b/.test(css));
-  confere('código: o design.css mantém as famílias de cor do guia, as pílulas e o esqueleto', /\[data-acn-familia=ok\]/.test(css) && /\.acn-pilulas \{/.test(css) && /\[data-acn-carregando\]::before/.test(css));
-  confere('código: o cabeçalho de quadro tem classe própria (acn-cab-ponto) e a cor só vai na variável', /sec-hdr\.acn-cab-ponto::before/.test(css) && /className="acn-dse-cab" style=\{\{ \['--acn-cab-cor' as string\]/.test(shared) && !/data-acn-cab\b/.test(css));
+  confere('código: o design.css mantém as famílias de cor do guia e o esqueleto (as pílulas antigas saíram em 27/12/2026, sem uso)', /\[data-acn-familia=ok\]/.test(css) && /\[data-acn-carregando\]::before/.test(css));
+  confere('código: o cabeçalho de quadro tem classe própria (acn-dse-cab) e a cor só vai na variável', /\.acn-dse-cab > h3::before/.test(cssOp) && /className="acn-dse-cab" style=\{\{ \['--acn-cab-cor' as string\]/.test(shared) && !/data-acn-cab\b/.test(css));
   confere('código: o main.tsx liga o esqueleto e não liga mais o TonsVisuais', /iniciarEsqueletoDeCarregamento\(\);/.test(main) && !/iniciarTonsVisuais/.test(main));
   confere('código: o ContrasteEscuro não observa mais as marcas antigas', !/data-acn-(tom|ativa|cab|numero)'/.test(contraste));
   confere('código: o esqueleto só olha texto (observa lista de filhos e texto, não atributo)', /childList: true, subtree: true, characterData: true/.test(esq) && !/attributes: true/.test(esq));

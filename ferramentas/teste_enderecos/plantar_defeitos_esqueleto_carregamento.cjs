@@ -7,7 +7,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const RAIZ = path.join(__dirname, '..', '..');
 const S = (p) => path.join(RAIZ, 'src', p);
-const ESQ = S('EsqueletoDeCarregamento.ts'), CSS = S('design.css'), MAIN = S('main.tsx'), SHARED = S('AcnTabShared.tsx'), CONT = S('ContrasteEscuro.ts'), ANTIGO = S('TonsVisuais.ts');
+const ESQ = S('EsqueletoDeCarregamento.ts'), CSS = S('design.css'), CSS_OP = S('visual-novo-op.css'), MAIN = S('main.tsx'), SHARED = S('AcnTabShared.tsx'), CONT = S('ContrasteEscuro.ts'), ANTIGO = S('TonsVisuais.ts');
 
 const DEFEITOS = [
   ['o limite de 40 letras some (a frase longa vira esqueleto)', ESQ, '[^]{0,40}$/i', '[^]*$/i'],
@@ -24,7 +24,7 @@ const DEFEITOS = [
   ['o design.css volta a ter regra de data-acn-tom', CSS, '[data-acn-familia=ok]      {', '[data-acn-tom=primario] { color: #fff; }\n[data-acn-familia=ok]      {'],
   ['o design.css volta a ter regra de data-acn-grupo', CSS, '[data-acn-familia=ok]      {', '[data-acn-grupo=abas] { color: #fff; }\n[data-acn-familia=ok]      {'],
   ['o design.css perde as famílias de cor do guia', CSS, '[data-acn-familia=ok]      {', '[data-acn-familia=okk]      {'],
-  ['o design.css perde a classe do cabeçalho de quadro', CSS, '.sec-hdr.acn-cab-ponto::before', '.sec-hdr.acn-cab-pontinho::before'],
+  ['o design.css perde a classe do cabeçalho de quadro', CSS_OP, '.acn-dse-cab > h3::before', '.acn-dse-cab > h3::after'],
   ['o cabeçalho de Engenharia volta a pintar o fundo à mão', SHARED, "<header className=\"acn-dse-cab\" style={{ ['--acn-cab-cor' as string]: cor || '#1e293b' }}>", "<header className=\"acn-dse-cab\" style={{ background: cor || '#1e293b' }}>"],
   ['o ContrasteEscuro volta a observar as marcas antigas', CONT, "attributeFilter: ['style', 'class', 'disabled']", "attributeFilter: ['style', 'class', 'data-acn-tom', 'disabled']"],
   ['o esqueleto passa a observar atributo', ESQ, 'obs.observe(document.body, { childList: true, subtree: true, characterData: true });', 'obs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });'],

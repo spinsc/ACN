@@ -24,6 +24,8 @@ for (const f of codigo) {
   for (const m of t.matchAll(/\}(-[\w-]+)/g)) finais.add(m[1]);
   for (const m of t.matchAll(/\+\s*['"`](-[\w-]+)/g)) finais.add(m[1]);
 }
+// `acn-${x}` ou 'acn-' + x podem virar qualquer nome: sem saber qual, nada se tira
+if (codigo.some(f => /acn-(\$\{|['"`]\s*\+)/.test(fs.readFileSync(f, 'utf8')))) { console.error('há classe montada só com "acn-" + variável: confira antes'); process.exit(2); }
 const pre = [...comecos].filter(x => x !== 'acn-'), fim = [...finais];
 const semUso = c => !usadas.has(c) && !pre.some(p => c.startsWith(p)) && !fim.some(s => c.endsWith(s));
 // as classes que o seletor exige: fora de qualquer parêntese

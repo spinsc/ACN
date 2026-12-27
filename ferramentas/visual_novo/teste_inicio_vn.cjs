@@ -143,7 +143,8 @@ const TAM = { pc: { largura: 1440 }, note: { largura: 1280, altura: 720, escuro:
 const layout = {};
 for (const [n, o] of Object.entries(TAM)) {
   const m = async (p, parte, raiz) => { if (FOTOS) await p.screenshot({ path: path.join(FOTOS, n + '-' + parte + '.png') }); const r = (await medir(p, raiz)).filter(x => !/^fora da tela «(\d de 3|Aviso com (tela|link): abrir|)»$/.test(x) && !(o.toque && /^alvo (2[4-9]|3\d)x40 «Ir para o slide/.test(x))); confere('layout ' + n + ' ' + parte, !r.length, r); };   // o ponto do carrossel no dedo: 40 de altura, a largura se divide; e os slides que esperam a vez, fora da janela do carrossel
-  layout['layout-inicio-' + n] = () => cena('inicio', { ...o, mencoes: 12 }, async p => {
+  layout['layout-inicio-' + n] = () => cena('inicio', { ...o, mencoes: 12, antes: b => { b.clima = { ...D.CLIMA, current: { ...D.CLIMA.current, weather_code: 1 } }; } }, async p => {   // "predominantemente limpo": a frase mais comprida empurrava o botão do título para fora em 360 px
+    confere('layout ' + n + ' inicio: a tela não rola para o lado', await p.evaluate(() => { const a = document.querySelector('.acn-main'); return /predominantemente limpo/i.test(a.innerText) && a.scrollWidth <= a.clientWidth + 1; }));
     await m(p, 'inicio', '.acn-ini'); await p.evaluate(() => { const a = document.querySelector('.acn-main'); a.scrollTop = a.scrollHeight; }); await espera(300); if (FOTOS) await p.screenshot({ path: path.join(FOTOS, n + '-inicio-fim.png') });
     await clicar(p, 'button', 'Gerenciar slides', 1000); await m(p, 'gerenciar', '.acn-ini-gerenciar'); await clicar(p, G + 'button', 'Editar «Aviso com tela»'); await p.evaluate(() => document.querySelector('.acn-ini-gerenciar .acn-vn-detalhe').scrollIntoView()); await espera(200); await m(p, 'editar', '.acn-ini-gerenciar'); await clicar(p, G + '[role=tab]', 'Datas', 800); await m(p, 'datas', '.acn-ini-gerenciar');
   });

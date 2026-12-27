@@ -1051,7 +1051,6 @@ html body .acn-input.acn-kb-cresce { flex: 1; width: auto; min-width: 0; }
 /* o painel de avisos: gaveta pela direita, por cima de tudo (acima das janelas) */
 .acn-kb-lateral { position: fixed; inset: 0; z-index: 3100; display: flex; justify-content: flex-end; }
 .acn-kb-lateral-fundo { position: absolute; inset: 0; background: rgba(15, 23, 42, .35); }
-/* janelas: tarefa (nova/editar), tipos e as vencidas obrigatórias */
 .acn-kb-obs-lista { max-height: 120px; overflow-y: auto; }
 
 /* ── Almoxarifado · 12e12 (06/10/2026): kiting, lotes, embalagem e solicitação de reposição no molde do guia ──────────── */
@@ -1585,7 +1584,6 @@ html body .acn-fp-ir-mmcaixa input { flex: 1; min-width: 0; padding: 5px 8px; bo
 .acn-fp-ir-df { width: 74px; }
 /* Viagens (22/10/2026): lista de cartões e o editor (roteiro, custos, orçamento) */
 .acn-vg-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin-top: 10px; }
-/* 26/11/2026 (Fase 5 do plano de endereços): o "Copiar link" e o X juntos, à direita do cabeçalho da janela da viagem */
 .acn-vg-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; align-items: start; }
 .acn-vg-largo { grid-column: span 2; }
 .acn-vg-campo { min-width: 0; }
@@ -1681,7 +1679,6 @@ html body .acn-input.acn-fp-neg { background: var(--acn-bad-soft); }
 
 /* ── Formação de Preços · 12e24 (07/10/2026): a aba "Preços Formados" (lista de formações e o detalhe com a simulação de desconto) ── */
 .acn-fp-pf-lista { display: flex; flex-direction: column; gap: 8px; }
-/* 18/11/2026 (plano de layout, L2): num celular (390 px) o nome, o total e os quatro botões (≈260 px, que não encolhem) não cabiam numa linha e o botão "Abrir" passava 14 px da tela, fazendo a página rolar para o lado; agora o cartão quebra em linhas (a base de 200 px só entra em ação quando falta espaço) */
 .acn-fp-pf-nome { font-size: 15px; font-weight: 700; color: var(--acn-ink); }
 .acn-fp-pf-tabela { margin-bottom: 12px; overflow-x: auto; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r3); }
 html body .acn-main .acn-fp-pf-tabela table.acn-tabela th.dir, html body .acn-main .acn-fp-pf-tabela table.acn-tabela td.dir { text-align: right; }
@@ -2150,7 +2147,6 @@ body.dark .acn-crm-rel-tit { color: #f1f5f9; }
 html body .acn-input.acn-crm-prev-in { width: 76px; min-height: 28px; padding: 3px 7px; text-align: right; }
 /* cabeçalho da coluna em duas linhas (08/12/2026): nome, quantidade e "+"; embaixo o valor e as sub-etapas. A 2ª linha existe sempre, para os cartões começarem na mesma altura */
 html body .acn-b.acn-crm-cab-mais { margin-left: auto; }
-/* Quadro na altura da janela (08/12/2026): a barra de rolar para o lado ficava no fim da página (mais de 3.000 px abaixo) e o nome das colunas sumia ao rolar. Cada coluna rola por dentro; no celular segue uma coluna por vez */
 html body .acn-input.acn-crm-mover { width: 100%; margin: -4px 0 8px; }
 .acn-crm-rolax { overflow-x: auto; }
 /* topo: contatos do dia e filtros */
@@ -3452,13 +3448,11 @@ html body .acn-b:is(.acn-login-btn, .acn-login-voltar, .acn-login-link) { align-
 html body .acn-b:is(.acn-login-btn, .acn-login-voltar, .acn-login-link):not(#acn) { white-space: normal; }
 html body .acn-b.acn-login-btn.acn-b-secundario { box-shadow: none; }
 
-/* Etapa 16c (10/10/2026): campo "sua senha de Admin" ao definir a senha de outra pessoa (Usuários do Admin) */
 .acn-login-aviso { background: #fef9c3; border: 1px solid #fde047; border-radius: 8px; padding: 12px; margin-bottom: 16px; font-size: 13px; color: #854d0e; }
 
 /* ── Agenda do topo das telas (AgendaWidget, 12e61, 12/10/2026): só aparência — os valores que o sistema já mostrava (o repintor elevava a letra de 8/9/10 px do código
    para 11/12/13 e dava aos botões e etiquetas os tons do guia), agora no CSS e não no style inline. A cor de cada nível (urgente, 24h, normal, expirado) vem do `data-nivel` do cartão. ── */
 html body .acn-b:is(.acn-agw-pilula, .acn-agw-concl, .acn-agw-novo, .acn-agw-bt-form, .acn-agw-bt-ok, .acn-agw-bt-x) { justify-content: normal; align-items: normal; gap: normal; }
-/* a regra geral de botões (index.css) manda `nowrap`, menos nos de fundo transparente no style inline — era o caso da pílula NÃO selecionada; o `:not(#acn)` dá a força para ganhar dela */
 .acn-agw-lista { max-height: 260px; overflow-y: auto; padding-right: 2px; }
 
 /* ── Solicitar desenvolvimento à Engenharia (PCP, Etapa 18c, 13/10/2026): uma linha por item — tipo, descrição, item vendido de origem e remover ── */
@@ -3650,7 +3644,6 @@ html body.dark .acn-chat-raiz .acn-b.acn-chat-enviar:not([data-pronto]) { backgr
 /* ── Barra de cima, lista e cartão ── */
 .acn-ctt-lista { flex: 1; min-width: 0; }
 
-/* ── Aba WhatsApp ── */
 
 /* ── Janelas (contato e interação) ── */
 .acn-ctt-ov { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background-color: rgba(0, 0, 0, .5); }
@@ -3867,7 +3860,7 @@ html body.dark .acn-ats-prog-trilho { color: #94a3b8; background-color: #334155;
 html body.dark input.acn-ats-busca-campo { color: #94a3b8 !important; }
 /* ══ Estoque (Estoque.tsx, 12e66 — 16/10/2026) ═══════════════════════════════════════════════════════════════════
    Antes tudo era estilo solto dentro do componente; aqui está o desenho, com os valores que a pessoa já via (medidos antes de migrar: o tamanho mínimo de letra,
-   os tons e as cores que os ajustes de tela aplicavam por cima). Os botões partem de uma base "pelada" (acn-est-b), como no chat, nos Contatos, na Nova OP e nas peças da OP. */
+   os tons e as cores que os ajustes de tela aplicavam por cima). */
 .acn-est-ce-ajuda { margin-top: 4px; color: #64748b; font-size: 12px; line-height: 1.45; }
 .acn-est-ce-aviso-ideal { margin-top: 6px; color: #b91c1c; font-size: 12px; font-weight: 700; line-height: 1.45; }
 .acn-est-ce-box { padding: 9px 11px; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 10px; background-color: #f8fafc; }
@@ -4187,10 +4180,8 @@ html body .acn-cit-lbl { display: block; margin-bottom: 2px; color: rgb(107, 114
 html body .acn-cit-acoes { gap: 10px; display: flex; flex-wrap: wrap; align-items: center; }
 html body .acn-cit-fundo { display: flex; position: fixed; z-index: 2000; background-color: rgba(0, 0, 0, 0.5); align-items: center; justify-content: center; }
 html body .acn-cit-faixa { margin-bottom: 10px; }
-/* no toque, uma regra geral limita as caixas a 100% da tela; a descrição segura os 200px que sempre teve */
 html body .acn-cit-campo { min-width: 90px; }
 html body .acn-cit-fundo { top: 0; right: 0; bottom: 0; left: 0; }
-/* o "Baixar modelo" vai para o canto direito quando a linha de filtros quebra (no computador a busca ocupa a sobra e a margem dá 0) */
 html body.dark .acn-cit-lbl:not(#acn):not(#acn) { color: rgb(148, 163, 184); }
 @media (hover: none) and (pointer: coarse) and (max-width: 1023.98px) {
   html body :is(select.acn-cit-inp, select.acn-cit-filtro-sel, textarea.acn-cit-inp.area):not(#acn):not(#acn) { font-size: 13px !important; }
@@ -4208,7 +4199,6 @@ html body .acn-selmulti-op:hover, html body .acn-selmulti-op:focus-visible { bac
 html body .acn-selmulti-op.on { font-weight: 700; }
 .acn-selmulti-marca { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1px solid var(--acn-line); border-radius: 4px; color: var(--acn-brand-ink); background: var(--acn-surface); }
 .acn-selmulti-op.on .acn-selmulti-marca { border-color: var(--acn-brand); background: var(--acn-brand-soft); }
-/* @@ht-fim */
 /* @@hx-ini */
 /* ══ Horas extras (HorasExtras.tsx, 12e73 — 09/11/2026) ═══════════════════════════════════════════════════════════════════════════════════════════
    O painel de pedidos e as duas janelas (pedir/registrar e aprovar/recusar) tinham 41 estilos soltos dentro do componente; aqui está o desenho, com os mesmos valores que a pessoa
@@ -4218,7 +4208,6 @@ html body .acn-selmulti-op.on { font-weight: 700; }
 html body .acn-hx-sobre:not(#acn) { z-index: 2600; }
 html body .acn-hx-trio:not(#acn) { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 /* @@hx-fim */
-/* @@mk-ini */
 /* ══ Termômetro de markup (MarkupTermometro.tsx, 12e74 — 09/11/2026; 12e74b — 10/11/2026) ═════════════════════════════════════════════════════════════════════════════
    O desenho do termômetro, do selo e da barra "Markup da carteira" estava em 14 estilos soltos dentro do componente; aqui estão os mesmos valores que a pessoa já via (medidos antes de migrar, em
    claro, escuro e celular com toque). Ficam soltos no componente só os 3 estilos que vêm do DADO: a cor do selo, a cor de cada amostra da legenda e a largura e a cor de cada pedaço da barra.

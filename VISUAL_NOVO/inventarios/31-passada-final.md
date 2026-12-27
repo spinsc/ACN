@@ -31,3 +31,13 @@ Também conferidos: no veículo, "Preciso do nome exato da FIPE", "ver anos ante
 Clique fora: todas passam pela regra geral (`JanelaFecharFora.ts`): fecha se nada mudou, pergunta se mudou.
 
 **Sem uso e deixados como estão:** `ClienteSalvarModal`, `KanbanColuna.tsx`, `App.css`, `Themecontext.tsx`, `useUnread.tsx`, `TerceirosFormularios.ts` e a `Janela` antiga de `FiscalCadastrosTela.tsx`: nenhuma tela os abre. Apagar é decisão do usuário.
+
+## Segunda fatia: os estilos antigos sem uso
+
+Feita sobre `origin/main` 60e9bb52 (27/12/2026). **Nenhum arquivo de tela mudou**: só as folhas de estilo, uma ferramenta nova e dois testes.
+
+- **Saíram** 1.846 classes `acn-*` (3.309 seletores, 3.173 regras inteiras) de 16 folhas. A folha principal publicada caiu de 845 kB para 550 kB.
+- **Como se achou:** `ferramentas/visual_novo/estilos_sem_uso.cjs` (sem nada, só lista; `--tirar` tira; `--nomes` e `--montadas` mostram os nomes). Sai só o seletor que exige uma classe que não aparece em nenhum código nem pode ser montada em tempo de execução.
+- **Como se provou:** a revisão independente refez a lista por outro método; o que ficou é idêntico ao de antes em seletor, declarações e ordem; e um vigia, ligado em todos os testes de tela, não viu nenhuma dessas classes aparecer.
+- **Continuam no lugar** as classes sem o prefixo `acn-` (`index.css` e o começo do `design.css`: `modal-overlay`, `sec-card`, `form-group`…), que ainda são usadas, e os componentes sem uso listados acima, que ficam para o usuário decidir.
+- **Componentes que nenhum inventário citava pelo nome** (`LocacaoTela`, `MarkupTermometro`, `CampoTelefone`, `DevolucaoNaEdicao`, `RichTextInput` e outros vinte) foram conferidos: são peças de telas já migradas, e nenhum abre janela no desenho antigo.
