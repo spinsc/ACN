@@ -8,33 +8,31 @@ import { ClienteAutocomplete, clienteToForm, salvarClienteAuto } from './Cliente
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import OplAcompModal from './OplAcompModal';
 import { combinaBusca } from './SearchUtils';
-import Linkify from './Linkify';
 import { ColaboradorSelect } from './ColaboradorSelect';
 import AgendaWidget from './AgendaWidget';
 import GarantiaTab, { gravarGarantia } from './GarantiaTab';
 import { registrarOsGerada } from './GarantiaModelo';
 import EnviarOsAoFiscalModal from './EnviarOsAoFiscalModal';
-import { podeConcluirPeloSac, estaComOLaboratorio, quemTemQueAgir, diasNaEtapa, osParada, podeCancelarOS, motivoQueNaoCancela, demandasAbertasDaOS, recadoDoCancelamento, camposDoCancelamento,
-  resumoDoQueEstaComQuem, STATUS_OS_CANCELADA, PRAZO_OS_PARADA_DIAS, OPCOES_OS_PARADA_DIAS, QUEM_AGE, progressoDaOS, LEGENDAS_DE_FLUXO, COLUNAS_DO_QUADRO, colunaDoQuadro,
+import { podeConcluirPeloSac, estaComOLaboratorio, quemTemQueAgir, osParada, podeCancelarOS, motivoQueNaoCancela, demandasAbertasDaOS, recadoDoCancelamento, camposDoCancelamento,
+  STATUS_OS_CANCELADA, colunaDoQuadro,
   movimentosDaOS, movimentosParaAColuna, porQueNaoVaiParaAColuna, movimentoPedeDados, patchDoMovimento, recadoDoMovimento, demandaDeExecucaoDaOsDoCrm, quemExecutaValido } from './SacFluxo';
 import { EscolherMovimentoModal, DadosDoMovimentoModal } from './MoverOsModal';
 import RegistrarAtendimentoModal from './RegistrarAtendimentoModal';
 import PassagemEmLoteModal from './PassagemEmLoteModal';
 import { passagensEmLote, patchDaPassagem, faltaNaNovaOS } from './SacFluxo';
 import { podeRegistrarAtendimentoRealizado, motivoQueNaoRegistraAtendimento, patchDoRegistroDoAtendimento, recadoDoRegistro } from './SacFluxo';
-import { PRAZO_CHAMADO_NFC_DIAS, diasDoChamado, chamadoEsquecido, formularioDoChamadoNfc, textoDoFechamentoDoChamado, osSemCobranca, STATUS_AGUARDANDO_NOTA, statusInicialDaOS, podeGerarOsDaGarantia, formularioDaOsDeGarantia, faltaFichaDaGarantia, rotuloDaFicha, cotacaoSemSentido, ROTULOS_COBRANCA, QUEM_EXECUTA_TERCEIRO } from './SacFluxo';
+import { formularioDoChamadoNfc, textoDoFechamentoDoChamado, osSemCobranca, STATUS_AGUARDANDO_NOTA, statusInicialDaOS, podeGerarOsDaGarantia, formularioDaOsDeGarantia, faltaFichaDaGarantia, rotuloDaFicha, cotacaoSemSentido, ROTULOS_COBRANCA, QUEM_EXECUTA_TERCEIRO } from './SacFluxo';
 import { logChange, useUnreadMap } from './AuditSystem';
 import { lerPaginado } from './LerPaginado';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { CampoTelefone } from './CampoTelefone';
-import { erroDeTelefone, telefoneParaMostrar } from './Telefone';
 import { gerarPdfDaOS } from './SacImpressaoOS';
 import { enviarArquivoPrivado } from './ArquivoPrivado';
 import { LinkDeArquivo, ImagemPrivada, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { formularioDaCopiaDaOs, MAX_COPIAS_OS, LEVA_DA_OS, NAO_LEVA_DA_OS } from './CopiarOpOs';
-import { Abas, Botao, Selo, Chips, MenuAcoes, Faixa, hojeISO, type Familia } from './Interface';
-import { mdiFormatListBulleted, mdiViewColumnOutline, mdiChevronUp, mdiChevronDown, mdiClipboardPlusOutline, mdiAccountWrenchOutline } from '@mdi/js';
+import { Botao, Selo, Chips, MenuAcoes, Faixa, hojeISO } from './Interface';
+import { mdiAccountWrenchOutline } from '@mdi/js';
 import Icone from './Icone';
 import SacResumoOS from './SacResumoOS';
 import { useAbaNoEndereco } from './AbaNoEndereco';
@@ -47,13 +45,22 @@ import { semAcessoAoSac } from './utils/permissoes';
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, ligada a esta OS (importação preguiçosa que não divide o pacote: ver o comentário do AcnTabShared)
 const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').then(m => ({ default: m.SolicitarServicoDeTerceiro })));
 import { SelectVeiculo } from './VeiculoCadastro';
+import { EMPRESAS_OS, STATUS_COR, fmtDataSAC, fmtVal, isVeicular } from './SacPecas';
+import { useOrdensDoSac, type AcoesDaOS, type FiltrosDasOS, type VisaoDasOS } from './SacOrdens';
+import { BarraDosChamados, ChamadosNfc, type ContextoDosChamados } from './SacChamadosNfc';
+import { BarraDosCadastros, CadastrosDoSac, type ContextoDosCadastros } from './SacCadastros';
+import './visual-novo-pcp.css';
+import './visual-novo-cadastros.css';
+import './visual-novo-adaptacao.css';
+import './visual-novo-garantia.css';
+import './visual-novo-sac.css';
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { DemandaSetorial, DemandaSetorialNova, ChamadoNfcUpdate, DadosDoPasso } from './SacTipos';
 import type { OrdemSac, ChamadoNfc, EquipamentoSac, CategoriaSac, TipoServicoSac, FichaGarantia, OportunidadeBasica, EquipForm, ItemSac } from './SacTipos';
 import type { Movimento, PassagemEmLote, ColunaDoQuadro } from './SacFluxo';
-import { mdiContentCopy, mdiShieldCheckOutline, mdiClipboardTextOutline, mdiCellphoneNfc, mdiCogOutline, mdiRefresh, mdiPhoneOutline, mdiDomain, mdiPlay, mdiCheck, mdiNoteEditOutline, mdiClose, mdiContentSaveOutline, mdiPlus, mdiPencilOutline, mdiCarOutline, mdiRadioHandheld, mdiShapeOutline, mdiClipboardListOutline,
-  mdiMessageTextOutline, mdiSendOutline, mdiEyeOutline, mdiTruckDeliveryOutline, mdiAccountEditOutline, mdiPaperclip, mdiClipboardCheckOutline, mdiAlertOutline, mdiAccessPoint, mdiMapMarkerOutline, mdiMenuUp, mdiMenuDown, mdiCurrencyUsd, mdiTimerOutline, mdiWrenchOutline, mdiArrowRight, mdiPrinterOutline, mdiBankOutline, mdiBriefcaseOutline, mdiLinkVariant, mdiUpload, mdiFileDocumentOutline, mdiCloseCircleOutline, mdiCheckCircleOutline, mdiCartOutline, mdiCalendarClock } from '@mdi/js';
+import { mdiContentCopy, mdiShieldCheckOutline, mdiClipboardTextOutline, mdiCellphoneNfc, mdiCogOutline, mdiRefresh, mdiCheck, mdiClose, mdiContentSaveOutline, mdiPlus, mdiPencilOutline, mdiCarOutline, mdiClipboardListOutline,
+  mdiMessageTextOutline, mdiSendOutline, mdiEyeOutline, mdiTruckDeliveryOutline, mdiAccountEditOutline, mdiPaperclip, mdiClipboardCheckOutline, mdiAccessPoint, mdiCurrencyUsd, mdiTimerOutline, mdiWrenchOutline, mdiArrowRight, mdiPrinterOutline, mdiBankOutline, mdiBriefcaseOutline, mdiLinkVariant, mdiUpload, mdiFileDocumentOutline, mdiCloseCircleOutline, mdiCheckCircleOutline, mdiCartOutline, mdiCalendarClock } from '@mdi/js';
 
 // Fallback enquanto categorias não carregam do banco
 const TIPOS_PROJETO_FALLBACK = [
@@ -62,56 +69,7 @@ const TIPOS_PROJETO_FALLBACK = [
   'Calibracao','Reforma','Projeto Especial','Servico Externo',
 ];
 
-const STATUS_COR: Record<string, string> = {
-  // Fluxo LAB (OS padrão)
-  'Diagnóstico':                   '#0891b2',
-  'Aberta':                        '#3b82f6',
-  'Orçamento Pronto':              '#7c3aed',
-  'Orç. Enviado':                  '#f59e0b',
-  'Aprovado':                      '#0ea5e9',   // M5 (03/11/2026): era verde (#22c55e), como se a OS estivesse pronta; ainda falta a execução
-  'Reprovado':                     '#ef4444',
-  'Em Execução':                   '#8b5cf6',
-  'Concluído':                     '#0d9488',
-  'Entregue':                      '#166534',
-  // Fluxo MANUTENÇÃO VEICULAR
-  'Em Cotação':                    '#0891b2',
-  'Aguardando Aprovação Cliente':  '#f59e0b',
-  'Em Provisionamento':            '#7c3aed',
-  'Aguardando Aceite SAC':         '#f59e0b',
-  'Provisionada':                  '#0ea5e9',   // M5 (03/11/2026): idem; a data está marcada, mas o serviço não começou
-  'Aguardando Início':             '#f59e0b',
-  'Verificação e Orçamento':       '#8b5cf6',
-  'Aguardando Envio Fiscal':       '#f59e0b',
-  'Aguardando Emissão NF':         '#0891b2',
-  'Faturada - Aguardando Entrega': '#166534',
-  'Cancelada':                     '#6b7280',   // S4 (29/10/2026): cancelada pelo SAC, com motivo
-};
-
-// Etapa 12d3 (01/10/2026): na lista de OS a cor do status vem da FAMÍLIA do guia de interface (a mesma de todas as telas), não mais do hexadecimal acima — que segue valendo só para
-// as opções do filtro e para o PDF da OS. Regra: pedindo ação ou resposta de alguém = atenção; em andamento no laboratório/produção = marca; já tratado = ok; recusado = erro.
-const FAMILIA_STATUS_SAC: Record<string, Familia> = {
-  'Diagnóstico': 'info', 'Aberta': 'info', 'Orçamento Pronto': 'marca', 'Orç. Enviado': 'atencao', 'Aprovado': 'info', 'Reprovado': 'erro',   // M5 (03/11/2026, escolha do usuário): Aprovado e Provisionada deixam de ser verdes (verde = terminou); viram azul de andamento
-  'Em Execução': 'marca', 'Concluído': 'ok', 'Entregue': 'ok',
-  'Em Cotação': 'info', 'Aguardando Aprovação Cliente': 'atencao', 'Em Provisionamento': 'marca', 'Aguardando Aceite SAC': 'atencao', 'Provisionada': 'info',
-  'Aguardando Início': 'atencao', 'Verificação e Orçamento': 'marca',
-  'Aguardando Envio Fiscal': 'atencao', 'Aguardando Emissão NF': 'info', 'Faturada - Aguardando Entrega': 'ok', 'Cancelada': 'neutro',
-};
-
-// Etapa 7.21 (01/10/2026, R16): prazo_orcamento e data_prevista_pos_aprovacao são do tipo DATE ("2026-09-30"). new Date("2026-09-30") é meia-noite de Londres, que no
-// Brasil ainda é o dia anterior: a lista e o PDF mostravam essas datas um dia antes do real (9 das 19 OS reais têm prazo e todas apareciam um dia antes). Texto só com a data: o dia sai direto do texto.
-// Data com hora (data_abertura, data_aprovacao, data_saida...) continua pelo fuso de quem usa. Mesmo erro já corrigido na Logística (7.10) e no RH (7.15).
-const fmtDataSAC = (d: string | number | Date | null | undefined) => !d ? '—' : /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? String(d).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
-
-// Detecta OS de manutenção veicular
-const isVeicular = (tp: string) => {
-  const t = (tp||'').toLowerCase().replace(/[çc]/g,'c').replace(/[ãa]/g,'a').replace(/[êe]/g,'e');
-  return (t.includes('manutencao') || t.includes('garantia')) &&
-         (t.includes('veicular') || t.includes('veiculo'));
-};
-
 // ─── Canvas de Assinatura ────────────────────────────────────────────────────
-// um card do quadro: uma OS sozinha ou um lote de OS
-type ItemDoQuadro = { tipo: 'os'; o: OrdemSac } | { tipo: 'lote'; id: string; oss: OrdemSac[] };
 // o documento anexado à OS (a janela de anexar e a Nova OS guardam a mesma lista)
 type ArquivoDaOS = { nome: string; url: string; tipo: string; enviado_em?: string; enviado_por?: string };
 // o mesmo tratador serve ao mouse e ao toque (o toque traz `touches`, o mouse traz `clientX`)
@@ -192,14 +150,6 @@ async function gerarNumeroOS(): Promise<string> {
   return `OS-${String(max + 1).padStart(4, '0')}/${ano}`;
 }
 
-// Empresa da OS (ACN ou DETECH), como o faturamento da OP. OS antigas não
-// têm (null) e podem ser definidas clicando na etiqueta da lista.
-const EMPRESAS_OS = ['ACN', 'DETECH'];
-const COR_EMPRESA: Record<string, { bg: string; fg: string }> = {
-  ACN:    { bg:'#0f766e', fg:'#fff' },
-  DETECH: { bg:'#1d4ed8', fg:'#fff' },
-};
-
 const FORM_VAZIO = {
   empresa:'ACN',
   tipo_servico:'Orçamento', tipo_projeto:'', equipamento_nome:'',
@@ -236,65 +186,6 @@ const FORM_VAZIO = {
   atendimento_setor: '' as ''|'Telecom',
 };
 
-// Etiqueta ACN/DETECH na lista. Clique define/troca (OS antigas não têm).
-// S5 (29/10/2026): a barra de progresso serve aos dois caminhos (Laboratório e veículo, cobrada ou sem cobrança): um bloco por etapa do caminho da OS (SacFluxo.ts, `progressoDaOS`), as feitas em verde, a atual em azul.
-// Sem barra para a OS cancelada, reprovada ou numa etapa que o caminho dela não conhece (melhor sem barra do que uma barra errada).
-function BarraDaOS({ os }: { os: OrdemSac }) {
-  const p = progressoDaOS(os);
-  if (!p) return null;
-  return (
-    <div className="acn-sac-barra-wrap" title={`Etapa ${p.indice + 1} de ${p.total}: ${p.atual}`}>
-      <div className="acn-sac-barra" role="progressbar" aria-label={`Progresso da OS ${os.numero_os}`} aria-valuemin={1} aria-valuemax={p.total} aria-valuenow={p.indice + 1}>
-        {p.passos.map(x => <span key={x.nome} className={'passo ' + x.estado} />)}
-      </div>
-      <span className="acn-fraco">etapa {p.indice + 1} de {p.total}</span>
-    </div>
-  );
-}
-
-// S5 (29/10/2026): a OS de garantia aponta a ficha (a ficha já apontava a OS desde a S1); o clique abre a ficha na aba Garantia
-function SeloFichaDaOS({ os, numero, onAbrir }: { os: OrdemSac; numero?: string; onAbrir: (os: OrdemSac) => void }) {
-  if (!os?.garantia_id) return null;
-  return <Selo familia="marca" ponto={false} title="Abrir a ficha de garantia desta OS" onClick={(e) => { e.stopPropagation(); onAbrir(os); }}>Ficha {numero || 'de garantia'}</Selo>;
-}
-
-// S4 (29/10/2026): quem tem que agir na OS e há quantos dias ela está na etapa; vermelho quando já está parada (7 dias ou mais na mesma etapa)
-function QuemAgeDaOS({ os }: { os: OrdemSac }) {
-  const a = quemTemQueAgir(os);
-  if (!a) return null;
-  const dias = diasNaEtapa(os);
-  const parada = osParada(os);
-  return (
-    <div className="acn-selos acn-sac-agir">
-      <Selo familia="neutro" ponto={false} title={a.oque}>Aguarda: {a.quem}</Selo>
-      {dias != null && (parada
-        ? <Selo familia="erro" ponto={false} title={`Há ${dias} dia(s) na mesma etapa. ${a.oque}.`}>parada há {dias} dias</Selo>
-        : <span className="acn-fraco">{dias === 0 ? 'nesta etapa desde hoje' : `há ${dias} dia${dias === 1 ? '' : 's'} nesta etapa`}</span>)}
-    </div>
-  );
-}
-
-// S3 (29/10/2026): o pedido de venda do card do CRM de onde a OS foi lançada (a OS antiga e a aberta pelo SAC não têm)
-// Telecom (03/12/2026): a OS cujo atendimento em campo é do Telecom
-function SeloTelecomDaOS({ os }: { os: OrdemSac }) {
-  return os?.atendimento_setor === 'Telecom' ? <Selo familia="info" ponto={false} title="O atendimento em campo desta OS é do Telecom (aparece na aba Campo do Telecom)">Telecom</Selo> : null;
-}
-
-function SeloPvDaOS({ os }: { os: OrdemSac }) {
-  return os?.numero_pv ? <Selo familia="neutro" ponto={false} title="Pedido de venda do card do CRM de onde esta OS foi lançada">PV {os.numero_pv}</Selo> : null;
-}
-
-function EtiquetaEmpresaOS({ os, onTrocar }: { os: OrdemSac; onTrocar: (os: OrdemSac) => void }) {
-  // Etapa 12d3: o mesmo botão de antes (clique troca a empresa), agora um Selo do guia — ACN verde-água da marca, DETECH azul, OS sem empresa cinza com "+ empresa"
-  const familia = os.empresa === 'ACN' ? 'marca' : os.empresa === 'DETECH' ? 'info' : 'neutro';
-  return (
-    <Selo familia={familia} ponto={false} onClick={() => onTrocar(os)}
-      title={COR_EMPRESA[os.empresa!] ? 'Clique para trocar a empresa desta OS' : 'OS sem empresa — clique para definir'}>
-      {os.empresa || '+ empresa'}
-    </Selo>
-  );
-}
-
 const ABAS_DO_SAC = [
   { id: 'os',           rotulo: 'Ordens de Serviço', icone: mdiClipboardTextOutline },
   { id: 'chamados_nfc', rotulo: 'Chamados NFC',      icone: mdiCellphoneNfc },
@@ -318,7 +209,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   const [loadNfc,      setLoadNfc]      = useState(false);
   const [nfcStatus,    setNfcStatus]    = useState('');
   const [nfcAbertos,   setNfcAbertos]   = useState(0); // total REAL de chamados "Aberto" (R25): não depende do filtro nem do que está carregado
-  const [modalNfc,     setModalNfc]     = useState<ChamadoNfc | null>(null);
+  const [chamadoAberto, setChamadoAberto] = useState<string | null>(null);   // o chamado aberto ao lado da lista
   const [ordens, setOrdens]             = useState<OrdemSac[]>([]);
   // Linhas/cards com alteração não vista por este usuário — mesmo padrão
   // usado nas telas de OP (ver AuditSystem.tsx).
@@ -327,30 +218,23 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   const [equipamentosTodos, setEquipamentosTodos] = useState<EquipamentoSac[]>([]); // ativos e desativados: é a lista da aba Cadastros
   const [categorias, setCategorias]     = useState<CategoriaSac[]>([]);
   const [loading, setLoading]           = useState(false);
-  const [filtroStatus, setFiltroStatus]       = useState('');
-  // Visão da aba Ordens de Serviço: a lista de sempre ou o quadro Kanban de 3 colunas (pedido do usuário em 05/10/2026). A escolha fica lembrada neste computador.
-  // Pedido do usuário em 07/10/2026: o Kanban passa a ser a visão de partida (antes era a lista). Chave nova ("-v2") de propósito: a antiga guardava "lista" para quem só tinha aberto a tela, e
-  // seguiria forçando a lista; com a chave nova todo mundo começa no Kanban e a escolha de cada um volta a ser lembrada a partir daí.
-  const [visaoOS, setVisaoOS] = useState<'lista' | 'kanban'>(() => { try { return localStorage.getItem('acn-sac-visao-v2') === 'lista' ? 'lista' : 'kanban'; } catch { return 'kanban'; } });
-  const trocarVisaoOS = (v: string) => { setVisaoOS(v as typeof visaoOS); try { localStorage.setItem('acn-sac-visao-v2', v); } catch { /* sem armazenamento: vale só nesta sessão */ } };
-  const [filtroTipo, setFiltroTipo]         = useState('');
-  // A1 (03/11/2026): a legenda de etapas é consulta de vez em quando; começa fechada e a escolha de cada pessoa fica lembrada neste computador
-  const [legendaAberta, setLegendaAberta] = useState(() => { try { return localStorage.getItem('acn-sac-legenda') === 'aberta'; } catch { return false; } });
-  // M10 (03/11/2026): a lista tinha 12 colunas e rolava para o lado em tela menor; as duas de tempo (orçamento e execução) ficam atrás de "Mais colunas" (a escolha de cada pessoa fica lembrada neste computador)
-  const [colunasDeTempo, setColunasDeTempo] = useState(() => { try { return localStorage.getItem('acn-sac-colunas-tempo') === 'abertas'; } catch { return false; } });
-  const alternarColunasDeTempo = () => { const v = !colunasDeTempo; setColunasDeTempo(v); try { localStorage.setItem('acn-sac-colunas-tempo', v ? 'abertas' : 'fechadas'); } catch { /* sem armazenamento: vale só nesta sessão */ } };
-  const alternarLegenda = () => { const v = !legendaAberta; setLegendaAberta(v); try { localStorage.setItem('acn-sac-legenda', v ? 'aberta' : 'fechada'); } catch { /* sem armazenamento: vale só nesta sessão */ } };
+  // Visão da aba Ordens de Serviço: o Quadro (a de partida, pedido do usuário em 07/10/2026), a Lista com a OS ao lado ou a Tabela com todas as colunas. A escolha fica lembrada neste computador.
+  // Chave nova ("-v3", 27/12/2026): na antiga, "lista" era o que hoje se chama Tabela; quem a tinha escolhido continua nela.
+  const [visaoOS, setVisaoOS] = useState<VisaoDasOS>(() => { try { const v = localStorage.getItem('acn-sac-visao-v3'); return v === 'lista' || v === 'tabela' || v === 'quadro' ? v : localStorage.getItem('acn-sac-visao-v2') === 'lista' ? 'tabela' : 'quadro'; } catch { return 'quadro'; } });
+  const trocarVisaoOS = (v: string) => { setResumoOS(null); setVisaoOS(v as VisaoDasOS); try { localStorage.setItem('acn-sac-visao-v3', v); } catch { /* sem armazenamento: vale só nesta sessão */ } };
+  // S4 (29/10/2026): `quem` = quem tem que agir (SAC, Laboratório, Produção…); `parada` = a OS na mesma etapa há N dias ou mais
+  const SEM_FILTROS: FiltrosDasOS = { status: '', tipo: '', avaliacao: '', empresa: '', quem: '', parada: '', busca: '' };
+  const [filtros, setFiltros] = useState<FiltrosDasOS>(SEM_FILTROS);
   // A7 (03/11/2026): a lista se atualiza sozinha a cada 60 s e há o botão Atualizar; a tela mostra a hora da última leitura
   const [ultimaLeitura, setUltimaLeitura] = useState<Date | null>(null);
   const [atualizando, setAtualizando] = useState(false);
-  const [filtroAvaliacao, setFiltroAvaliacao] = useState('');
-  const [filtroEmpresa, setFiltroEmpresa]     = useState('');
-  // S4 (29/10/2026): quem tem que agir (SAC, Laboratório, Produção…) e "parada há N dias ou mais" (a OS na mesma etapa há N dias)
-  const [filtroQuem, setFiltroQuem]           = useState('');
-  const [filtroParada, setFiltroParada]       = useState('');
+  const [erroOrdens, setErroOrdens] = useState('');   // leitura recusada: a tela diz que não leu, em vez de "Nenhuma OS"
+  const [erroNfc, setErroNfc] = useState('');
+  const [leuNfc, setLeuNfc] = useState(false);
+  const [errosCad, setErrosCad] = useState<Record<string, string>>({});
+  const anotarErroCad = (qual: string, erro: unknown) => setErrosCad(e => ({ ...e, [qual]: erro ? explicarErroDoBanco(erro) : '' }));
   // Mover a OS entre as etapas (29/10/2026): o cartão que está sendo arrastado e a coluna sobre a qual ele está; a janela para escolher o passo e a janela de dados do passo
   const [arrastandoId, setArrastandoId]       = useState<string | null>(null);
-  const [colunaSobre, setColunaSobre]         = useState<string | null>(null);
   const [movEscolha, setMovEscolha]           = useState<{ os: OrdemSac; movs: Movimento[] } | null>(null);
   const [movDados, setMovDados]               = useState<{ os: OrdemSac; mov: Movimento } | null>(null);
   const [movSalvando, setMovSalvando]         = useState(false);
@@ -362,7 +246,6 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   const [passagemSalvando, setPassagemSalvando] = useState(false);
   // M1 (03/11/2026): a Nova OS mostra o essencial; acessórios, fotos, faturamento, valores e vínculo com o CRM ficam em "Mais dados", recolhido para todo mundo (escolha do usuário). Abre sozinho quando a OS já vem com algum desses dados (cópia, CRM, garantia).
   const [maisDados, setMaisDados] = useState(false);
-  const [busca, setBusca]               = useState('');
   const [modalAcomp, setModalAcomp]     = useState<OrdemSac | null>(null); // acompanhamento OS
   const [resumoOS, setResumoOS]         = useState<OrdemSac | null>(null); // resumo completo da OS (clique no card do Kanban, 08/10/2026)
   const [comprasOS, setComprasOS]       = useState<OrdemSac | null>(null); // janela "Compras da OS" (menu ⋯ da OS, 26/10/2026)
@@ -433,7 +316,6 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   const [criarEmLote, setCriarEmLote]       = useState(false);
   // Fichas da Garantia que já podem gerar OS (avaliação feita e, fora da garantia, alinhamento e autorização); lidas quando a Nova OS é de tipo Garantia sem ficha escolhida
   const [fichas, setFichas] = useState<{ lista: FichaGarantia[]; erro: string; carregando: boolean; lida: boolean }>({ lista: [], erro: '', carregando: false, lida: false });
-  const [lotesAbertos, setLotesAbertos]     = useState<Set<string>>(new Set());
 
   // Fase 6 (26/11/2026): a ficha da Garantia tem endereço (`#/sac/ficha/<código>`) e a janela dela mora na aba Garantia: com o SAC já aberto, um endereço de ficha (o Voltar, o Avançar, um link
   // colado ou o clique no selo de uma OS) troca para essa aba, que lê o endereço e abre a ficha. A troca de aba não escreve por cima do endereço da ficha (`AbaNoEndereco.ts`).
@@ -507,12 +389,14 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   }, []);
 
   const fetchCategorias = async () => {
-    const { data } = await supabase.from('sac_categorias').select('*').order('nome');
+    const { data, error } = await supabase.from('sac_categorias').select('*').order('nome');
+    anotarErroCad('categorias', error);
     setCategorias(data || []);
   };
 
   const fetchTiposServico = async () => {
-    const { data } = await supabase.from('sac_tipos_servico').select('*').order('nome');
+    const { data, error } = await supabase.from('sac_tipos_servico').select('*').order('nome');
+    anotarErroCad('tipos_servico', error);
     setTiposServico(data || []);
     // fallback se tabela ainda não existe
     if (!data?.length) {
@@ -583,15 +467,15 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
     irParaEndereco(montarEnderecoDoRegistroDaTela('sac', 'ficha', String(os.garantia_id)));
   };
 
-  // A7: `silencioso` = a leitura automática ou o botão Atualizar: não pisca "Carregando..." no quadro e, se a leitura falhar, a tela mantém a lista que já tinha (antes uma falha esvaziava a lista sem avisar)
+  // A7: `silencioso` = a leitura automática ou o botão Atualizar: não trava os botões e, se a leitura falhar, a tela mantém a lista que já tinha (antes uma falha esvaziava a lista sem avisar)
   const lerOrdens = async (silencioso: boolean) => {
     if (!silencioso) setLoading(true);
     setAtualizando(true);
     // B2 (03/11/2026): o banco corta em 1.000 linhas por leitura; sem ler em blocos, ao passar de mil as OS mais antigas sumiriam da lista sem aviso. O `id` é o desempate da ordem.
     let data: OrdemSac[] | null = null; let error: unknown = null;
     try { data = await lerPaginado(() => supabase.from('sac_ordens_servico').select('*').order('data_abertura', { ascending: false }).order('id')); } catch (e) { error = e; }
-    if (error) mostrarAviso('Não foi possível atualizar a lista de OS agora' + (silencioso ? '; a tela mostra a última leitura' : '') + ': ' + explicarErroDoBanco(error), 'erro');
-    else { setOrdens(data || []); setUltimaLeitura(new Date()); }
+    if (error) setErroOrdens(explicarErroDoBanco(error));   // a faixa vermelha no alto da tela diz e oferece "Tentar de novo"
+    else { setErroOrdens(''); setOrdens(data || []); setUltimaLeitura(new Date()); }
     setAtualizando(false);
     if (!silencioso) setLoading(false);
   };
@@ -625,10 +509,16 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   // resumo (o clique no cartão ou na linha); o Acompanhamento, que as Menções abrem, é a outra janela da MESMA OS e usa o mesmo endereço, então passar de uma à outra não mexe nele.
   // Quem chega PELO endereço (link colado, busca geral, Voltar) abre o resumo, na aba "Ordens de serviço" (a aba Garantia, Cadastros e Chamados não têm endereço: Fase 4). A janela
   // só vale com a aba das OS à vista: com outra aba na tela o endereço da OS sai da barra.
+  const trocaDaLista = useRef<OrdemSac | null>(null);
   useRegistroNoEndereco({
     tela: 'sac', tipo: 'os', rotulo: 'a OS',
     aberto: abaAtiva === 'os' ? (String(resumoOS?.id || modalAcomp?.id || '') || null) : null,
-    ler: (chave) => lerPorCodigo(supabase.from('sac_ordens_servico').select('*').eq('id', chave).maybeSingle()),
+    ler: async (chave) => {
+      const daLista = trocaDaLista.current;
+      trocaDaLista.current = null;
+      if (daLista && String(daLista.id) === chave) return { registro: daLista, erro: '' };
+      return lerPorCodigo(supabase.from('sac_ordens_servico').select('*').eq('id', chave).maybeSingle());
+    },
     mostrar: (os) => {
       setAbaAtiva('os');
       // quem chega por uma Menção, pelo chat ou por um vínculo ("OS X" clicável) quer o Acompanhamento, como sempre foi (dica de uso único, vinda do recado em `irParaTela`);
@@ -642,7 +532,8 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   // Resposta do usuário em 01/10/2026: a aba Cadastros mostra TAMBÉM os equipamentos desativados, esmaecidos e com o botão "Ativar" (antes a lista só trazia
   // os ativos e desativar era definitivo pela tela — o banco tinha 12 desativados que ninguém via). Uma só leitura traz todos; a Nova OS continua só com os ativos.
   const fetchEquipamentos = async () => {
-    const { data } = await supabase.from('sac_equipamentos').select('*').order('nome');
+    const { data, error } = await supabase.from('sac_equipamentos').select('*').order('nome');
+    anotarErroCad('equipamentos', error);
     const todos = data || [];
     setEquipamentos(todos.filter((e) => e.ativo === true));
     // ativos primeiro, desativados depois (cada grupo em ordem de nome)
@@ -1220,104 +1111,28 @@ OK = ACN   |   Cancelar = DETECH`;
 
   // ── FILTROS ───────────────────────────────────────────────────────────────
   const ordensFiltradas = ordens.filter(o => {
-    if (filtroStatus && o.status !== filtroStatus) return false;
-    if (filtroTipo && o.tipo_servico !== filtroTipo) return false;
-    if (filtroAvaliacao === 'Remota' && o.tipo_avaliacao !== 'Remota') return false;
-    if (filtroAvaliacao === 'Presencial' && o.tipo_avaliacao !== 'Presencial') return false;
-    if (filtroAvaliacao === 'Veicular' && !o.is_manutencao_veicular) return false;
-    if (filtroEmpresa === 'sem' && o.empresa) return false;
-    if (filtroEmpresa && filtroEmpresa !== 'sem' && o.empresa !== filtroEmpresa) return false;
+    if (filtros.status && o.status !== filtros.status) return false;
+    if (filtros.tipo && o.tipo_servico !== filtros.tipo) return false;
+    if (filtros.avaliacao === 'Remota' && o.tipo_avaliacao !== 'Remota') return false;
+    if (filtros.avaliacao === 'Presencial' && o.tipo_avaliacao !== 'Presencial') return false;
+    if (filtros.avaliacao === 'Veicular' && !o.is_manutencao_veicular) return false;
+    if (filtros.empresa === 'sem' && o.empresa) return false;
+    if (filtros.empresa && filtros.empresa !== 'sem' && o.empresa !== filtros.empresa) return false;
     // S4 (29/10/2026): a OS cancelada sai da lista e do quadro (era por isso que a lista só crescia); só aparece quando se filtra pelo status "Cancelada"
-    if (o.status === STATUS_OS_CANCELADA && filtroStatus !== STATUS_OS_CANCELADA) return false;
-    if (filtroQuem && quemTemQueAgir(o)?.quem !== filtroQuem) return false;
-    if (filtroParada && !osParada(o, Number(filtroParada))) return false;
-    if (busca) return combinaBusca([o.numero_os, o.cliente_nome, o.equipamento_nome], busca);
+    if (o.status === STATUS_OS_CANCELADA && filtros.status !== STATUS_OS_CANCELADA) return false;
+    if (filtros.quem && quemTemQueAgir(o)?.quem !== filtros.quem) return false;
+    if (filtros.parada && !osParada(o, Number(filtros.parada))) return false;
+    if (filtros.busca) return combinaBusca([o.numero_os, o.cliente_nome, o.equipamento_nome], filtros.busca);
     return true;
   });
-  const canceladasFora = ordens.filter((o) => o.status === STATUS_OS_CANCELADA).length;
-
-  // KANBAN, "só pela etapa de trabalho" (escolha do usuário em pergunta clicável, 05/10/2026). S5 (29/10/2026): ganhou a coluna "No Fiscal / aguardando entrega", para a OS faturada não parecer terminada.
-  // A regra de qual coluna é de cada etapa mora em SacFluxo.ts (`colunaDoQuadro`); Reprovado e Cancelada ficam FORA do quadro (vê-se na lista, no filtro de status).
-  const colunaKanban = colunaDoQuadro;
-  const COLUNAS_KANBAN = COLUNAS_DO_QUADRO;
-  const reprovadasFiltradas = ordensFiltradas.filter(o => colunaKanban(o.status!) === null).length;
-  // Lote no quadro (07/10/2026, decidido com o usuário): as OS de um mesmo lote viram UM card, que fica na etapa da OS mais atrasada (pendente antes de em andamento antes do Fiscal antes de concluído);
-  // ao abrir o lote aparecem as OS, cada uma com o seu status e as suas ações. OS sem lote seguem como cards próprios.
-  const ORDEM_COLUNA: Record<string, number> = { pendente: 0, andamento: 1, fiscal: 2, concluido: 3 };
-  const itensDaColuna = (colId: string) => {
-    const vistos = new Set<string>(); const itens: ItemDoQuadro[] = [];
-    for (const o of ordensFiltradas) {
-      const c = colunaKanban(o.status!); if (c === null) continue;
-      if (!o.lote_id) { if (c === colId) itens.push({ tipo: 'os', o }); continue; }
-      if (vistos.has(o.lote_id)) continue; vistos.add(o.lote_id);
-      const oss = ordensFiltradas.filter(x => x.lote_id === o.lote_id && colunaKanban(x.status!) !== null);
-      const atrasada = Object.keys(ORDEM_COLUNA).sort((a, b) => ORDEM_COLUNA[a] - ORDEM_COLUNA[b]).find(k => oss.some(x => colunaKanban(x.status!) === k));
-      if (atrasada === colId) itens.push({ tipo: 'lote', id: o.lote_id, oss });
-    }
-    return itens;
-  };
-  const renderCardLote = (item: Extract<ItemDoQuadro, { tipo: 'lote' }>) => {
-    const aberto = lotesAbertos.has(item.id);
-    const primeira = item.oss[0];
-    const porStatus = Object.entries(item.oss.reduce((a: Record<string, number>, x) => ({ ...a, [x.status!]: (a[x.status!] || 0) + 1 }), {}));
-    const naoLida = item.oss.some((x) => ordensNaoLidas.has(String(x.id)));
-    return (
-      <div key={'lote-' + item.id} className={'acn-kb-card acn-kb-lote' + (naoLida ? ' nova' : '')}>
-        <div className="acn-kb-topo"><strong className="acn-forte">Lote · {item.oss.length} OS</strong><Selo familia="marca" ponto={false}>Lote</Selo></div>
-        {primeira.cliente_nome && <div className="acn-fraco">{primeira.cliente_nome}</div>}
-        <div className="acn-kb-equip">{item.oss.map((x) => x.numero_os).join(' · ')}</div>
-        <div className="acn-kb-meta">{porStatus.map(([st, n]) => <Selo key={st} familia={FAMILIA_STATUS_SAC[st] || 'neutro'}>{n}× {st}</Selo>)}</div>
-        <Botao pequeno variante="discreto" icone={aberto ? mdiChevronUp : mdiChevronDown} aria-expanded={aberto}
-          onClick={() => setLotesAbertos(s => { const n = new Set(s); if (n.has(item.id)) n.delete(item.id); else n.add(item.id); return n; })}>
-          {aberto ? 'Fechar o lote' : 'Abrir o lote'}
-        </Botao>
-        {/* 30/10/2026: o lote atendido fora da fábrica se registra de uma vez (a janela traz todas as OS do lote que ainda podem ser registradas, já marcadas) */}
-        {item.oss.some((x) => podeRegistrarAtendimentoRealizado(x)) && (
-          <Botao pequeno icone={mdiCheckCircleOutline} title="O serviço deste lote já foi feito fora da fábrica: registra a data, quem fez e o que foi feito, e as OS vão para Concluído"
-            onClick={() => abrirRegistroDeAtendimento(item.oss.find((x) => podeRegistrarAtendimentoRealizado(x))!, true)}>Registrar atendimento já realizado</Botao>
-        )}
-        {/* M4 (03/11/2026): a mesma passagem (seguir sem cotação, iniciar a execução, voltar, cancelar…) para as OS marcadas do lote, em vez de uma por uma */}
-        {passagensEmLote(item.oss).length > 0 && (
-          <Botao pequeno icone={mdiArrowRight} title="Aplica o mesmo passo a várias OS deste lote de uma vez (seguir sem cotação, iniciar a execução, voltar uma etapa, cancelar…)"
-            onClick={() => abrirPassagemEmLote(item.oss[0])}>Passar as OS do lote…</Botao>
-        )}
-        {aberto && (
-          <div className="acn-kb-lote-lista">
-            {item.oss.map((o) => (
-              <div key={o.id} className="acn-kb-lote-os">
-                <div className="acn-kb-topo"><strong className="acn-forte">{o.numero_os}</strong><EtiquetaEmpresaOS os={o} onTrocar={trocarEmpresaOS} /><SeloPvDaOS os={o} /><SeloTelecomDaOS os={o} /><SeloFichaDaOS os={o} numero={numerosFichas[o.garantia_id!]} onAbrir={abrirFichaDaOS} /></div>
-                <div className="acn-kb-equip">{o.equipamento_nome}{o.modelo ? ' · ' + o.modelo : ''}{o.numero_serie ? ' · SN ' + o.numero_serie : ''}</div>
-                <div className="acn-kb-meta"><Selo familia={FAMILIA_STATUS_SAC[o.status!] || 'neutro'}>{o.status}</Selo></div>
-                <QuemAgeDaOS os={o} /><BarraDaOS os={o} />
-                <div className="acn-acoes-linha quebra">{renderAcoes(o)}</div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  };
-  // o mesmo valor que a lista mostra: o do orçamento, ou a soma dos itens da cotação
-  const valorDaOS = (o: OrdemSac) => {
-    const v = Number(o.valor_orcamento) || 0;
-    const itensTotal = Array.isArray(o.itens_cotacao) && o.itens_cotacao.length
-      ? o.itens_cotacao.reduce((acc: number, i: ItemSac) => acc + (Number(i.quantidade) || 1) * (Number(i.valor_unitario) || 0), 0) : 0;
-    return v > 0 ? v : (itensTotal > 0 ? itensTotal : null);
-  };
-
-  const fmtDt  = fmtDataSAC;
-  const fmtVal = (v: unknown) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits:2 })}` : '—';
-
   // ── AÇÕES POR STATUS ──────────────────────────────────────────────────────
   // Etapa 12d3 (01/10/2026): só aparência. Os textos, a ordem e o que cada botão faz são os de antes; cada botão ganha ícone e a variante pela importância:
   // o passo que a OS espera do SAC naquele status é o botão cheio (primário) e recusar é vermelho vazado. Escolha do usuário em 01/10/2026 (com a lista real medida: tudo à vista deixava
   // a lista 60% mais alta, de 1.590 para 2.593 px): o que TODA OS tem — Resp., Financeiro, Anexar e PDF — vai para o menu ⋯ da linha, como no PCP, no Fiscal e na Produção; o Acomp. fica à vista.
-  const renderAcoes = (os: OrdemSac) => {
-    const btns = [
-      // Botão de acompanhamento — sempre visível em qualquer status
-      <Botao key="acomp" pequeno icone={mdiMessageTextOutline}
-        onClick={()=>setModalAcomp(os)}>Acompanhamento</Botao>,
-    ];
+  const acoesDaOS = (os: OrdemSac): AcoesDaOS => {
+    const btns: React.ReactNode[] = [];
+    // Botão de acompanhamento — sempre visível em qualquer status
+    const acompanhar = <Botao pequeno icone={mdiMessageTextOutline} onClick={()=>setModalAcomp(os)}>Acompanhamento</Botao>;
     const eh = os.is_manutencao_veicular;
 
     // ── FLUXO VEICULAR ──────────────────────────────────────────────────────
@@ -1482,7 +1297,7 @@ OK = ACN   |   Cancelar = DETECH`;
     // Menu ⋯ com o que toda OS tem. Alterar responsável: disponível enquanto a OS não estiver encerrada
     // M2 (03/11/2026): o menu tinha até 12 itens misturados; agora três grupos (Dados da OS, Mover a OS, Encerrar a OS), o cancelamento por último e em vermelho. A ordem dentro de cada grupo é a de antes.
     const GRUPOS_DO_MENU = ['Dados da OS', 'Mover a OS', 'Encerrar a OS'];
-    btns.push(<MenuAcoes key="mais" rotulo="Mais ações da OS" itens={[
+    const menu = <MenuAcoes rotulo="Mais ações da OS" itens={[
       { grupo: 'Dados da OS', rotulo: 'Responsável', titulo: 'Alterar o responsável da OS', icone: mdiAccountEditOutline, oculto: ['Entregue','Cancelada'].includes(os.status!),
         onClick: ()=>{ setEditRespOSNome(os.responsavel_nome||''); setModalEditRespOS(os); } },
       { grupo: 'Dados da OS', rotulo: 'Previsão de chegada', titulo: 'Informar ou mudar o dia em que o veículo deve chegar à fábrica (aparece no Calendário)', icone: mdiCalendarClock,
@@ -1508,8 +1323,8 @@ OK = ACN   |   Cancelar = DETECH`;
       ...movimentosDaOS(os).filter((m) => m.tipo !== 'cancelar').map((m) => ({
         grupo: 'Mover a OS', rotulo: m.menu || (m.tipo === 'voltar' ? m.rotulo : `Mover para ${m.para}`), titulo: `${m.rotulo}. ${m.ajuda}`, icone: m.tipo === 'voltar' ? mdiRefresh : m.processo === 'registrar_realizado' ? mdiCheckCircleOutline : mdiArrowRight, onClick: () => executarMovimento(os, m),
       })),
-    ].sort((a, b) => GRUPOS_DO_MENU.indexOf(a.grupo) - GRUPOS_DO_MENU.indexOf(b.grupo))} />);
-    return btns;
+    ].sort((a, b) => GRUPOS_DO_MENU.indexOf(a.grupo) - GRUPOS_DO_MENU.indexOf(b.grupo))} />;
+    return { passos: btns, acompanhar, menu };
   };
 
   // S3 (29/10/2026): o SAC conclui a OS que ele mesmo executa (lançada pelo card do CRM com "O SAC conclui"). A gravação só pega se a OS ainda está "Em Execução": duas pessoas não concluem a mesma OS.
@@ -1653,7 +1468,7 @@ OK = ACN   |   Cancelar = DETECH`;
   // O cartão foi solto numa coluna: sem passo possível, a frase diz por quê; com um, executa; com mais de um, a pessoa escolhe.
   const soltarNaColuna = (colId: string) => {
     const os = ordens.find((x) => x.id === arrastandoId);
-    setArrastandoId(null); setColunaSobre(null);
+    setArrastandoId(null);
     if (!os) return;
     // várias etapas do SAC ficam DENTRO da mesma coluna ("Em andamento"): soltar na própria coluna oferece os passos dela, sempre pela janela de escolha (um arrasto acidental não executa nada)
     const mesma = colunaDoQuadro(os.status!) === colId;
@@ -1921,15 +1736,26 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
   // R25 (01/10/2026, resposta do usuário): escolher o status no filtro JÁ recarrega a lista (antes só valia ao clicar em "Carregar") e o "N aberto(s)" do
   // cabeçalho é o total real de chamados abertos — antes contava só os carregados e, filtrando "Concluído", dizia "0 aberto(s)". O parâmetro tem padrão para
   // quem chama sem argumento (abrir a aba, depois de gravar); o botão "Carregar" chama sem argumento de propósito (o clique não pode virar o filtro).
+  const leituraNfc = useRef(0);
+  const chamadosAgora = useRef(chamadosNfc); chamadosAgora.current = chamadosNfc;
   const carregarChamadosNfc = async (statusFiltro: string = nfcStatus) => {
     setLoadNfc(true);
+    const minha = ++leituraNfc.current;   // trocar de status depressa: a resposta atrasada não passa por cima da nova
     let q = supabase.from('chamados_suporte').select('*').order('created_at', { ascending: false });
     if (statusFiltro) q = q.eq('status', statusFiltro);
-    const [{ data }, { data: abertos }] = await Promise.all([q, supabase.from('chamados_suporte').select('id').eq('status', 'Aberto')]);
+    const [{ data, error }, { data: abertos, error: erroAbertos }] = await Promise.all([q, supabase.from('chamados_suporte').select('id').eq('status', 'Aberto')]);
+    if (minha !== leituraNfc.current) return;
+    setLoadNfc(false);
+    const erro = error || erroAbertos;
+    setErroNfc(erro ? explicarErroDoBanco(erro) : '');
+    if (erro) return;
     setChamadosNfc(data || []);
     setNfcAbertos((abertos || []).length);
-    setLoadNfc(false);
+    setLeuNfc(true);
   };
+
+  // lê ao entrar na aba, também pelo link, pelo F5 e pelo Voltar (até 27/12/2026 só o clique na aba lia: quem chegava pelo endereço via "Nenhum chamado")
+  useEffect(() => { if (abaAtiva === 'chamados_nfc') carregarChamadosNfc(); }, [abaAtiva]);
 
   // `fechamento` (A6, 03/11/2026): a nota obrigatória de quem conclui o chamado; vai para o fim das notas e, como no Atender, quem clicou passa a constar como atendente
   const atualizarStatusNfc = async (id: string, novoStatus: string, notas?: string | null, fechamento?: string) => {
@@ -1940,13 +1766,13 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
       payload.atendido_por = currentUser?.nome || currentUser?.email || 'Sistema';
     }
     if (notas !== undefined) payload.notas_atendimento = notas;
-    if (fechamento) payload.notas_atendimento = textoDoFechamentoDoChamado((chamadosNfc.find((x) => x.id === id) || modalNfc)?.notas_atendimento, currentUser?.nome || currentUser?.email || '', new Date(), fechamento);
+    if (fechamento) payload.notas_atendimento = textoDoFechamentoDoChamado(chamadosAgora.current.find((x) => x.id === id)?.notas_atendimento, currentUser?.nome || currentUser?.email || '', new Date(), fechamento);
     // Etapa 7.18 (01/10/2026): antes o resultado da gravação era ignorado — "Salvar Notas" dizia "Notas salvas!" mesmo com a gravação recusada, e
     // "Atender" / "Concluir" falhavam em silêncio (a pessoa achava que tinha gravado). Agora o erro aparece e a função devolve se gravou.
     const { error } = await supabase.from('chamados_suporte').update(payload).eq('id', id);
     if (error) { alert('Erro ao gravar o chamado: ' + explicarErroDoBanco(error)); return false; }
+    setChamadosNfc(l => l.map(x => x.id === id ? { ...x, ...payload } as ChamadoNfc : x));
     carregarChamadosNfc();
-    if (modalNfc?.id === id) setModalNfc((prev) => ({ ...prev!, status: novoStatus, ...payload } as ChamadoNfc));
     return true;
   };
 
@@ -1971,562 +1797,53 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
     const naFicha = registroDaTelaNoEndereco(enderecoAtual(), 'sac')?.tipo === 'ficha';
     setAbaAtiva(id as typeof abaAtiva);
     if (naFicha) irParaEndereco(montarEnderecoDaAba('sac', [id]), { substituir: true });
-    if (id === 'chamados_nfc') carregarChamadosNfc();
+  };
+
+  // ════════════════════════════════════════════════════════════════════════════
+  // olhar várias OS seguidas na Lista conta como um passo só no Voltar; a lista já tem a OS na mão, então o endereço novo a abre sem reler o banco (uso único)
+  const escolherOS = (id: string | null) => {
+    const os = id ? ordens.find((x) => String(x.id) === id) : null;
+    if (os && resumoOS && registroDaTelaNoEndereco(enderecoAtual(), 'sac')?.tipo === 'os') {
+      trocaDaLista.current = os;
+      irParaEndereco(montarEnderecoDoRegistroDaTela('sac', 'os', String(os.id)), { substituir: true });
+    } else setResumoOS(os || null);
+  };
+  const osAberta = resumoOS ? ordens.find((x) => x.id === resumoOS.id) || resumoOS : null;
+  const agenda = <AgendaWidget setor="sac" currentUser={currentUser} compactoSeVazio />;
+  const ordensNaTela = useOrdensDoSac({
+    currentUser, ordens, filtradas: ordensFiltradas, tiposServico, naoLidas: ordensNaoLidas, numerosFichas, visao: visaoOS, trocarVisao: trocarVisaoOS,
+    filtros, mudarFiltro: (campo, valor) => setFiltros((f) => ({ ...f, [campo]: valor })), limparFiltros: () => setFiltros(SEM_FILTROS),
+    lendo: loading, atualizando, ultimaLeitura, erroLeitura: erroOrdens, atualizar: () => lerOrdens(true),
+    // Etapa 7.24 (01/10/2026): só as fotos eram zeradas ao abrir; o documento escolhido numa abertura CANCELADA ficava na memória (o contador mostrava "1 arquivo(s)" com o campo vazio) e ia junto da OS seguinte
+    novaOS: () => { setForm({ ...FORM_VAZIO }); setFotosEntradaFiles([]); setArquivosEntradaFiles([]); setAcessInput(''); setEquipLista([{ ...EQUIP_VAZIO }]); setCriarEmLote(false); setModalNova(true); },
+    acoesDaOS, trocarEmpresa: trocarEmpresaOS, abrirFicha: abrirFichaDaOS, aberta: osAberta, abrir: (os) => setResumoOS(os), escolher: escolherOS,
+    registrarLote: (os) => abrirRegistroDeAtendimento(os, true), passarLote: (os) => abrirPassagemEmLote(os), arrastandoId, setArrastandoId, soltarNaColuna, agenda,
+  });
+  const chamados: ContextoDosChamados = {
+    chamados: chamadosNfc, abertos: nfcAbertos, status: nfcStatus, carregando: loadNfc, erro: erroNfc, jaLeu: leuNfc,
+    mudarStatus: (v) => { setNfcStatus(v); carregarChamadosNfc(v); }, atualizar: () => { carregarChamadosNfc(); },
+    atender: (c) => { atualizarStatusNfc(c.id, 'Em Atendimento'); }, concluir: concluirChamadoNfc, abrirOS: abrirNovaOsDoChamado, salvarNotas: (c, notas) => atualizarStatusNfc(c.id, c.status!, notas),
+  };
+  const cadastros: ContextoDosCadastros = {
+    aba: abaCad, setAba: setAbaCad, erro: errosCad[abaCad] || '', tentarDeNovo: () => { fetchEquipamentos(); fetchCategorias(); fetchTiposServico(); },
+    equipamentos: equipamentosTodos, novoEquip: novoEquipCad, setNovoEquip: setNovoEquipCad, salvarEquip: salvarEquipamentoCad, alternarEquip: toggleEquipamento,
+    categorias, novaCat, setNovaCat, salvarCat: salvarCategoria, alternarCat: toggleCategoria, editCat, setEditCat, salvarEdicao: salvarEdicaoCategoria,
+    tipos: tiposServico, novoTipo: novoTipoServico, setNovoTipo: setNovoTipoServico, salvarTipo: salvarTipoServico, alternarTipo: toggleTipoServico, ehTipoDoSistema,
   };
 
   // ════════════════════════════════════════════════════════════════════════════
   return (
-    <div className={abaAtiva === 'garantia' ? 'acn-garv-moldura' : undefined}>
-      {abaAtiva === 'garantia' ? (   // visual novo (etapa 23): a Garantia já é a tela inteira; as outras abas seguem como eram até a fatia delas
-        <TelaVn className="acn-cad acn-garv" abas={<AbasVn ativa={abaAtiva} onChange={trocarDeAba} itens={ABAS_DO_SAC} />}>
-          <GarantiaTab currentUser={currentUser} onGerarOS={abrirNovaOsDaGarantia} agenda={<AgendaWidget setor="sac" currentUser={currentUser} compactoSeVazio />} />
-        </TelaVn>
-      ) : <>
-      {/* AGENDA */}
-      <div className="acn-sac-agenda">
-        <AgendaWidget setor="sac" currentUser={currentUser} compactoSeVazio />
-      </div>
-      {/* ── SELETOR DE ABA ── */}
-      {/* Etapa 12d1 (01/10/2026): só aparência — as abas viram as do sistema; quem carrega os chamados continua sendo o clique em "Chamados NFC" */}
-      <Abas className="acn-sac-abas" ativa={abaAtiva} onChange={trocarDeAba} itens={ABAS_DO_SAC} />
-      </>}
+    <div className="acn-garv-moldura">
+      <TelaVn className={'acn-cad ' + (abaAtiva === 'garantia' ? 'acn-garv' : 'acn-sacv')} abas={<AbasVn ativa={abaAtiva} onChange={trocarDeAba} itens={ABAS_DO_SAC} />}
+        barra={abaAtiva === 'os' ? ordensNaTela.barra : abaAtiva === 'chamados_nfc' ? <BarraDosChamados ctx={chamados} aberta={!!chamadoAberto} /> : abaAtiva === 'cadastros' ? <BarraDosCadastros ctx={cadastros} /> : undefined}>
+        {abaAtiva === 'garantia' ? <GarantiaTab currentUser={currentUser} onGerarOS={abrirNovaOsDaGarantia} agenda={agenda} />
+          : abaAtiva === 'chamados_nfc' ? <ChamadosNfc ctx={chamados} escolhido={chamadoAberto} onEscolher={setChamadoAberto} agenda={agenda} />
+          : abaAtiva === 'cadastros' ? <CadastrosDoSac ctx={cadastros} agenda={agenda} />
+          : ordensNaTela.miolo}
+      </TelaVn>
 
-      {/* ── ABA CHAMADOS NFC ── */}
-      {abaAtiva === 'chamados_nfc' && (
-        <div className="sec-card">
-          {/* Header + filtro (não é .sec-hdr de propósito: o clique global do cabeçalho recolheria o quadro, e este nunca recolheu) */}
-          <div className="acn-nfc-cab">
-            <div>
-              <div className="acn-quadro-titulo">Módulo NFC</div>
-              <div className="acn-cab-titulo acn-forte"><Icone path={mdiCellphoneNfc} size={16} /> Chamados de Suporte (NFC)</div>
-              <div className="acn-ajuda">
-                {chamadosNfc.length} chamado(s) · {nfcAbertos} aberto(s)
-              </div>
-            </div>
-            <div className="acn-cab-filtros">
-              <select className="acn-input acn-select-mini" aria-label="Status do chamado" value={nfcStatus} onChange={e=>{setNfcStatus(e.target.value); carregarChamadosNfc(e.target.value);}}>
-                <option value="">Todos os status</option>
-                <option value="Aberto">Aberto</option>
-                <option value="Em Atendimento">Em Atendimento</option>
-                <option value="Concluído">Concluído</option>
-                <option value="Cancelado">Cancelado</option>
-              </select>
-              <Botao pequeno icone={mdiRefresh} title="Ler os chamados de novo (a aba não se atualiza sozinha)" onClick={()=>carregarChamadosNfc()}>Atualizar</Botao>
-            </div>
-          </div>
-
-          {/* Lista */}
-          <div className="sec-body">
-            {loadNfc ? (
-              <div className="acn-empty">Carregando...</div>
-            ) : chamadosNfc.length === 0 ? (
-              <div className="acn-empty">
-                Nenhum chamado encontrado. Clique em "Atualizar" para ler de novo.
-              </div>
-            ) : (
-              <div className="acn-nfc-lista">
-                {chamadosNfc.map(c => {
-                  // a cor da lateral e do selo vem da família do status: Concluído verde, Em Atendimento âmbar, Cancelado cinza, o resto (Aberto) vermelho
-                  const familia = c.status==='Concluído' ? 'ok' : c.status==='Em Atendimento' ? 'atencao' : c.status==='Cancelado' ? 'neutro' : 'erro';
-                  return (
-                    <div key={c.id} className="acn-nfc-card" data-acn-familia={familia}>
-                      <div className="acn-nfc-info">
-                        <div className="acn-nfc-linha1">
-                          <span className="acn-forte">
-                            {c.nome_solicitante || 'Anônimo'}
-                          </span>
-                          {c.contato_telefone && (
-                            <a className="acn-nfc-tel" href={`tel:${c.contato_telefone}`}>
-                              <Icone path={mdiPhoneOutline} size={13} /> {telefoneParaMostrar(c.contato_telefone)}
-                            </a>
-                          )}
-                          <Selo familia={familia}>{c.status}</Selo>
-                        </div>
-                        <div>
-                          <strong>{c.chassi}</strong>
-                          {c.placa && ` · ${c.placa}`}
-                          {c.modelo && <span className="acn-fraco"> · {c.modelo}</span>}
-                        </div>
-                        {c.orgao_cliente && (
-                          <div className="acn-nfc-orgao">
-                            <Icone path={mdiDomain} size={13} /> {c.orgao_cliente}
-                          </div>
-                        )}
-                        {c.descricao_defeito && (
-                          <div className="acn-nfc-desc">
-                            {c.descricao_defeito.slice(0,180)}{c.descricao_defeito.length>180?'...':''}
-                          </div>
-                        )}
-                        <div className="acn-fraco acn-nfc-data">
-                          Aberto: {new Date(c.created_at!).toLocaleString('pt-BR')}
-                          {(c.status === 'Aberto' || c.status === 'Em Atendimento') && (chamadoEsquecido(c)
-                            ? <> · <Selo familia="erro" ponto={false} title={`Sem conclusão há ${PRAZO_CHAMADO_NFC_DIAS} dias ou mais`}>Aberto há {diasDoChamado(c)} dias</Selo></>
-                            : ` · aberto há ${diasDoChamado(c) === 0 ? 'menos de 1 dia' : diasDoChamado(c) + (diasDoChamado(c) === 1 ? ' dia' : ' dias')}`)}
-                          {c.atendido_por && ` · Atendente: ${c.atendido_por}`}
-                        </div>
-                      </div>
-                      <div className="acn-nfc-acoes">
-                        {c.status === 'Aberto' && (
-                          <Botao pequeno variante="primario" icone={mdiPlay} onClick={()=>atualizarStatusNfc(c.id,'Em Atendimento')}>Atender</Botao>
-                        )}
-                        {c.status === 'Em Atendimento' && (
-                          <Botao pequeno variante="primario" icone={mdiCheck} onClick={()=>concluirChamadoNfc(c)}>Concluir</Botao>
-                        )}
-                        {(c.status === 'Aberto' || c.status === 'Em Atendimento') && <Botao pequeno icone={mdiClipboardPlusOutline} title="Abre a Nova OS já preenchida com o cliente, o veículo e o defeito deste chamado" onClick={()=>abrirNovaOsDoChamado(c)}>Abrir OS</Botao>}
-                        <Botao pequeno icone={mdiNoteEditOutline} onClick={()=>setModalNfc(c)}>Notas</Botao>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Modal de notas */}
-          {modalNfc && (
-            <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModalNfc(null)}}>
-              <div className="modal-box acn-modal-cadastro menor">
-                <div className="acn-modal-cab">
-                  <span className="modal-title"><Icone path={mdiPhoneOutline} size={16} /> Chamado NFC — {modalNfc.chassi}</span>
-                  <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={()=>setModalNfc(null)} />
-                </div>
-                <div className="acn-modal-corpo acn-form-cheio">
-                  <div>
-                    <strong>{modalNfc.nome_solicitante}</strong>
-                    {modalNfc.contato_telefone && ` · ${telefoneParaMostrar(modalNfc.contato_telefone)}`}
-                    {modalNfc.orgao_cliente && ` · ${modalNfc.orgao_cliente}`}
-                  </div>
-                  {modalNfc.descricao_defeito && (
-                    <div className="acn-nfc-desc">
-                      {modalNfc.descricao_defeito}
-                    </div>
-                  )}
-                  <div>
-                    <label className="acn-label" htmlFor="nfc-notas-input">
-                      Notas de Atendimento
-                    </label>
-                    <textarea className="acn-input" defaultValue={modalNfc.notas_atendimento||''}
-                      id="nfc-notas-input" rows={4}
-                      placeholder="Registre aqui as ações tomadas..." />
-                  </div>
-                </div>
-                <div className="acn-modal-rodape">
-                  <Botao onClick={()=>setModalNfc(null)}>Fechar</Botao>
-                  <Botao variante="primario" icone={mdiContentSaveOutline} onClick={async()=>{
-                    const notas=(document.getElementById('nfc-notas-input') as HTMLTextAreaElement)?.value||'';
-                    if (await atualizarStatusNfc(modalNfc.id, modalNfc.status!, notas)) alert('Notas salvas!');
-                  }}>
-                    Salvar Notas
-                  </Botao>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ── ABA CADASTROS ── */}
-      {/* Etapa 12d2 (01/10/2026): só aparência — as sub-abas viram o seletor em pílulas, os campos e botões usam os do sistema e as tabelas a do guia. As
-          gravações, as validações (nome vazio, Enter) e os textos são os de antes. Os cartões continuam .sec-card/.sec-hdr: o clique global do cabeçalho
-          que recolhe o cartão já valia aqui. */}
-      {abaAtiva === 'cadastros' && (
-        <div>
-          {/* Sub-abas */}
-          <div className="acn-cad-sub">
-            <Chips ativo={abaCad} onChange={id=>setAbaCad(id as typeof abaCad)} rotulo="Cadastro" itens={[
-              { id:'equipamentos',  rotulo:'Equipamentos' },
-              { id:'categorias',    rotulo:'Categorias (Tipo Projeto)' },
-              { id:'tipos_servico', rotulo:'Tipos de Serviço' },
-            ]} />
-          </div>
-
-          {/* ── Equipamentos ── */}
-          {abaCad === 'equipamentos' && (
-            <div className="sec-card">
-              <div className="sec-hdr"><span className="acn-cab-titulo"><Icone path={mdiRadioHandheld} size={16} /> Tipos de Equipamento</span></div>
-              <div className="sec-body acn-cad-barra">
-                <input className="acn-input acn-cad-campo" placeholder="Nome do equipamento..."
-                  value={novoEquipCad} onChange={e=>setNovoEquipCad(e.target.value)}
-                  onKeyDown={e=>e.key==='Enter'&&salvarEquipamentoCad()} />
-                <Botao variante="primario" icone={mdiPlus} onClick={salvarEquipamentoCad}>Adicionar</Botao>
-              </div>
-              <div className="sec-body acn-rolagem acn-sem-recuo">
-                <table className="acn-tabela">
-                  <thead><tr><th>Nome</th><th>Status</th><th>Ação</th></tr></thead>
-                  <tbody>
-                    {equipamentosTodos.length === 0 && <tr><td colSpan={3}><div className="acn-empty">Nenhum equipamento cadastrado.</div></td></tr>}
-                    {equipamentosTodos.map((e) => (
-                      <tr key={e.id} className={e.ativo ? '' : 'acn-linha-inativa'}>
-                        <td className="acn-forte">{e.nome}</td>
-                        <td><Selo familia={e.ativo ? 'ok' : 'neutro'} ponto={false}>{e.ativo?'Ativo':'Inativo'}</Selo></td>
-                        <td>
-                          <Botao pequeno variante={e.ativo ? 'perigo-sec' : 'secundario'} onClick={()=>toggleEquipamento(e)}>{e.ativo?'Desativar':'Ativar'}</Botao>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ── Categorias ── */}
-          {abaCad === 'categorias' && (
-            <div className="sec-card">
-              <div className="sec-hdr"><span className="acn-cab-titulo"><Icone path={mdiShapeOutline} size={16} /> Categorias (Tipos de Projeto)</span></div>
-              <div className="sec-body acn-cad-barra">
-                <div>
-                  <label className="acn-label">Nome da Categoria</label>
-                  <input className="acn-input acn-cad-campo-fixo" placeholder="Ex: Serviço de Emergência..."
-                    value={novaCat.nome} onChange={e=>setNovaCat(f=>({...f,nome:e.target.value}))} />
-                </div>
-                <label className="acn-cad-check">
-                  <input type="checkbox" checked={novaCat.tem_despesas}
-                    onChange={e=>setNovaCat(f=>({...f,tem_despesas:e.target.checked}))} />
-                  <span>Exibe despesas de campo (Serviço Externo)</span>
-                </label>
-                <Botao variante="primario" icone={mdiPlus} onClick={salvarCategoria}>Adicionar</Botao>
-              </div>
-              <div className="sec-body acn-rolagem acn-sem-recuo">
-                <table className="acn-tabela">
-                  <thead><tr><th>Nome</th><th>Despesas de Campo</th><th>Status</th><th>Ações</th></tr></thead>
-                  <tbody>
-                    {categorias.length === 0 && <tr><td colSpan={4}><div className="acn-empty">Nenhuma categoria.</div></td></tr>}
-                    {categorias.map((c) => (
-                      <tr key={c.id} className={c.ativo || editCat?.id === c.id ? '' : 'acn-linha-inativa'}>
-                        <td className={editCat?.id === c.id ? '' : 'acn-forte'}>
-                          {editCat?.id === c.id ? (
-                            <input className="acn-input" value={editCat.nome} onChange={e=>setEditCat((f)=>({...f!,nome:e.target.value}))} />
-                          ) : c.nome}
-                        </td>
-                        <td>
-                          {editCat?.id === c.id ? (
-                            <label className="acn-cad-check">
-                              <input type="checkbox" checked={editCat.tem_despesas!} onChange={e=>setEditCat((f)=>({...f!,tem_despesas:e.target.checked}))} />
-                              Sim
-                            </label>
-                          ) : (
-                            c.tem_despesas
-                              ? <Selo familia="atencao" ponto={false}><Icone path={mdiCarOutline} size={13} />SIM</Selo>
-                              : <span className="acn-fraco">—</span>
-                          )}
-                        </td>
-                        <td><Selo familia={c.ativo ? 'ok' : 'neutro'} ponto={false}>{c.ativo?'Ativa':'Inativa'}</Selo></td>
-                        <td>
-                          <div className="acn-acoes-linha">
-                            {editCat?.id === c.id ? (
-                              <>
-                                <Botao pequeno variante="primario" onClick={salvarEdicaoCategoria}>Salvar</Botao>
-                                <Botao pequeno onClick={()=>setEditCat(null)}>Cancel</Botao>
-                              </>
-                            ) : (
-                              <Botao pequeno icone={mdiPencilOutline} onClick={()=>setEditCat({...c})}>Editar</Botao>
-                            )}
-                            <Botao pequeno variante={c.ativo ? 'perigo-sec' : 'secundario'} onClick={()=>toggleCategoria(c)}>{c.ativo?'Desativar':'Ativar'}</Botao>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ── Tipos de Serviço ── */}
-          {abaCad === 'tipos_servico' && (
-            <div className="sec-card">
-              <div className="sec-hdr"><span className="acn-cab-titulo"><Icone path={mdiClipboardListOutline} size={16} /> Tipos de Serviço</span></div>
-              <div className="sec-body acn-cad-barra">
-                <input className="acn-input acn-cad-campo" placeholder="Nome do tipo de serviço..."
-                  value={novoTipoServico} onChange={e=>setNovoTipoServico(e.target.value)}
-                  onKeyDown={e=>e.key==='Enter'&&salvarTipoServico()} />
-                <Botao variante="primario" icone={mdiPlus} onClick={salvarTipoServico}>Adicionar</Botao>
-              </div>
-              <div className="sec-body acn-rolagem acn-sem-recuo">
-                <table className="acn-tabela">
-                  <thead><tr><th>Nome</th><th>Status</th><th>Ação</th></tr></thead>
-                  <tbody>
-                    {tiposServico.length === 0 && <tr><td colSpan={3}><div className="acn-empty">Nenhum tipo de serviço cadastrado. Avise a TI.</div></td></tr>}
-                    {tiposServico.map((t) => (
-                      <tr key={t.id} className={t.ativo ? '' : 'acn-linha-inativa'}>
-                        <td className="acn-forte">{t.nome}</td>
-                        <td><Selo familia={t.ativo ? 'ok' : 'neutro'} ponto={false}>{t.ativo?'Ativo':'Inativo'}</Selo></td>
-                        <td>
-                          {t.ativo && ehTipoDoSistema(t)
-                            ? <Selo familia="info" ponto={false} title="O sistema reconhece a OS de garantia por este nome: não pode ser desativado">Tipo do sistema</Selo>
-                            : <Botao pequeno variante={t.ativo ? 'perigo-sec' : 'secundario'} onClick={()=>toggleTipoServico(t)}>{t.ativo?'Desativar':'Ativar'}</Botao>}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ── ABA OS (condicional) ── */}
+      {/* ── as janelas das ordens de serviço ── */}
       {abaAtiva === 'os' && <div>
-
-      {/* ── HEADER ── */}
-      <div className="sec-card">
-        <div className="sec-hdr">
-          <span className="acn-cab-titulo"><Icone path={mdiClipboardTextOutline} size={16} /> SAC — Ordens de Serviço ({ordensFiltradas.length})</span>
-          <div className="acn-cab-filtros">
-          <Chips rotulo="Visão" ativo={visaoOS} onChange={trocarVisaoOS} itens={[
-            { id: 'lista', rotulo: 'Lista', icone: mdiFormatListBulleted },
-            { id: 'kanban', rotulo: 'Kanban', icone: mdiViewColumnOutline },
-          ]} />
-          {ultimaLeitura && <span className="acn-fraco" data-teste="ultima-leitura" title="A lista se atualiza sozinha a cada minuto">Atualizado às {ultimaLeitura.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>}
-          {visaoOS === 'lista' && <Botao pequeno variante="discreto" icone={colunasDeTempo ? mdiChevronUp : mdiChevronDown} aria-expanded={colunasDeTempo} title="Mostra ou esconde as colunas Tempo do orçamento e Tempo da execução" onClick={alternarColunasDeTempo}>{colunasDeTempo ? 'Menos colunas' : 'Mais colunas'}</Botao>}
-          <Botao pequeno variante="discreto" icone={mdiRefresh} disabled={atualizando} title="Ler as OS de novo agora" onClick={() => lerOrdens(true)}>Atualizar</Botao>
-          <Botao variante="primario" icone={mdiPlus} // Etapa 7.24 (01/10/2026): só as fotos eram zeradas ao abrir; o documento escolhido numa abertura CANCELADA ficava na memória (o contador mostrava "1 arquivo(s)" com o campo vazio) e ia junto da OS seguinte
-            onClick={()=>{setForm({...FORM_VAZIO});setFotosEntradaFiles([]);setArquivosEntradaFiles([]);setAcessInput('');setEquipLista([{...EQUIP_VAZIO}]);setCriarEmLote(false);setModalNova(true);}}>
-            Nova OS
-          </Botao>
-          </div>
-        </div>
-
-        {/* Legenda de fluxo */}
-        {/* S5 (29/10/2026): as legendas leem os mesmos caminhos da barra de cada OS (SacFluxo.ts, CAMINHOS_DA_OS): Laboratório e veículo; a OS sem cobrança pula o orçamento e o Fiscal */}
-        <div className="sec-body acn-sac-legenda">
-          <Botao pequeno variante="discreto" icone={legendaAberta ? mdiChevronUp : mdiChevronDown} aria-expanded={legendaAberta} onClick={alternarLegenda}>Como a OS caminha</Botao>
-          {legendaAberta && <>
-          {LEGENDAS_DE_FLUXO.map(l => (
-            <div key={l.rotulo} className="acn-sac-legenda-linha" aria-label={'Fluxo ' + l.rotulo}>
-              <span className="acn-fraco acn-sac-legenda-rotulo">{l.rotulo}:</span>
-              {l.etapas.map((s, i, arr) => (
-                <React.Fragment key={s}>
-                  <Selo familia={FAMILIA_STATUS_SAC[s] || 'neutro'}>{s}</Selo>
-                  {i < arr.length - 1 && <Icone path={mdiArrowRight} size={14} className="acn-fraco" />}
-                </React.Fragment>
-              ))}
-            </div>
-          ))}
-          <span className="acn-fraco acn-sac-legenda-nota">A OS sem cobrança (garantia ou cortesia) pula o orçamento e o Fiscal.</span>
-          </>}
-        </div>
-
-        {/* S4 (29/10/2026): o que está com cada setor hoje. O SAC vê o que é dele e há quantos dias está lá; clicar no setor filtra a lista e o quadro */}
-        {(() => {
-          const r = resumoDoQueEstaComQuem(ordens);
-          const paradasDoSac = r.doSac.filter(x => osParada(x.os));
-          return (
-            <div className="sec-body acn-sac-painel">
-              <div className="acn-quadro-titulo">O que está com cada setor hoje</div>
-              <Chips rotulo="Quem tem que agir" ativo={filtroQuem || 'todos'} onChange={id => setFiltroQuem(id === 'todos' ? '' : id)}
-                itens={[{ id: 'todos', rotulo: 'Todos' }, ...QUEM_AGE.map(q => ({ id: q, rotulo: `${q} (${r.porQuem[q].total}${r.porQuem[q].paradas ? ` · ${r.porQuem[q].paradas} paradas` : ''})` }))]} />
-              {paradasDoSac.length > 0 && (
-                <Faixa tom="erro" acao={<Botao pequeno onClick={() => { setFiltroQuem('SAC'); setFiltroParada(String(PRAZO_OS_PARADA_DIAS)); trocarVisaoOS('lista'); }}>Ver na lista</Botao>}>
-                  <strong>{paradasDoSac.length} OS esperam o SAC há {PRAZO_OS_PARADA_DIAS} dias ou mais.</strong> A mais parada é a {paradasDoSac[0].os.numero_os} ({paradasDoSac[0].oque.toLowerCase()}), há {paradasDoSac[0].dias} dias.
-                </Faixa>
-              )}
-              {r.doSac.length > 0 && (
-                <div className="acn-rolagem acn-sem-recuo">
-                  <table className="acn-tabela acn-densa" aria-label="OS que estão com o SAC">
-                    <thead><tr><th>OS</th><th>Cliente</th><th>Etapa</th><th>O que fazer</th><th className="acn-dir">Na etapa há</th></tr></thead>
-                    <tbody>
-                      {r.doSac.slice(0, 3).map(x => (
-                        <tr key={x.os.id} className={'acn-linha-clicavel' + (osParada(x.os) ? ' acn-linha-alerta' : '')} tabIndex={0} title="Clique para ver o resumo completo da OS"
-                          onClick={() => setResumoOS(x.os)} onKeyDown={e => { if (e.key === 'Enter') setResumoOS(x.os); }}>
-                          <td className="acn-forte">{x.os.numero_os}</td>
-                          <td>{x.os.cliente_nome || '—'}</td>
-                          <td><Selo familia={FAMILIA_STATUS_SAC[x.os.status!] || 'neutro'}>{x.os.status}</Selo></td>
-                          <td>{x.oque}</td>
-                          <td className="acn-dir">{x.dias == null ? '—' : `${x.dias} dia${x.dias === 1 ? '' : 's'}`}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  {r.doSac.length > 3 && <div className="acn-fraco">Mostrando as 3 mais paradas de {r.doSac.length}. <Botao pequeno variante="discreto" onClick={() => { setFiltroQuem('SAC'); trocarVisaoOS('lista'); }}>Ver todas na lista</Botao></div>}
-                </div>
-              )}
-            </div>
-          );
-        })()}
-
-        {/* Filtros */}
-        <div className="sec-body acn-sac-filtros">
-          <input className="acn-input acn-sac-busca" aria-label="Buscar OS" placeholder="Buscar OS / cliente / equip."
-            value={busca} onChange={e=>setBusca(e.target.value)} />
-          <select className="acn-input" aria-label="Status da OS" value={filtroStatus} onChange={e=>setFiltroStatus(e.target.value)}>
-            <option value="">Todos os status</option>
-            {Object.keys(STATUS_COR).map(s=><option key={s}>{s}</option>)}
-          </select>
-          <select className="acn-input" aria-label="Tipo de serviço" value={filtroTipo} onChange={e=>setFiltroTipo(e.target.value)}>
-            <option value="">Todos os tipos</option>
-            {/* M9 (03/11/2026): os tipos vêm do cadastro (mais os que ainda existem em OS antigas), não de uma lista fixa de quatro nomes */}
-            {[...new Set([...tiposServico.map((x) => x.nome), ...ordens.map((o) => o.tipo_servico)].filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR')).map((x) => <option key={x}>{x}</option>)}
-          </select>
-          <select className="acn-input" aria-label="Presencial ou remota" value={filtroAvaliacao} onChange={e=>setFiltroAvaliacao(e.target.value)}>
-            <option value="">Presencial / Remota</option>
-            <option value="Veicular">Veiculares</option>
-            <option value="Presencial">Presencial</option>
-            <option value="Remota">Remota</option>
-          </select>
-          <select className="acn-input" aria-label="Empresa da OS" value={filtroEmpresa} onChange={e=>setFiltroEmpresa(e.target.value)}>
-            <option value="">Todas as empresas</option>
-            {EMPRESAS_OS.map(e=><option key={e} value={e}>{e}</option>)}
-            <option value="sem">Sem empresa</option>
-          </select>
-          <select className="acn-input" aria-label="OS parada há mais de" value={filtroParada} onChange={e=>setFiltroParada(e.target.value)}>
-            <option value="">Parada há…</option>
-            {OPCOES_OS_PARADA_DIAS.map(n => <option key={n} value={n}>Paradas há {n} dias ou mais</option>)}
-          </select>
-          <Botao pequeno onClick={()=>{setFiltroStatus('');setFiltroTipo('');setFiltroAvaliacao('');setFiltroEmpresa('');setFiltroQuem('');setFiltroParada('');setBusca('');}}>Limpar</Botao>
-        </div>
-
-        {/* ── KANBAN (05/10/2026) ── */}
-        {visaoOS === 'kanban' && (
-          <div className="sec-body">
-            {reprovadasFiltradas > 0 && (
-              <Faixa tom="atencao" acao={<Botao pequeno onClick={() => { setFiltroStatus('Reprovado'); trocarVisaoOS('lista'); }}>Ver na lista</Botao>}>
-                {reprovadasFiltradas} OS reprovada(s) ficam fora do quadro — estão na lista, no filtro de status.
-              </Faixa>
-            )}
-            {canceladasFora > 0 && (
-              <Faixa tom="info" acao={<Botao pequeno onClick={() => { setFiltroStatus(STATUS_OS_CANCELADA); trocarVisaoOS('lista'); }}>Ver na lista</Botao>}>
-                {canceladasFora} OS cancelada(s) ficam fora do quadro e da lista — estão no filtro de status "Cancelada".
-              </Faixa>
-            )}
-            <div className="acn-ajuda" data-teste="dica-mover">Para mover uma OS, arraste o cartão para outra coluna. No celular ou no tablet o arrastar não funciona: use o menu ⋯ do cartão &gt; Mover para…</div>
-            {loading ? <div className="acn-empty">Carregando...</div> : (
-              <div className="acn-kb com-fiscal">
-                {COLUNAS_KANBAN.map(col => {
-                  const cards = itensDaColuna(col.id);
-                  return (
-                    <div key={col.id} aria-label={col.rotulo}
-                      className={'acn-kb-col ' + col.id + (arrastandoId ? (movimentosParaAColuna(ordens.find((x) => x.id === arrastandoId)!, col.id as ColunaDoQuadro).length ? ' alvo-ok' : ' alvo-nao') + (colunaSobre === col.id ? ' sobre' : '') : '')}
-                      onDragOver={e => { if (arrastandoId) { e.preventDefault(); if (colunaSobre !== col.id) setColunaSobre(col.id); } }}
-                      onDragLeave={e => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setColunaSobre(c => (c === col.id ? null : c)); }}
-                      onDrop={e => { e.preventDefault(); soltarNaColuna(col.id); }}>
-                      <div className="acn-kb-cab"><span>{col.rotulo}</span><Selo familia={col.familia} ponto={false}>{cards.length}</Selo></div>
-                      <div className="acn-kb-corpo">
-                        {cards.length === 0 && <div className="acn-empty">Nenhuma OS</div>}
-                        {cards.map(item => {
-                          if (item.tipo === 'lote') return renderCardLote(item);
-                          const o = item.o;
-                          const valor = valorDaOS(o);
-                          return (
-                            <div key={o.id} className={'acn-kb-card abrivel' + (ordensNaoLidas.has(String(o.id)) ? ' nova' : '') + (arrastandoId === o.id ? ' arrastando' : '')}
-                              draggable={movimentosDaOS(o).some((m) => m.tipo !== 'cancelar')}
-                              onDragStart={e => { setArrastandoId(o.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(o.id)); }}
-                              onDragEnd={() => { setArrastandoId(null); setColunaSobre(null); }}
-                              title="Clique para ver o resumo completo da OS"
-                              onClick={e => { if ((e.target as HTMLElement).closest('button, a, select, input, textarea, [data-nao-abrir]')) return; setResumoOS(o); }}>
-                              <div className="acn-kb-topo">
-                                <strong className="acn-forte">{o.numero_os}</strong>
-                                <EtiquetaEmpresaOS os={o} onTrocar={trocarEmpresaOS} />
-                                <SeloPvDaOS os={o} /><SeloTelecomDaOS os={o} /><SeloFichaDaOS os={o} numero={numerosFichas[o.garantia_id!]} onAbrir={abrirFichaDaOS} />
-                              </div>
-                              <div className="acn-kb-equip">{o.equipamento_nome}{o.modelo ? ' · ' + o.modelo : ''}</div>
-                              {o.cliente_nome && <div className="acn-fraco">{o.cliente_nome}</div>}
-                              <div className="acn-kb-meta">
-                                <Selo familia={FAMILIA_STATUS_SAC[o.status!] || 'neutro'}>{o.status}</Selo>
-                                {o.tipo_servico && <span className="acn-fraco">{o.tipo_servico}</span>}
-                              </div>
-                              <QuemAgeDaOS os={o} /><BarraDaOS os={o} />
-                              <div className="acn-kb-meta acn-fraco">
-                                <span>Abertura {fmtDt(o.data_abertura)}</span>
-                                {o.prazo_orcamento && <span>Prazo orç. {fmtDt(o.prazo_orcamento)}</span>}
-                                {valor != null && <span>{fmtVal(valor)}</span>}
-                              </div>
-                              <div className="acn-acoes-linha quebra">{renderAcoes(o)}</div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── TABELA ── */}
-        {visaoOS === 'lista' && <div className="sec-body acn-rolagem acn-sem-recuo">
-          {loading ? <div className="acn-empty">Carregando...</div> : ordensFiltradas.length === 0 ? (
-            <div className="acn-empty">Nenhuma OS encontrada.</div>
-          ) : (
-            <table className="acn-tabela acn-densa">
-              <thead><tr>
-                <th>Nº OS</th><th>Tipo</th><th>Atendimento</th><th>Equipamento</th><th>Cliente</th>
-                <th>Abertura</th><th>Prazo do orçamento</th><th className="acn-dir">Valor</th>
-                {colunasDeTempo && <><th>Tempo do orçamento</th><th>Tempo da execução</th></>}<th>Status</th><th>Ações</th>
-              </tr></thead>
-              <tbody>
-                {ordensFiltradas.map(o => {
-                  // horas cobradas na cotação × horas reais da execução (só OS remota): ▲ cobrou mais do que levou, ▼ cobrou menos
-                  const difHoras = o.tipo_avaliacao==='Remota' && o.horas_cobradas_cotacao!=null && o.kpi_execucao_horas!=null && Math.abs(Number(o.horas_cobradas_cotacao)-Number(o.kpi_execucao_horas))>0.01;
-                  const cobrouMais = Number(o.horas_cobradas_cotacao)>Number(o.kpi_execucao_horas);
-                  return (
-                  <tr key={o.id} className={ordensNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : (o.status==='Reprovado' || osParada(o)) ? 'acn-linha-alerta' : ''}>
-                    <td>
-                      <div className="acn-duas acn-sac-id">
-                        <strong className="acn-forte">{o.numero_os}</strong>
-                        <EtiquetaEmpresaOS os={o} onTrocar={trocarEmpresaOS} />
-                        <SeloPvDaOS os={o} /><SeloTelecomDaOS os={o} /><SeloFichaDaOS os={o} numero={numerosFichas[o.garantia_id!]} onAbrir={abrirFichaDaOS} />
-                        {o.lote_id && <Selo familia="marca" ponto={false} title={o.lote_descricao || 'Faz parte de um lote de OS'}>Lote</Selo>}
-                      </div>
-                    </td>
-                    <td className="acn-texto-curto">{o.tipo_servico}{osSemCobranca(o) && o.tipo_servico !== 'Garantia' && <> <Selo familia="ok" ponto={false}>sem cobrança</Selo></>}</td>
-                    <td>{o.tipo_avaliacao==='Remota' ? <Selo familia="neutro" ponto={false}><Icone path={mdiAccessPoint} size={13} /> Remota</Selo> : o.tipo_avaliacao==='Presencial' ? <Selo familia="neutro" ponto={false}><Icone path={mdiMapMarkerOutline} size={13} /> Presencial</Selo> : <span className="acn-fraco">—</span>}</td>
-                    <td className="acn-texto-longo acn-sac-equip">
-                      <div className="acn-duas">
-                        <span>{o.equipamento_nome}</span>
-                        <small>{o.modelo ? o.modelo : <span className="acn-txt-erro acn-sac-icone-texto"><Icone path={mdiAlertOutline} size={12} /> sem modelo</span>}</small>
-                        {o.is_manutencao_veicular ? (
-                          <small>{o.chassi ? <span className="acn-sac-icone-texto"><Icone path={mdiWrenchOutline} size={12} /> {o.chassi}</span> : <span className="acn-txt-erro acn-sac-icone-texto"><Icone path={mdiAlertOutline} size={12} /> sem chassi</span>}</small>
-                        ) : (
-                          <small>{o.numero_serie ? `SN ${o.numero_serie}` : <span className="acn-txt-erro acn-sac-icone-texto"><Icone path={mdiAlertOutline} size={12} /> sem série</span>}</small>
-                        )}
-                      </div>
-                    </td>
-                    <td className="acn-texto-longo">{o.cliente_nome}</td>
-                    <td className="acn-num">{fmtDt(o.data_abertura)}</td>
-                    <td className="acn-num">
-                      {/* a classe de cor vai no span: a regra das células da tabela vence a classe quando ela está no <td> */}
-                      <span className={o.prazo_orcamento && String(o.prazo_orcamento).slice(0,10) < hojeISO() && ['Diagnóstico','Aberta'].includes(o.status!) ? 'acn-txt-erro' : ''}>{fmtDt(o.prazo_orcamento)}</span>
-                    </td>
-                    <td className="acn-num acn-dir acn-sac-valor">{(() => {
-                      const v = Number(o.valor_orcamento) || 0;
-                      const itensTotal = Array.isArray(o.itens_cotacao) && o.itens_cotacao.length
-                        ? o.itens_cotacao.reduce((s,i)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0), 0)
-                        : 0;
-                      const total = v > 0 ? v : (itensTotal > 0 ? itensTotal : null);
-                      return fmtVal(total);
-                    })()}</td>
-                    {colunasDeTempo && <td className="acn-num">
-                      <span className={o.kpi_orcamento_horas ? 'acn-txt-info' : 'acn-fraco'}>{o.kpi_orcamento_horas ? `${Number(o.kpi_orcamento_horas).toFixed(1)}h` : '—'}</span>
-                    </td>}
-                    {colunasDeTempo && <td className="acn-num">
-                      <span className={o.kpi_execucao_horas ? 'acn-forte' : 'acn-fraco'}>{o.kpi_execucao_horas ? `${Number(o.kpi_execucao_horas).toFixed(1)}h` : '—'}</span>
-                      {difHoras && (
-                        <span className={'acn-sac-horas ' + (cobrouMais ? 'acn-txt-ok' : 'acn-txt-erro')}
-                          title={`Cobrado: ${Number(o.horas_cobradas_cotacao).toFixed(1)}h | Real: ${Number(o.kpi_execucao_horas).toFixed(1)}h`}>
-                          <Icone path={mdiTimerOutline} size={12} /><Icone path={cobrouMais ? mdiMenuUp : mdiMenuDown} size={16} />
-                        </span>
-                      )}
-                    </td>}
-                    <td>
-                      <Selo familia={FAMILIA_STATUS_SAC[o.status!] || 'neutro'}>{o.status}</Selo>
-                      <QuemAgeDaOS os={o} /><BarraDaOS os={o} />
-                      {o.revisao_pendente && (
-                        <div><span className="acn-txt-erro acn-sac-icone-texto acn-sac-revisao"><Icone path={mdiAlertOutline} size={12} /> Revisão pendente</span></div>
-                      )}
-                    </td>
-                    <td><div className="acn-acoes-linha quebra">{renderAcoes(o)}</div></td>
-                  </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>}
-      </div>
 
       {passagemLote && <PassagemEmLoteModal oss={passagemLote.oss} passagemInicial={passagemLote.inicial} salvando={passagemSalvando} onConfirmar={gravarPassagemEmLote} onClose={() => setPassagemLote(null)} />}
       {registroAtend && <RegistrarAtendimentoModal candidatas={registroAtend.candidatas} marcadasInicio={registroAtend.marcadas} naoEntram={registroAtend.naoEntram} salvando={registroSalvando}
@@ -3636,7 +2953,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
             </div>
             <div className="acn-modal-corpo acn-form-cheio">
               <div className="acn-ajuda">
-                Atual: <strong>{modalPrevisao.previsao_chegada_veiculo ? fmtDt(modalPrevisao.previsao_chegada_veiculo) : 'sem previsão'}</strong>. O Calendário avisa a Produção e o SAC no dia e, se o veículo não chegar, nos dias seguintes.
+                Atual: <strong>{modalPrevisao.previsao_chegada_veiculo ? fmtDataSAC(modalPrevisao.previsao_chegada_veiculo) : 'sem previsão'}</strong>. O Calendário avisa a Produção e o SAC no dia e, se o veículo não chegar, nos dias seguintes.
               </div>
               <div className="form-group">
                 <label className="acn-label">Dia previsto para a chegada</label>
@@ -3685,7 +3002,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
       {/* MODAL ACOMPANHAMENTO DA OS */}
       {movEscolha && <EscolherMovimentoModal os={movEscolha.os} movimentos={movEscolha.movs} onClose={() => setMovEscolha(null)} onEscolher={(m: Movimento) => { const os = movEscolha.os; setMovEscolha(null); executarMovimento(os, m); }} />}
       {movDados && <DadosDoMovimentoModal os={movDados.os} movimento={movDados.mov} salvando={movSalvando} onClose={() => setMovDados(null)} onConfirmar={(d: DadosDoPasso) => gravarMovimento(movDados.os, movDados.mov, d)} />}
-      {resumoOS && <SacResumoOS os={ordens.find((x) => x.id === resumoOS.id) || resumoOS} currentUser={currentUser} onClose={() => setResumoOS(null)} fichaNumero={numerosFichas[resumoOS.garantia_id!]} onAbrirFicha={() => { abrirFichaDaOS(resumoOS); setResumoOS(null); }} onAcompanhamento={() => { setModalAcomp(resumoOS); setResumoOS(null); }} />}
+      {resumoOS && visaoOS !== 'lista' && <SacResumoOS os={osAberta!} currentUser={currentUser} onClose={() => setResumoOS(null)} fichaNumero={numerosFichas[resumoOS.garantia_id!]} onAbrirFicha={() => { abrirFichaDaOS(resumoOS); setResumoOS(null); }} onAcompanhamento={() => { setModalAcomp(resumoOS); setResumoOS(null); }} />}
       {comprasOS && <ModalComprasDaOS os={ordens.find((x) => x.id === comprasOS.id) || comprasOS} currentUser={currentUser} onClose={() => setComprasOS(null)} />}
       {terceiroOS && (
         <Suspense fallback={null}>

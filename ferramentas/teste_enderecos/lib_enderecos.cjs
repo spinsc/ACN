@@ -21,13 +21,14 @@ const USUARIO_ADMIN = { id: ID_ZZTESTE, nome: 'ZZTESTE', email: 'zzteste@teste.l
 let crachaReal = null;
 const comCracha = (r) => { const h = { ...r.headers() }; if (crachaReal && /FAKE/.test(h.authorization || '')) { h.authorization = 'Bearer ' + crachaReal; return { headers: h }; } return {}; };
 
-async function abrir({ largura = 1500, altura = 900, toque = false, usuario = USUARIO_ADMIN, injetar = true, simular = () => null, escritaSimulada = () => null, preflightLocal = null, visaoDoPcp = 'tabela', visaoDaProducao = 'tabela', visaoDaGarantia = 'tabela', visaoDoSetor = 'tabela', visaoDoCompras = 'tabela', visaoDasAbasDoCompras = 'tabela', visaoDoAlmox = 'tabela', visaoDoEstoque = 'tabela', visaoDasRetiradas = 'tabela', visaoDaLogistica = 'tabela', visaoDasVistorias = 'tabela', visaoDasLicitacoes = 'tabela', visaoDosContratos = 'tabela', visaoDosCadastros = 'tabela' } = {}) {
+async function abrir({ largura = 1500, altura = 900, toque = false, usuario = USUARIO_ADMIN, injetar = true, simular = () => null, escritaSimulada = () => null, preflightLocal = null, visaoDoPcp = 'tabela', visaoDaProducao = 'tabela', visaoDaGarantia = 'tabela', visaoDoSac = 'quadro', visaoDoSetor = 'tabela', visaoDoCompras = 'tabela', visaoDasAbasDoCompras = 'tabela', visaoDoAlmox = 'tabela', visaoDoEstoque = 'tabela', visaoDasRetiradas = 'tabela', visaoDaLogistica = 'tabela', visaoDasVistorias = 'tabela', visaoDasLicitacoes = 'tabela', visaoDosContratos = 'tabela', visaoDosCadastros = 'tabela' } = {}) {
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox'] });
   const page = await browser.newPage();
   await page.setViewport({ width: largura, height: altura, isMobile: toque, hasTouch: toque, deviceScaleFactor: toque ? 2 : 1 });
   const sessao = await crachaDeTeste();
   crachaReal = sessao.access_token;
   if (injetar) {
+    await page.evaluateOnNewDocument(v => { if (!localStorage.getItem('acn-sac-visao-v3')) localStorage.setItem('acn-sac-visao-v3', v); }, visaoDoSac);   // etapa 23: o SAC lembra Quadro, Lista ou Tabela por navegador
     await page.evaluateOnNewDocument(v => { if (!localStorage.getItem('acn_garantia_visao')) localStorage.setItem('acn_garantia_visao', v); }, visaoDaGarantia);   // etapa 23: a Garantia abre na Lista; os testes de antes conferem a Tabela
     await page.evaluateOnNewDocument((s, u, visao, daProducao, doSetor, doAlmox, doEstoque, doCompras, dasAbasDoCompras, dasRetiradas, daLogistica, dasVistorias, dasLicitacoes, dosContratos, dosCadastros) => {
       localStorage.setItem('acn_sessao_banco', JSON.stringify({ access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at }));
