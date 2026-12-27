@@ -20,7 +20,7 @@ Feito sobre `origin/main` 82a8fad0, antes de mexer. Testes de antes: pagamentos 
 | arquivos do pedido não lidos: só a faixa | faixa com Tentar de novo |
 | Pendências em tabelas | Lista com a viagem ao lado, ou as mesmas tabelas |
 
-Travas: nenhuma consulta, gravação ou permissão mudou.
+Travas: nenhuma consulta, gravação ou permissão mudou. `temTitulo(` aparece uma vez a mais, porque a ficha do pedido e os botões dos passos viraram duas peças, cada uma com a mesma conta.
 
 ## src/PagamentosTerceirosTab.tsx (26)
 
