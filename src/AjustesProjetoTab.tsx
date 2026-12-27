@@ -1,12 +1,13 @@
 // DEMANDAS GERAIS. Visual novo desde a etapa 26 do PLANO_VISUAL_NOVO.md (27/12/2026): as demandas em Lista com o detalhe ao lado, ou Tabela;
 // os ajustes de antes da unificação (AjustesAntigos.tsx) e as OPs movimentadas em partes próprias.
 import { bancoDemandas as supabase } from './banco';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { OplMovimentadas, DemandaFooter } from './AcnTabShared';
 import { useUnreadMap } from './AuditSystem';
 import { NovaDemandaModal } from './DemandaAvulsaPanel';
 import { membrosDe } from './DemandaExtras';
-import { abrirDemandaPeloEndereco } from './DemandaNoEndereco';
+import { abrirDemandaPeloEndereco, chaveDaDemandaNoEndereco } from './DemandaNoEndereco';
+import { aoMudarEndereco } from './EnderecoDoNavegador';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { combinaBusca } from './SearchUtils';
 import { escopoDeDemandas } from './utils/permissoes';
@@ -84,7 +85,9 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
     return [currentUser?.email].filter(Boolean);
   };
 
+  const pedido = useRef(0);   // vale a última leitura pedida: a de antes pode chegar depois e era a de outra pessoa
   const carregarMinhas = async () => {
+    const este = ++pedido.current;
     let q = supabase.from('demandas_avulsas')
       .select('id,titulo,setor,status,prioridade,prazo,criado_em,criado_por,criado_por_nome,responsavel_nome,vinculo_descricao,membros,grupo_id')
       .order('criado_em', { ascending: false }).limit(300);
@@ -92,6 +95,7 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
     if (filtroUsuario) q = q.eq('criado_por', filtroUsuario);
     else if (alcance) q = q.in('criado_por', alcance.length ? alcance : ['—sem—']);
     const { data, error } = await q;
+    if (este !== pedido.current) return;
     if (error) { setErroMinhas('Não foi possível ler as demandas (' + error.message + '). A lista abaixo pode estar desatualizada.'); return; }
     setErroMinhas('');
     let lista: Demanda[] = data || [];
@@ -103,6 +107,7 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
         // vermelha aparecia para todo mundo, sem nunca trazer as demandas de quem foi marcado como envolvido. O texto JSON é o que ele entende (mesmo cuidado de OpVinculos.ts).
         .filter('membros', 'cs', JSON.stringify([{ email: currentUser.email }]))
         .order('criado_em', { ascending: false }).limit(300);
+      if (este !== pedido.current) return;
       if (erroEnv) { setErroMinhas('Não foi possível ler as demandas em que você é envolvido (' + erroEnv.message + ').'); }
       const ja = new Set(lista.map((x) => x.id));
       lista = [...lista, ...(env || []).filter((x) => !ja.has(x.id)).map((x) => ({ ...x, _envolvido: true }))]
@@ -127,6 +132,14 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
     && combinaBusca([d.titulo, d.setor, d.criado_por_nome, d.responsavel_nome, d.vinculo_descricao, d.status], busca));
 
   useEffect(() => { fetchAll(); }, []);
+
+  // a demanda aberta por cima desta tela pode ter andado: ao fechar, a lista é relida
+  const reler = useRef(carregarMinhas);
+  useEffect(() => { reler.current = carregarMinhas; });
+  useEffect(() => {
+    let aberta = !!chaveDaDemandaNoEndereco();
+    return aoMudarEndereco(h => { const agora = !!chaveDaDemandaNoEndereco(h); if (aberta && !agora) void reler.current(); aberta = agora; }, { internas: true });
+  }, []);
 
   const fetchAll = async () => {
     setLoading(true);
@@ -172,7 +185,7 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
       <TelaVn className="acn-cad acn-sol" rola={!naLista}
         abas={<AbasVn ativa={parte} onChange={setParte} itens={[
           { id: 'demandas', rotulo: 'Demandas', contagem: minhasVisiveis.length, titulo },
-          { id: 'antigos', rotulo: 'Ajustes antigos', contagem: abertos || null, titulo: 'Ajustes registrados antes de as demandas virarem uma coisa só' },
+          { id: 'antigos', rotulo: ajustesNaoLidos.size ? 'Ajustes antigos (novidade)' : 'Ajustes antigos', contagem: abertos || null, titulo: 'Ajustes registrados antes de as demandas virarem uma coisa só' },
           { id: 'movimentos', rotulo: 'OPs movimentadas' },
         ]} />}
         barra={<>
@@ -198,7 +211,7 @@ export default function AjustesProjetoTab({ currentUser }: { currentUser: Usuari
           </div>
           <div className="acn-pcp-faixas acn-cad-faixas">
             {parte === 'demandas' && erroMinhas && <Faixa tom="erro">{erroMinhas}</Faixa>}
-            {parte === 'antigos' && erroAjustes && <Faixa tom="erro">{erroAjustes}</Faixa>}
+            {parte !== 'movimentos' && erroAjustes && <Faixa tom="erro">{erroAjustes}</Faixa>}
           </div>
         </>}>
         {parte === 'movimentos' ? <><OplMovimentadas setor="Ajustes" aberto /><DemandaFooter setor="Ajustes de Projeto" /></>

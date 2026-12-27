@@ -326,7 +326,7 @@ sumario += '<li class="parte-sum"><a href="#historico-do-manual"><span>Fim</span
 
 const IMPRIME = `
   var im=document.querySelector('.imprimir');if(im)im.addEventListener('click',function(){window.print();});
-  if(window.top!==window.self){document.documentElement.classList.add('embutido');var sm=document.querySelector('nav.sum details');if(sm&&innerWidth<960)sm.open=false;}`;
+  if(window.top!==window.self){document.documentElement.classList.add('embutido');var sm=document.querySelector('nav.sum details');if(sm){if(innerWidth<960)sm.open=false;window.addEventListener('resize',function(){if(innerWidth>=960)sm.open=true;});}}`;
 
 const pagina = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

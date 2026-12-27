@@ -111,7 +111,8 @@ function dadosDaCompra(b: PedidoCompra) {
 // 27/11/2026 (pedido da Tati): depois de abrir a compra, quem pediu recebe um orçamento e precisa anexá-lo ao pedido que o Compras vai transformar em OC.
 // O arquivo entra pelo mesmo caminho do Compras (`enviarAnexosCompra`: bucket privado, tabela de anexos do pedido) e deixa a linha "Anexou: …" no histórico,
 // então o comprador o vê na Mesa de Cotações e no Resumo. Só acrescenta: remover anexo continua sendo do Compras. Pedido descartado não recebe mais arquivo.
-function AnexarNaCompra({ pedido, currentUser, aoAnexar }: { pedido: PedidoCompra; currentUser: UsuarioLogado; aoAnexar: () => Promise<void> }) {
+// `aoLado`: a ficha está ao lado da lista. Ali só esta caixa recebe o arquivo arrastado: solto sobre outra solicitação da lista, ele iria para a compra que está aberta.
+function AnexarNaCompra({ pedido, aoLado, currentUser, aoAnexar }: { pedido: PedidoCompra; aoLado?: boolean; currentUser: UsuarioLogado; aoAnexar: () => Promise<void> }) {
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState<{ tom: 'ok' | 'atencao' | 'erro'; texto: string } | null>(null);
   const [arrastando, setArrastando] = useState(false);
@@ -142,7 +143,7 @@ function AnexarNaCompra({ pedido, currentUser, aoAnexar }: { pedido: PedidoCompr
       onDragLeave={e => { if (!temArquivos(e)) return; sobre.current = Math.max(0, sobre.current - 1); if (!sobre.current) setArrastando(false); }}
       onDrop={e => { if (!temArquivos(e)) return; e.preventDefault(); sobre.current = 0; setArrastando(false); enviar(Array.from(e.dataTransfer.files || [])); }}>
       <label className={'acn-b acn-b-secundario acn-b-p' + (enviando ? ' ocupado' : '')}>
-        <input type="file" multiple hidden disabled={enviando} onChange={e => { const lista = Array.from(e.target.files || []); e.target.value = ''; enviar(lista); }} />
+        <input type="file" data-soltar={aoLado ? 'pular' : undefined} multiple hidden disabled={enviando} onChange={e => { const lista = Array.from(e.target.files || []); e.target.value = ''; enviar(lista); }} />
         {enviando ? 'Enviando…' : 'Anexar arquivo'}
       </label>
       <span className="acn-ajuda">{arrastando ? 'Solte os arquivos para anexar.' : 'Orçamento, foto ou qualquer arquivo (até 20 MB cada). Dá para arrastar para cá.'}</span>
@@ -152,7 +153,7 @@ function AnexarNaCompra({ pedido, currentUser, aoAnexar }: { pedido: PedidoCompr
 }
 
 /** `leitura` muda quando a tela relê: os anexos e as entregas são lidos de novo junto. */
-export default function FichaDaSolicitacao({ item, verValores, currentUser, leitura }: { item: Solicitacao; verValores: boolean; currentUser: UsuarioLogado; leitura: number }) {
+export default function FichaDaSolicitacao({ item, aoLado, verValores, currentUser, leitura }: { item: Solicitacao; aoLado?: boolean; verValores: boolean; currentUser: UsuarioLogado; leitura: number }) {
   const compra = item.tipo === 'compra' ? item.bruto as PedidoCompra : null;
   const avulsa = item.tipo === 'demanda' && item.origemTabela === 'avulsa' ? item.bruto as DemandaAvulsa : null;
   const setorial = item.tipo === 'demanda' && item.origemTabela === 'setorial' ? item.bruto as DemandaDoSetor : null;
@@ -189,7 +190,7 @@ export default function FichaDaSolicitacao({ item, verValores, currentUser, leit
       if (vivo) setExtras({ pronto: true, anexos, reservas, frota, erros, entregas, entregasLidas });
     })();
     return () => { vivo = false; };
-  }, [item.chave, leitura]);
+  }, [item.chave, item.situacao, leitura]);   // a situação também: a compra que passou a Comprado ganha a data de cada fornecedor
 
   // depois de anexar, a lista da janela é lida de novo do banco (nunca só somada na tela); leitura que falha avisa
   const recarregarAnexos = async () => {
@@ -248,7 +249,7 @@ export default function FichaDaSolicitacao({ item, verValores, currentUser, leit
           <ParteVn titulo="Anexos"><CartaoVn>
             {extras.anexos.length > 0 && <ListaDeArquivos arquivos={extras.anexos} />}
             {extras.pronto && compra.status_compra !== 'Descartada' && (
-              <AnexarNaCompra pedido={compra} currentUser={currentUser} aoAnexar={recarregarAnexos} />
+              <AnexarNaCompra pedido={compra} aoLado={aoLado} currentUser={currentUser} aoAnexar={recarregarAnexos} />
             )}
           </CartaoVn></ParteVn>
         )}

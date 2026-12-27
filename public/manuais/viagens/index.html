@@ -426,7 +426,7 @@ tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--cor-clara) 28%,tr
     });
   
   var im=document.querySelector('.imprimir');if(im)im.addEventListener('click',function(){window.print();});
-  if(window.top!==window.self){document.documentElement.classList.add('embutido');var sm=document.querySelector('nav.sum details');if(sm&&innerWidth<960)sm.open=false;}}catch(e){}
+  if(window.top!==window.self){document.documentElement.classList.add('embutido');var sm=document.querySelector('nav.sum details');if(sm){if(innerWidth<960)sm.open=false;window.addEventListener('resize',function(){if(innerWidth>=960)sm.open=true;});}}}catch(e){}
 })();
 </script>
 </body></html>

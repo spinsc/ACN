@@ -192,11 +192,12 @@ export default function MinhasSolicitacoesTab({ currentUser }: { currentUser: Us
     demanda: itens.filter(i => i.tipo === 'demanda').length, analise: itens.filter(i => i.tipo === 'analise').length,
   }), [itens]);
 
-  const visiveis = useMemo(() => itens.filter(i =>
+  const noTipoENaBusca = useMemo(() => itens.filter(i =>
     (!tipo || i.tipo === tipo)
-    && (situacao === 'todas' || (situacao === 'abertas' ? i.aberta : !i.aberta))
     && (!busca.trim() || combinaBusca(`${i.numero} ${i.titulo} ${i.resumo} ${i.para} ${i.situacao} ${i.responsavel}`, busca))
-  ), [itens, tipo, situacao, busca]);
+  ), [itens, tipo, busca]);
+  const naSituacao = (s: string) => noTipoENaBusca.filter(i => s === 'todas' || (s === 'abertas' ? i.aberta : !i.aberta));
+  const visiveis = naSituacao(situacao);
 
   const emAberto = itens.filter(i => i.aberta).length;
   const devolvidas = useMemo(() => itens.filter(i => i.tipo === 'compra' && i.situacao === DEVOLVIDA), [itens]);
@@ -248,7 +249,7 @@ export default function MinhasSolicitacoesTab({ currentUser }: { currentUser: Us
       </AcoesVn>
     );
   };
-  const ficha = (i: Solicitacao) => <FichaDaSolicitacao key={i.chave} item={i} verValores={verValores} currentUser={currentUser} leitura={leitura} />;
+  const ficha = (i: Solicitacao, aoLado?: boolean) => <FichaDaSolicitacao key={i.chave} item={i} aoLado={aoLado} verValores={verValores} currentUser={currentUser} leitura={leitura} />;
   const deAgora = (i: Solicitacao) => itens.find(x => x.chave === i.chave) ?? i;   // o filtro pode esconder a solicitação aberta, mas a ficha mostra a de agora
 
   const naDevolvidas = aba === 'devolvidas';
@@ -287,7 +288,7 @@ export default function MinhasSolicitacoesTab({ currentUser }: { currentUser: Us
                   { id: 'analise', rotulo: 'Análises', icone: mdiMagnify, contagem: contagem.analise },
                 ]} />
                 <Chips rotulo="Situação" ativo={situacao} onChange={setSituacao} itens={[
-                  { id: 'abertas', rotulo: 'Em aberto' }, { id: 'encerradas', rotulo: 'Encerradas' }, { id: 'todas', rotulo: 'Todas' },
+                  { id: 'abertas', rotulo: 'Em aberto', contagem: naSituacao('abertas').length }, { id: 'encerradas', rotulo: 'Encerradas', contagem: naSituacao('encerradas').length }, { id: 'todas', rotulo: 'Todas', contagem: noTipoENaBusca.length },
                 ]} />
               </>}
             </BarraVn>
@@ -314,7 +315,7 @@ export default function MinhasSolicitacoesTab({ currentUser }: { currentUser: Us
               return <>
                 <TituloVn selos={<Selo familia={i.familia}>{i.situacao || '—'}</Selo>} sub={[TIPO_ROTULO[i.tipo], i.resumo].filter(Boolean).join(' · ')}>{nomeDe(i)}</TituloVn>
                 {botoesDaFicha(i)}
-                {ficha(i)}
+                {ficha(i, true)}
               </>;
             }} />
         ) : <>

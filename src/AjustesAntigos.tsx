@@ -53,22 +53,27 @@ function useObservacao({ a, aoGravar, marcarLidoLocal, currentUser }: Omit<DaFic
   const [salvando, setSalvando] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
   const gravando = useRef(false);   // trava já no primeiro clique: dois cliques seguidos gravavam a observação duas vezes
+  // a gravação leva o histórico inteiro: até a releitura chegar, vale o que esta ficha acabou de gravar (senão a segunda observação apagaria a primeira)
+  const gravado = useRef<LogDoAjuste[]>([]);
   const marcarNoBanco = useMarkAsRead('demandas_setoriais', a.id, currentUser);
   const marcarLido = () => { marcarNoBanco(); marcarLidoLocal(a.id); };
   const salvar = async () => {
     if (!novaObs.trim() || gravando.current) return;
     // Etapa 7.34 (02/10/2026): o histórico novo é uma CÓPIA (antes o push mexia na lista da própria janela, e a observação aparecia mesmo sem gravar) e o erro do banco é avisado:
     // com a gravação recusada o texto continua na caixa, e nada vai para o histórico de alterações.
-    const logs = [...logsDe(a), { texto: novaObs, usuario: currentUser?.nome || currentUser?.email, hora: new Date().toISOString() }];
+    const deAgora = logsDe(a).length >= gravado.current.length ? logsDe(a) : gravado.current;
+    const logs = [...deAgora, { texto: novaObs, usuario: currentUser?.nome || currentUser?.email, hora: new Date().toISOString() }];
     gravando.current = true; setSalvando(true);
     const { error } = await supabase.from('demandas_setoriais').update({ logs_demanda: logs }).eq('id', a.id);
     gravando.current = false; setSalvando(false);
     if (error) { alert('Erro ao salvar a observação: ' + error.message); return; }
     logChange({ module: 'demandas_gerais', entityType: 'demandas_setoriais', entityId: a.id, changeType: 'UPDATE',
       oldRow: { observacao: null }, newRow: { observacao: novaObs.slice(0, 120) }, user: currentUser });
+    gravado.current = logs as LogDoAjuste[];
     setNovaObs(''); marcarDetalheGravado(raiz.current?.closest('.acn-vn')); marcarLido(); aoGravar(); depois?.();
   };
-  const botao = <Botao variante="primario" icone={mdiContentSaveOutline} disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : 'Salvar'}</Botao>;
+  const podeEscrever = a.status !== 'Concluido' || !!novaObs.trim();   // concluído por outra pessoa enquanto se escrevia: o texto não some
+  const botao = podeEscrever && <Botao variante="primario" icone={mdiContentSaveOutline} disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : 'Salvar'}</Botao>;
   const corpo = (
     <div ref={raiz}>
       <ParteVn titulo="Histórico">
@@ -80,7 +85,7 @@ function useObservacao({ a, aoGravar, marcarLidoLocal, currentUser }: Omit<DaFic
           )}
         </CartaoVn>
       </ParteVn>
-      {a.status !== 'Concluido' && (
+      {podeEscrever && (
         <ParteVn titulo="Nova observação">
           <textarea className="acn-input acn-sol-obs" rows={3} aria-label="Nova observação" placeholder="Adicione uma observação..." value={novaObs} onChange={e => setNovaObs(e.target.value)} />
         </ParteVn>
@@ -102,7 +107,7 @@ function Ficha({ naoLida, ...o }: DaFicha) {
       ...(a.status === 'Concluido' ? [{ rotulo: 'Concluído em', valor: fmtDt(a.data_conclusao) }] : []),
     ]} />
     {corpo}
-    {a.status !== 'Concluido' && <div className="acn-vn-acoes">{botao}</div>}
+    {botao && <div className="acn-vn-acoes">{botao}</div>}
   </>;
 }
 

@@ -51,10 +51,16 @@ export default function ManuaisTab() {
   const atual = manuais.find(m => m.id === aberto);
   const enderecoDe = (m: Manual) => base() + m.caminho + '?v=' + encodeURIComponent(m.atualizadoEm || '');
   // o manual acompanha o claro e o escuro do sistema (sozinho ele seguiria o do computador)
-  const vestir = () => { try { quadro.current?.contentDocument?.documentElement.setAttribute('data-theme', document.body.classList.contains('dark') ? 'dark' : 'light'); } catch { /* página que não abriu */ } };
+  const vestido = useRef<string>('');
+  const vestir = (paginaNova = true) => {
+    const tema = document.body.classList.contains('dark') ? 'dark' : 'light';
+    if (!paginaNova && tema === vestido.current) return;   // outra classe da página mudou: fica o que a pessoa escolheu no próprio manual
+    vestido.current = tema;
+    try { quadro.current?.contentDocument?.documentElement.setAttribute('data-theme', tema); } catch { /* página que não abriu */ }
+  };
   useEffect(() => {
     if (!aberto) return;
-    const olho = new MutationObserver(vestir);
+    const olho = new MutationObserver(() => vestir(false));
     olho.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     return () => olho.disconnect();
   }, [aberto]);
@@ -72,7 +78,7 @@ export default function ManuaisTab() {
             <span className="acn-ajuda">Atualizado em {diaBR(atual.atualizadoEm)}</span>
           </BarraVn>
         </div>}>
-        <iframe ref={quadro} className="acn-sol-manual" title={atual.titulo} src={enderecoDe(atual)} onLoad={vestir} />
+        <iframe ref={quadro} className="acn-sol-manual" title={atual.titulo} src={enderecoDe(atual)} onLoad={() => vestir()} />
       </TelaVn>
     );
   }
