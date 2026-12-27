@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   alertasDoContrato, erroDaLocacao, erroDoContrato, erroDoDia, formVazio, jaCadastradas, lerLeitura, lerSeries, mesSugerido, normalizarSerie,
   payloadDoContrato, radiosQuePodemSair, consertoCancelavel, consertoPronto, defeitosPreenchidos, erroDoDefeito, saldoDeAcessorios, situacaoDoContrato, situacaoDoRadio, type AcessorioLocacao,
-  contaDoPreco, erroDoValeDesde, lerCobrancas, mesBR,
+  contaDoPreco, erroDoValeDesde, lerCobrancas, mesBR, diasParaOFim, textoDoFim,
 } from '../../Locacao';
 import { textoDaNota } from '../../ContasAReceber';
+import { alvoDoAvisoDoCalendario, situacaoDoAvisoDoCalendario } from '../../CalendarioAviso';
 import { podeAbrirLocacao } from '../../utils/permissoes';
 
 const HOJE = '2026-12-26';
@@ -171,5 +172,28 @@ describe('cobrança mensal (L3)', () => {
   it('quem abre o contrato é quem tem o Telecom', () => {
     expect(podeAbrirLocacao({ perfil: 'Compras', abas_permitidas: ['financeiro'] })).toBe(false);
     expect(podeAbrirLocacao({ perfil: 'Compras', abas_permitidas: ['financeiro', 'telecom'] })).toBe(true);
+  });
+});
+
+describe('reajuste e fim do prazo (L4)', () => {
+  const c = (extra: Record<string, unknown> = {}) => ({ cancelado_em: null, encerrado_em: null, fim_previsto: null, tem_preco: true, ...extra });
+  it('o fim previsto avisa nos 30 dias antes; depois quem avisa é o "Prazo vencido"', () => {
+    expect(diasParaOFim({ fim_previsto: '2027-01-26' }, HOJE)).toBeNull();   // 31 dias
+    expect(diasParaOFim({ fim_previsto: '2027-01-25' }, HOJE)).toBe(30);
+    expect(diasParaOFim({ fim_previsto: HOJE }, HOJE)).toBe(0);
+    expect(diasParaOFim({ fim_previsto: '2026-12-25' }, HOJE)).toBeNull();
+    expect(diasParaOFim({ fim_previsto: null }, HOJE)).toBeNull();
+    expect([textoDoFim(0), textoDoFim(1), textoDoFim(15)]).toEqual(['Vence hoje', 'Vence amanhã', 'Vence em 15 dias']);
+  });
+  it('os selos vermelhos juntam o fim perto, o reajuste e o preço que falta', () => {
+    expect(alertasDoContrato(c({ fim_previsto: '2027-01-10', reajuste_em: '2027-01-05' }), HOJE)).toEqual(['Vence em 15 dias', 'Reajuste 05/01']);
+    expect(alertasDoContrato(c({ reajuste_em: '2027-01-05', encerrado_em: HOJE }), HOJE)).toEqual([]);
+  });
+  it('o aviso do painel é vermelho e abre o contrato', () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    expect(situacaoDoAvisoDoCalendario(`locacao_reajuste:${id}:2027-01-05`, HOJE)).toEqual({ texto: 'Reajuste em 10 dias', tom: 'erro' });
+    expect(situacaoDoAvisoDoCalendario(`locacao_fim:${id}#vencido:2026-12-20`, HOJE)).toEqual({ texto: 'Prazo vencido', tom: 'erro' });
+    expect(situacaoDoAvisoDoCalendario(`locacao_fim:${id}#30:${HOJE}`, HOJE)).toEqual({ texto: 'Prazo hoje', tom: 'erro' });
+    expect(alvoDoAvisoDoCalendario(`locacao_fim:${id}#30:2027-01-10`)).toBeNull();   // abre pelo endereço, não pelo recado antigo
   });
 });

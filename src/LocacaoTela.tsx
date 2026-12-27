@@ -3,7 +3,8 @@
 // Contratos em lista e detalhe (quem pede ação primeiro); Rádios em tabela ("onde está este rádio?"). Só grava pelas funções locacao_* (LocacaoDados.ts);
 // quem pode gravar e quem vê o preço vêm do banco (`pode_gravar`, `ver_valores`). Leitura que falha é faixa vermelha, nunca "nenhum rádio".
 // L2: troca e conserto abrem sozinhos a OS do Laboratório (sem cobrança), perda, achado e o histórico de cada rádio.
-// L3: o preço novo vale a partir de uma data, e o contrato mostra as cobranças que foram para as contas a receber. O reajuste (L4) vem depois.
+// L3: o preço novo vale a partir de uma data, e o contrato mostra as cobranças que foram para as contas a receber.
+// L4: reajuste a informar e fim do prazo perto, em vermelho; o índice combinado fica anotado no contrato.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Botao, Chips, Faixa, MenuAcoes, Selo, diaBR, type Familia, type ItemMenu } from './Interface';
@@ -20,7 +21,7 @@ import { OPCOES_DO_FILTRO_DE_EMPRESA, codigoDaEmpresa, filtroDeEmpresaValido, pa
 import {
   ROTULO_DO_CONTRATO, ROTULO_DO_PRECO, ROTULO_DO_RADIO, alertasDoContrato, dinheiroBR, erroDoContrato, erroDoDia, formDoContrato, formVazio, jaCadastradas, lerSeries,
   mesSugerido, normalizarSerie, payloadDoContrato, radiosQuePodemSair, saldoDeAcessorios, situacaoDoContrato, situacaoDoRadio,
-  consertoCancelavel, consertoPronto, defeitosPreenchidos, erroDoDefeito, erroDoValeDesde, mesBR,
+  consertoCancelavel, consertoPronto, defeitosPreenchidos, erroDoDefeito, erroDoValeDesde, mesBR, diasParaOFim, textoDoFim,
   type ContratoLocacao, type FormContrato, type HistoricoDoRadio, type LeituraDaLocacao, type MovimentoLocacao, type RadioLocacao, type SituacaoDoContrato, type SituacaoDoRadio,
 } from './Locacao';
 import { gravarConserto, gravarContrato, gravarMovimento, gravarRadio, lerHistoricoDoRadio, lerLocacao, type ResultadoDaGravacao } from './LocacaoDados';
@@ -127,6 +128,8 @@ export default function LocacaoTela() {
       <div data-teste="locacao-detalhe">
         <TituloVn selos={selos(c)} sub={`${c.cliente_nome} · ${c.empresa}`}>{c.numero}</TituloVn>
         {s === 'vencido' && <Faixa tom="erro">O prazo venceu em {diaBR(c.fim_previsto)}. O contrato continua valendo enquanto os rádios estiverem com o cliente: renove o fim previsto ou encerre.</Faixa>}
+        {vivo && c.reajuste_em && <Faixa tom="erro" acao={dados?.ver_valores ? <Botao pequeno onClick={() => setJanela({ tipo: 'preco', contrato: c })}>Informar o novo valor</Botao> : undefined}>Reajuste: o contrato faz aniversário em {diaBR(c.reajuste_em)}. Informe o novo valor e a partir de quando vale{c.indice_reajuste ? ` (índice combinado: ${c.indice_reajuste})` : ''}. Sem reajuste este ano, informe o mesmo valor, com o motivo.</Faixa>}
+        {s === 'vigente' && diasParaOFim(c, hoje) !== null && <Faixa tom="erro">{textoDoFim(diasParaOFim(c, hoje)!)} o prazo do contrato ({diaBR(c.fim_previsto)}). Renove o fim previsto em Editar, ou registre a volta e encerre.</Faixa>}
         {vivo && !c.tem_preco && <Faixa tom="erro">Contrato sem preço: não será cobrado. {dados?.ver_valores ? 'Informe o preço.' : 'Peça a quem tem "Ver valores" para informar.'}</Faixa>}
         {s === 'cancelado' && <Faixa tom="atencao">Contrato cancelado: {c.cancelado_motivo}</Faixa>}
         <AcoesVn fim={vivo && podeGravar && !c.movimentos && !c.acessorios_fora
@@ -148,6 +151,7 @@ export default function LocacaoTela() {
           { rotulo: 'Cobrança', valor: ROTULO_DO_PRECO[c.preco_modo] },
           { rotulo: 'Vencimento', valor: `dia ${c.dia_vencimento}` },
           { rotulo: 'Início', valor: diaBR(c.inicio) },
+          ...(c.indice_reajuste ? [{ rotulo: 'Índice de reajuste', valor: c.indice_reajuste }] : []),
           { rotulo: 'Fim previsto', valor: c.fim_previsto ? diaBR(c.fim_previsto) : 'sem prazo', tom: s === 'vencido' ? 'ruim' : undefined },
           { rotulo: c.encerrado_em ? 'Encerrado em' : 'Cobrar a partir de', valor: c.encerrado_em ? diaBR(c.encerrado_em) : c.cobrar_desde.slice(5, 7) + '/' + c.cobrar_desde.slice(0, 4) },
         ]} />
@@ -433,6 +437,7 @@ function JanelaDoContrato({ contrato, hoje, verValores, gravando, gravar, aoCria
           <Campo rotulo="Fim previsto (opcional)"><input className="acn-input" type="date" value={f.fim_previsto} onChange={e => mudar({ fim_previsto: e.target.value })} /></Campo>
           <Campo rotulo="Cobrar a partir de" ajuda="Meses anteriores não são cobrados."><input className="acn-input" type="month" value={f.cobrar_desde} onChange={e => { setMesMexido(true); mudar({ cobrar_desde: e.target.value }); }} /></Campo>
         </div>
+        <Campo rotulo="Índice de reajuste (opcional)" ajuda="O que foi combinado, para o aviso de um mês antes do aniversário. O valor novo é digitado por uma pessoa."><input className="acn-input" maxLength={40} placeholder="IPCA, IGP-M…" value={f.indice_reajuste} onChange={e => mudar({ indice_reajuste: e.target.value })} /></Campo>
         <Campo rotulo="Observação"><textarea className="acn-input" rows={2} value={f.observacao} onChange={e => mudar({ observacao: e.target.value })} /></Campo>
       </div>
     </JanelaVn>
@@ -443,7 +448,8 @@ function JanelaDoPreco({ contrato, hoje, gravando, gravar, fechar }: { contrato:
   const [valor, setValor] = useState(contrato.valor == null ? '' : String(contrato.valor));
   const [motivo, setMotivo] = useState('');
   const [modo, setModo] = useState(contrato.preco_modo);
-  const [desde, setDesde] = useState(hoje < contrato.inicio ? contrato.inicio : hoje);
+  // no reajuste, a data de partida é a do aniversário do contrato
+  const [desde, setDesde] = useState(contrato.reajuste_em || (hoje < contrato.inicio ? contrato.inicio : hoje));
   const salvar = async () => {
     if (!(Number(valor) > 0)) { mostrarAviso('Informe o valor (maior que zero).', 'atencao'); return; }
     if (contrato.tem_preco && motivo.trim().length < 5) { mostrarAviso('Escreva o motivo da mudança (5 letras ou mais).', 'atencao'); return; }

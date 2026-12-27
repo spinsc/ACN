@@ -75,6 +75,8 @@ const ROTULO_DA_FONTE: Record<string, string> = {
   contrato_pagamento: 'Pagamento de nota fiscal (ata ou contrato)',
   certificado_vencimento: 'Vencimento do certificado digital',
   financeiro_resumo: 'Contas do dia (Financeiro)',
+  locacao_reajuste: 'Reajuste de locação',
+  locacao_fim: 'Fim do prazo de locação',
 };
 
 export function rotuloDoAvisoDoCalendario(chave: string | null | undefined): string {
@@ -110,6 +112,13 @@ export function situacaoDoAvisoDoCalendario(chave: string | null | undefined, ho
   if (fonte === 'contrato_pagamento') return { texto: 'Pagamento atrasado', tom: 'erro' };
   // Comercial, Onda 4: a previsão da fábrica passou da data prometida ao cliente (a chave é `op_entrega:<op>#risco:<prometida>`)
   if (String(chave).includes('#risco:')) return { texto: 'Entrega em risco', tom: 'erro' };
+  // Locação (L4): reajuste e fim do prazo pedem ação desde o primeiro aviso: vermelho
+  if (fonte === 'locacao_reajuste' || fonte === 'locacao_fim') {
+    const d = diasAteODia(hoje, diaDoAvisoDoCalendario(chave));
+    const nome = fonte === 'locacao_fim' ? 'Prazo' : 'Reajuste';
+    if (d === null) return { texto: nome, tom: 'erro' };
+    return { texto: d < 0 ? (fonte === 'locacao_fim' ? 'Prazo vencido' : 'Reajuste atrasado') : d === 0 ? `${nome} hoje` : d === 1 ? `${nome} amanhã` : `${nome} em ${d} dias`, tom: 'erro' };
+  }
   if (fonte === 'pcp_espera') return { texto: 'OPs paradas', tom: 'erro' };   // PCP 1.5: só sai quando há OP parada acima da tolerância
   // Resumo do dia do Financeiro (24/12/2026): a chave diz se há conta vencida ou saldo que fica negativo ('alerta') ou só o que vence ('dia')
   if (fonte === 'financeiro_resumo') return String(chave).split(':')[1] === 'alerta' ? { texto: 'Vencidas ou saldo negativo', tom: 'erro' } : { texto: 'Contas a vencer', tom: 'atencao' };
@@ -129,6 +138,9 @@ export function abrirRegistroDoAviso(aviso: { contexto_id?: string | null; aba_d
   // Ponto (P3, 25/11/2026): o aviso de batida incompleta ou falta é de um DIA e de várias pessoas, não de um registro: leva à aba RH já na parte
   // "A tratar" do Relógio Ponto (o RHTab lê o pedido ao montar e o apaga).
   if (String(aviso.contexto_id || '').startsWith('ponto_dia:')) window.__acnDeepLink = { rhAba: 'ponto', pontoVisao: 'tratar' };
+  // Locação: o aviso de reajuste e o de fim do prazo abrem o contrato na aba Locação do Telecom
+  const locacao = /^locacao_(?:reajuste|fim):([0-9a-f-]{36})/i.exec(String(aviso.contexto_id || ''));
+  if (locacao) { abrirComoLink(`#/telecom/locacao?contrato=${locacao[1]}`); return true; }
   // O resumo do dia do Financeiro fala de várias contas: leva às Contas a pagar
   if (String(aviso.contexto_id || '').startsWith('financeiro_resumo:')) { abrirComoLink(montarEnderecoDaAba('financeiro', ['contas_a_pagar'])); return true; }
   const alvo = alvoDoAvisoDoCalendario(aviso.contexto_id);
