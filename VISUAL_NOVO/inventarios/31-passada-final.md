@@ -34,7 +34,7 @@ Clique fora: todas passam pela regra geral (`JanelaFecharFora.ts`): fecha se nad
 
 ## Segunda fatia: os estilos antigos sem uso
 
-Feita sobre `origin/main` 60e9bb52 (27/12/2026). **Nenhum arquivo de tela mudou**: só as folhas de estilo, uma ferramenta nova e dois testes.
+Feita sobre `origin/main` 60e9bb52 (27/12/2026). **Nenhum arquivo de tela mudou**: só as folhas de estilo, uma ferramenta nova e quatro arquivos de teste. Uma regra viva mudou: `.acn-vn-titulo-acoes` agora quebra de linha quando os botões do título não cabem.
 
 - **Saíram** 1.846 classes `acn-*` (3.309 seletores, 3.173 regras inteiras) de 16 folhas. A folha principal publicada caiu de 845 kB para 550 kB.
 - **Como se achou:** `ferramentas/visual_novo/estilos_sem_uso.cjs` (sem nada, só lista; `--tirar` tira; `--nomes` e `--montadas` mostram os nomes). Sai só o seletor que exige uma classe que não aparece em nenhum código nem pode ser montada em tempo de execução.
