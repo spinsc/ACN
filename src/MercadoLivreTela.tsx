@@ -1,6 +1,7 @@
 // A aba "Mercado Livre" (17/12/2026), no Financeiro e no Compras. O Compras registra a compra como sempre; aqui se vê o que falta de nota (a nota vem em nome do vendedor, então
 // ninguém a liga sozinho), e o Financeiro junta o que foi pago numa cobrança só para bater com a fatura. Regras em MercadoLivreRegras.ts, banco em supabase/sql/mercado_livre.sql.
-import React, { useCallback, useEffect, useState } from 'react';
+// 26/12/2026 (visual novo, etapa 20): Lista (cada cobrança é um grupo, com a compra ao lado) ou Tabela, como era.
+import { useCallback, useEffect, useState } from 'react';
 import { mdiRefresh, mdiLinkVariant, mdiUpload } from '@mdi/js';
 import { Botao, Faixa, Selo, Chips, hojeISO, diaBR } from './Interface';
 import { confirmar, mostrarAviso, pedirTexto } from './Feedback';
@@ -12,7 +13,7 @@ import { lerCartoes } from './CartoesDados';
 import { dinheiroBR, JanelaDoCartao, JanelaDoPagamento } from './CartoesPecas';
 import {
   FILTROS_DO_ML, situacaoDaNota, passaNoFiltroDoMl, combinaComABusca, resumoDoMl, totalDasCompras, motivoQueNaoMarca, erroDaJuncao, emBlocos, erroDoMotivoSemNota, avisoDoTitulo,
-  type CompraML, type Candidata, type NotaDaCompra,
+  type BlocoDoMl, type CompraML, type Candidata, type NotaDaCompra,
 } from './MercadoLivreRegras';
 import { lerMercadoLivre, juntarCompras, desfazerCobranca, gravarSemNota, ligarNotaDaCompra, desligarNotaDaCompra, lerCandidatasDaCompra } from './MercadoLivreDados';
 import { abrirPedidoNoCompras } from './FormacaoOrdensCompra';
@@ -22,8 +23,14 @@ import { guardarEntradas } from './FiscalEntradaDados';
 import { lerEmitentes } from './FiscalDados';
 import { lerPdf, anexarPdfs } from './FiscalPdfDados';
 import type { PdfLido } from './FiscalPdf';
+import { AcoesVn, BarraVn, BuscaVn, CartaoVn, DadosVn, LinhaVn, TituloVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { useListaOuTabela } from './VisualNovoUso';
+import { AbaFis } from './FiscalPecasVn';
 import type { UsuarioLogado } from './UsuarioLogado';
+import './contasapagar.css';
 import './cartoes.css';
+import './visual-novo-financeiro.css';
 import './mercadolivre.css';
 
 const nomeDaCompra = (c: CompraML) => c.numero_pedido || c.descricao || c.fornecedor || 'compra';
@@ -42,6 +49,9 @@ export default function MercadoLivreTela({ currentUser, tela }: { currentUser: U
   const [erroCartoes, setErroCartoes] = useState('');
   const [empresa, setEmpresa] = useFiltroNoEndereco({ tela, aba: 'mercado_livre', chave: 'empresa', padrao: 'todas', validar: filtroDeEmpresaValido });
   const [filtro, setFiltro] = useFiltroNoEndereco({ tela, aba: 'mercado_livre', chave: 'mostrar', padrao: 'todas', validar: v => FILTROS_DO_ML.some(f => f.id === v) });
+  const [visao, troca] = useListaOuTabela(tela, 'mercado_livre');
+  const naLista = visao === 'lista';
+  const [escolhida, setEscolhida] = useState<string | null>(null);
   const financeiro = podeJuntarNoMercadoLivre(currentUser);
   const paga = podeInformarPagamento(currentUser);
 
@@ -102,15 +112,34 @@ export default function MercadoLivreTela({ currentUser, tela }: { currentUser: U
     await agir(async () => (await gravarSemNota(c.compra, null, currentUser)).erro);
   };
 
-  const linha = (c: CompraML) => {
-    const situacao = situacaoDaNota(c);
+  // ── as peças que a Lista e a Tabela dividem: as mesmas condições nas duas
+  const caixaDe = (c: CompraML) => {
     const porque = motivoQueNaoMarca(c);
-    return (
+    return !c.cobranca && <input type="checkbox" aria-label={`Marcar ${nomeDaCompra(c)}`} title={porque} disabled={!!porque} checked={!porque && marcadas.includes(c.compra)}
+      onChange={e => setMarcadas(v => (e.target.checked ? [...v, c.compra] : v.filter(x => x !== c.compra)))} />;
+  };
+  const naoInformada = <Selo familia="erro" ponto={false}>não informada</Selo>;
+  const doCartao = (c: CompraML) => `${c.cartao} · ${c.parcelas}x${c.fatura_mes ? ` · fatura de ${nomeDoMes(c.fatura_mes)}` : ''}`;
+  const daEmpresa = (c: CompraML) => `${c.empresa}${c.empresa_compra && c.empresa_compra !== c.empresa ? ` pagou pela ${c.empresa_compra}` : ''}`;
+  const seloDaNota = (c: CompraML) => {
+    const s = situacaoDaNota(c);
+    return s === 'estorno' ? <Selo familia="ok" ponto={false}>Estorno</Selo> : s === 'sem_nota' ? <Selo familia="erro">Sem nota</Selo> : s === 'justificada' ? <Selo familia="neutro" ponto={false}>Sem nota, justificada</Selo> : null;
+  };
+  const justificativa = (c: CompraML) => (situacaoDaNota(c) === 'justificada' && c.sem_nota ? `${c.sem_nota.motivo}${c.sem_nota.por ? ` · ${c.sem_nota.por}` : ''}` : '');
+  const botoesDe = (c: CompraML, pequeno: boolean) => {
+    const situacao = situacaoDaNota(c);
+    return (<>
+      {!c.estorno && <Botao pequeno={pequeno} icone={mdiLinkVariant} variante={situacao === 'sem_nota' ? 'primario' : 'secundario'} onClick={() => setDaNota(c.compra)}>Nota</Botao>}
+      {situacao === 'sem_nota' && <Botao pequeno={pequeno} onClick={() => void semNota(c)} disabled={ocupado}>Sem nota…</Botao>}
+      {situacao === 'justificada' && <Botao pequeno={pequeno} variante={pequeno ? 'discreto' : 'secundario'} onClick={() => void tirarMotivo(c)} disabled={ocupado}>Tirar o motivo</Botao>}
+      {!c.forma && paga && <Botao pequeno={pequeno} onClick={() => setDoPagamento(c)}>Informar pagamento</Botao>}
+    </>);
+  };
+  const desfazerDe = (id: string) => financeiro && <Botao pequeno variante="discreto" onClick={() => void desfazer(id)} disabled={ocupado}>Desfazer</Botao>;
+
+  const linha = (c: CompraML) => (
       <tr key={c.compra} data-compra={c.compra}>
-        {financeiro && (
-          <td>{!c.cobranca && <input type="checkbox" aria-label={`Marcar ${nomeDaCompra(c)}`} title={porque} disabled={!!porque} checked={!porque && marcadas.includes(c.compra)}
-            onChange={e => setMarcadas(v => (e.target.checked ? [...v, c.compra] : v.filter(x => x !== c.compra)))} />}</td>
-        )}
+        {financeiro && <td>{caixaDe(c)}</td>}
         <td>{c.dia ? diaBR(c.dia) : '—'}</td>
         <td>
           {c.pedido_id ? <button type="button" className="acn-ml-link" onClick={() => abrirPedidoNoCompras(c.pedido_id)}>{c.numero_pedido || 'pedido'}</button> : <strong>à mão</strong>}
@@ -118,28 +147,18 @@ export default function MercadoLivreTela({ currentUser, tela }: { currentUser: U
           {c.comprador && <div className="acn-fraco">{c.comprador}</div>}
         </td>
         <td>
-          {c.forma ? <>{rotuloDaForma(c.forma)}{c.forma === 'credito' && <div className="acn-fraco">{c.cartao} · {c.parcelas}x{c.fatura_mes && ` · fatura de ${nomeDoMes(c.fatura_mes)}`}</div>}</>
-            : <Selo familia="erro" ponto={false}>não informada</Selo>}
-          {c.empresa && <div className="acn-fraco">{c.empresa}{c.empresa_compra && c.empresa_compra !== c.empresa ? ` pagou pela ${c.empresa_compra}` : ''}</div>}
+          {c.forma ? <>{rotuloDaForma(c.forma)}{c.forma === 'credito' && <div className="acn-fraco">{doCartao(c)}</div>}</> : naoInformada}
+          {c.empresa && <div className="acn-fraco">{daEmpresa(c)}</div>}
         </td>
         {verValores && <td className="acn-fcad-num">{dinheiroBR(c.valor)}</td>}
         <td>
-          {situacao === 'estorno' && <Selo familia="ok" ponto={false}>Estorno</Selo>}
-          {situacao === 'sem_nota' && <Selo familia="erro">Sem nota</Selo>}
-          {situacao === 'justificada' && c.sem_nota && <><Selo familia="neutro" ponto={false}>Sem nota, justificada</Selo><div className="acn-fraco">{c.sem_nota.motivo}{c.sem_nota.por && ` · ${c.sem_nota.por}`}</div></>}
+          {seloDaNota(c)}
+          {justificativa(c) && <div className="acn-fraco">{justificativa(c)}</div>}
           {c.notas.map(n => <ResumoDaNota key={n.chave} c={c} n={n} verValores={verValores} />)}
         </td>
-        <td>
-          <div className="acn-ml-acoes">
-            {!c.estorno && <Botao pequeno icone={mdiLinkVariant} variante={situacao === 'sem_nota' ? 'primario' : 'secundario'} onClick={() => setDaNota(c.compra)}>Nota</Botao>}
-            {situacao === 'sem_nota' && <Botao pequeno onClick={() => void semNota(c)} disabled={ocupado}>Sem nota…</Botao>}
-            {situacao === 'justificada' && <Botao pequeno variante="discreto" onClick={() => void tirarMotivo(c)} disabled={ocupado}>Tirar o motivo</Botao>}
-            {!c.forma && paga && <Botao pequeno onClick={() => setDoPagamento(c)}>Informar pagamento</Botao>}
-          </div>
-        </td>
+        <td><div className="acn-ml-acoes">{botoesDe(c, true)}</div></td>
       </tr>
-    );
-  };
+  );
   const tabela = (itens: CompraML[]) => (
     <div className="acn-rolagem">
       <table className="acn-tabela acn-densa">
@@ -152,10 +171,79 @@ export default function MercadoLivreTela({ currentUser, tela }: { currentUser: U
   const juntadas = blocos.filter(b => b.cobranca);
   const soltas = blocos.filter(b => !b.cobranca).flatMap(b => b.compras);
   const daJanela = tudo.find(c => c.compra === daNota) || null;
+  const nomeDaCobranca = (b: BlocoDoMl) => `Cobrança ${b.cobranca!.identificacao || 'sem identificação'}`;
+  const comoFoiPaga = (b: BlocoDoMl) => `${b.compras.length} compras · ${rotuloDaForma(b.compras[0].forma)}${b.compras[0].cartao ? ` · ${b.compras[0].cartao} · ${b.compras[0].parcelas}x` : ''}`;
+
+  const nada = (<>
+    {compras === null && !erro && <p className="acn-fcad-dica">Lendo as compras…</p>}
+    {compras && !vistas.length && <p className="acn-fcad-dica">{tudo.length ? 'Nada neste filtro.' : 'Nenhuma compra do Mercado Livre desde 01/12/2026.'}</p>}
+  </>);
+  const dica = <p className="acn-fcad-dica">A nota do Mercado Livre vem em nome do vendedor, então ela não se liga sozinha: ligue aqui. Compra no cartão com a nota ligada sai das Contas a pagar.</p>;
+  const totais = verValores && empresa === 'todas' && tudo.length > 0 && (
+    <p className="acn-cart-previa" data-teste="totais-por-empresa">
+      Total comprado: <strong>{dinheiroBR(totalDasCompras(tudo))}</strong>
+      {CODIGOS_DE_EMPRESA.map(e => ` · ${e} ${dinheiroBR(totalDasCompras(separadas.porEmpresa[e]))}`)}
+      {separadas.semEmpresa.length > 0 && ` · sem empresa ${dinheiroBR(totalDasCompras(separadas.semEmpresa))}`}
+    </p>
+  );
+  const barraDeJuntar = financeiro && marcadasAgora.length > 0 && (
+    <div className="acn-cap-selecao" data-teste="barra-juntar">
+      <span><strong>{marcadasAgora.length} marcada(s)</strong>{verValores && totalMarcado != null && ` · ${dinheiroBR(totalMarcado)}`}</span>
+      <Botao pequeno variante="primario" onClick={() => void juntar()} disabled={ocupado || marcadasAgora.length < 2}>Juntar numa cobrança</Botao>
+      <Botao pequeno variante="discreto" onClick={() => setMarcadas([])}>Desmarcar</Botao>
+    </div>
+  );
+
+  // ── a compra ao lado da Lista, sempre com o dado de agora
+  const ficha = (vista: CompraML) => {
+    const c = tudo.find(x => x.compra === vista.compra) || vista;
+    const bloco = c.cobranca ? emBlocos([c], tudo)[0] : null;
+    return (
+      <div className="acn-cap-ficha acn-fin-corpo" data-compra-aberta={c.compra}>
+        <TituloVn selos={<>{seloDaNota(c)}{!c.forma && <Selo familia="erro" ponto={false}>pagamento não informado</Selo>}</>} sub={c.tipo === 'gasto' ? 'gasto lançado à mão' : c.fornecedor}>
+          {c.pedido_id ? c.numero_pedido || 'pedido' : c.descricao || 'à mão'}
+        </TituloVn>
+        <DadosVn dados={[...(verValores ? [{ rotulo: 'Valor', valor: dinheiroBR(c.valor) }] : []), { rotulo: 'Dia', valor: c.dia ? diaBR(c.dia) : '—' }, { rotulo: 'Pagamento', valor: c.forma ? rotuloDaForma(c.forma) : naoInformada }]} />
+        <AcoesVn fim={c.pedido_id && <Botao onClick={() => abrirPedidoNoCompras(c.pedido_id)}>Abrir o pedido</Botao>}>{botoesDe(c, false)}</AcoesVn>
+        <CartaoVn titulo="A compra">
+          {c.forma === 'credito' && <LinhaVn nome="Cartão">{doCartao(c)}</LinhaVn>}
+          {c.empresa && <LinhaVn nome="Empresa">{daEmpresa(c)}</LinhaVn>}
+          {c.comprador && <LinhaVn nome="Quem comprou">{c.comprador}</LinhaVn>}
+          {c.tipo !== 'gasto' && c.descricao && <LinhaVn nome="Material">{c.descricao}</LinhaVn>}
+        </CartaoVn>
+        {(c.notas.length > 0 || justificativa(c)) && (
+          <CartaoVn titulo="A nota do vendedor">
+            {justificativa(c) && <p className="acn-pgv-texto">{justificativa(c)}</p>}
+            {c.notas.map(n => <ResumoDaNota key={n.chave} c={c} n={n} verValores={verValores} />)}
+          </CartaoVn>
+        )}
+        {bloco && (
+          <CartaoVn titulo={nomeDaCobranca(bloco)} extra={desfazerDe(bloco.cobranca!.id)}>
+            <div data-cobranca={bloco.cobranca!.id}>
+              <p className="acn-cart-previa">{comoFoiPaga(bloco)}</p>
+              {bloco.compras.map(x => <LinhaVn key={x.compra} nome={nomeDaCompra(x)}>{verValores ? dinheiroBR(x.valor) : x.dia ? diaBR(x.dia) : '—'}</LinhaVn>)}
+              {verValores && bloco.total != null && <LinhaVn nome={<strong>Total</strong>}><strong>{dinheiroBR(bloco.total)}</strong></LinhaVn>}
+            </div>
+          </CartaoVn>
+        )}
+      </div>
+    );
+  };
+  const gruposDaLista = [...juntadas.map(b => ({ id: b.chave, rotulo: `${nomeDaCobranca(b)}${verValores && b.total != null ? ` (${dinheiroBR(b.total)})` : ''}` })), { id: 'soltas', rotulo: juntadas.length ? 'As outras compras' : 'Compras' }];
 
   return (
-    <div className="acn-ml">
-      <p className="acn-cart-previa">A nota do Mercado Livre vem em nome do vendedor, então ela não se liga sozinha: ligue aqui. Compra no cartão com a nota ligada sai das Contas a pagar.</p>
+    <AbaFis className="acn-cap-aba acn-ml" rola={!naLista} aberta={!!escolhida} barra={(
+      <BarraVn direita={<>
+        <Botao pequeno icone={mdiRefresh} onClick={() => void ler()} disabled={lendo}>{lendo ? 'Lendo…' : 'Atualizar'}</Botao>
+        {troca}
+      </>}>
+        <BuscaVn valor={busca} onChange={setBusca} aria-label="Buscar" dica="Pedido, vendedor, nota…" />
+        <select className="acn-input" aria-label="Empresa" value={empresa} onChange={e => setEmpresa(e.target.value)}>
+          {OPCOES_DO_FILTRO_DE_EMPRESA.map(o => <option key={o.id} value={o.id}>{o.id === 'todas' ? 'Todas as empresas' : o.rotulo}</option>)}
+        </select>
+        <Chips rotulo="Mostrar" ativo={filtro} onChange={setFiltro} itens={FILTROS_DO_ML.map(f => ({ id: f.id, rotulo: f.rotulo, contagem: todas.filter(c => passaNoFiltroDoMl(c, f.id)).length }))} />
+      </BarraVn>
+    )} faixas={<>
       {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => void ler()}>Tentar de novo</Botao>}>Não foi possível ler as compras do Mercado Livre: {erro}</Faixa>}
       {compras && resumo.semNota > 0 && (
         <Faixa tom="erro" acao={filtro !== 'sem_nota' ? <Botao pequeno onClick={() => setFiltro('sem_nota')}>Ver</Botao> : undefined}>
@@ -163,43 +251,34 @@ export default function MercadoLivreTela({ currentUser, tela }: { currentUser: U
         </Faixa>
       )}
       {erroCartoes && <Faixa tom="erro">Não foi possível ler os cartões: {erroCartoes}</Faixa>}
-      <div className="acn-cart-barra">
-        <select className="acn-input acn-ml-empresa" aria-label="Empresa" value={empresa} onChange={e => setEmpresa(e.target.value)}>
-          {OPCOES_DO_FILTRO_DE_EMPRESA.map(o => <option key={o.id} value={o.id}>{o.id === 'todas' ? 'Todas as empresas' : o.rotulo}</option>)}
-        </select>
-        <Chips rotulo="Mostrar" ativo={filtro} onChange={setFiltro} itens={FILTROS_DO_ML.map(f => ({ id: f.id, rotulo: f.rotulo, contagem: todas.filter(c => passaNoFiltroDoMl(c, f.id)).length }))} />
-        <input className="acn-input acn-ml-busca" type="search" placeholder="Pedido, vendedor, nota…" aria-label="Buscar" value={busca} onChange={e => setBusca(e.target.value)} />
-        <Botao pequeno icone={mdiRefresh} onClick={() => void ler()} disabled={lendo}>{lendo ? 'Lendo…' : 'Atualizar'}</Botao>
-      </div>
-      {verValores && empresa === 'todas' && tudo.length > 0 && (
-        <p className="acn-cart-previa" data-teste="totais-por-empresa">
-          Total comprado: <strong>{dinheiroBR(totalDasCompras(tudo))}</strong>
-          {CODIGOS_DE_EMPRESA.map(e => ` · ${e} ${dinheiroBR(totalDasCompras(separadas.porEmpresa[e]))}`)}
-          {separadas.semEmpresa.length > 0 && ` · sem empresa ${dinheiroBR(totalDasCompras(separadas.semEmpresa))}`}
-        </p>
-      )}
-      {financeiro && marcadasAgora.length > 0 && (
-        <div className="acn-ml-barra" data-teste="barra-juntar">
-          <span><strong>{marcadasAgora.length} marcada(s)</strong>{verValores && totalMarcado != null && ` · ${dinheiroBR(totalMarcado)}`}</span>
-          <Botao pequeno variante="primario" onClick={() => void juntar()} disabled={ocupado || marcadasAgora.length < 2}>Juntar numa cobrança</Botao>
-          <Botao pequeno variante="discreto" onClick={() => setMarcadas([])}>Desmarcar</Botao>
+    </>}>
+      {naLista ? (<>
+        <ListaDetalhe<CompraML> itens={[...juntadas.flatMap(b => b.compras), ...soltas]} chave={c => c.compra} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de compras"
+          ferramentas={totais || undefined} grupos={gruposDaLista} grupoDe={c => (c.cobranca ? 'cob:' + c.cobranca.id : 'soltas')}
+          ladoDaLinha={c => financeiro && !c.cobranca && <label className="acn-fis-marcar">{caixaDe(c)}</label>}
+          linha={c => <ItemVn codigo={c.pedido_id ? c.numero_pedido || 'pedido' : 'à mão'} selo={seloDaNota(c) || (c.notas.length ? <Selo familia="ok" ponto={false}>Com nota</Selo> : null)} titulo={c.tipo === 'gasto' ? c.descricao : c.descricao || c.fornecedor}
+            sub={`${c.dia ? diaBR(c.dia) : 'sem data'}${c.empresa ? ` · ${c.empresa}` : ''}`}
+            extra={<span className="acn-cap-item">{verValores && <strong className="acn-num">{dinheiroBR(c.valor)}</strong>}{c.forma ? <span>{rotuloDaForma(c.forma)}</span> : naoInformada}</span>} />}
+          aviso={nada} detalhe={ficha}
+          semEscolha={<div className="acn-pcp-inicio acn-cap-inicio"><p>Escolha uma compra para ver a nota e o pagamento dela.</p>{dica}</div>} />
+        {barraDeJuntar}
+      </>) : (
+        <div className="acn-cap">
+          {dica}{totais}{barraDeJuntar}{nada}
+          {juntadas.map(b => (
+            <div className="acn-ml-cobranca" key={b.chave} data-cobranca={b.cobranca!.id}>
+              <h3>
+                {nomeDaCobranca(b)}
+                <span className="acn-cart-previa">{comoFoiPaga(b)}</span>
+                {verValores && b.total != null && <span>total {dinheiroBR(b.total)}</span>}
+                {desfazerDe(b.cobranca!.id)}
+              </h3>
+              {tabela(b.compras)}
+            </div>
+          ))}
+          {soltas.length > 0 && tabela(soltas)}
         </div>
       )}
-      {compras === null && !erro && <p className="acn-fcad-dica">Lendo as compras…</p>}
-      {compras && !vistas.length && <p className="acn-fcad-dica">{tudo.length ? 'Nada neste filtro.' : 'Nenhuma compra do Mercado Livre desde 01/12/2026.'}</p>}
-
-      {juntadas.map(b => (
-        <div className="acn-ml-cobranca" key={b.chave} data-cobranca={b.cobranca!.id}>
-          <h3>
-            Cobrança {b.cobranca!.identificacao || 'sem identificação'}
-            <span className="acn-cart-previa">{b.compras.length} compras · {rotuloDaForma(b.compras[0].forma)}{b.compras[0].cartao && ` · ${b.compras[0].cartao} · ${b.compras[0].parcelas}x`}</span>
-            {verValores && b.total != null && <span>total {dinheiroBR(b.total)}</span>}
-            {financeiro && <Botao pequeno variante="discreto" onClick={() => void desfazer(b.cobranca!.id)} disabled={ocupado}>Desfazer</Botao>}
-          </h3>
-          {tabela(b.compras)}
-        </div>
-      ))}
-      {soltas.length > 0 && tabela(soltas)}
 
       {daJanela && <JanelaDaNota c={daJanela} verValores={verValores} currentUser={currentUser} onClose={() => setDaNota('')} aoMudar={ler} />}
       {doPagamento && (
@@ -207,7 +286,7 @@ export default function MercadoLivreTela({ currentUser, tela }: { currentUser: U
           empresaDaCompra={doPagamento.empresa_compra || null} valorSugerido={doPagamento.valor == null ? '' : String(doPagamento.valor)} cartoes={cartoes} currentUser={currentUser}
           onClose={() => setDoPagamento(null)} aoSalvar={() => { setDoPagamento(null); void ler(); }} />
       )}
-    </div>
+    </AbaFis>
   );
 }
 

@@ -103,7 +103,7 @@ export function ConferenciaComOSat({ moldura, notasGuardadas, erroDasGuardadas, 
   };
 
   return (
-    <AbaFis className="acn-fis-entrada" visoes={moldura.visoes} embutida={moldura.embutida} rola faixas={moldura.avisos}>
+    <AbaFis className="acn-fis-entrada" visoes={moldura.visoes} rola faixas={moldura.avisos}>
       <div className="acn-ajuda">Solte aqui a <strong>planilha que o SAT gera</strong> com as notas emitidas contra a empresa (consulta de documentos fiscais, botão do Excel, um CNPJ por vez). A tela cruza a relação com os XMLs guardados
         e mostra <strong>o que está na Fazenda e ainda não tem XML</strong>. A planilha é lida neste computador: nada dela é gravado nem enviado. Ela não substitui o XML, que é o que traz os itens e as parcelas.</div>
 

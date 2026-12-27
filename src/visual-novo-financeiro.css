@@ -300,3 +300,19 @@ html body .acn-kbt .acn-set-bt.acn-b-primario .acn-set-n:not(#acn) { background:
 :is(.acn-kbt, .acn-fpd) .acn-pcp-topo .acn-ajuda { margin: 0; }
 .acn-kbt-card .acn-adp-linhas > .acn-tag { justify-self: start; }
 html body .acn-finv .acn-kbt .acn-pcp-topo select.acn-input:not(#acn) { flex: 0 0 auto; min-width: 190px; max-width: 240px; }
+
+/* ── Cartões e Mercado Livre (sexta fatia, 26/12/2026; o Mercado Livre aparece também no Compras) ── */
+.acn-cart-tabela, .acn-ml > .acn-vn-conteudo > .acn-cap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+.acn-cart-tabela > *, .acn-ml > .acn-vn-conteudo > .acn-cap > * { min-width: 0; margin: 0; }
+.acn-vn .acn-cart-tabela .acn-cart-fatura { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 16px; border: 1px solid var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
+.acn-vn .acn-cart-fatura h3 { margin: 0; font-size: 16px; color: var(--acn-vn-tinta); }
+.acn-cart-itens { list-style: none; margin: 0; padding: 0; }
+.acn-cart-itens > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--acn-vn-linha-2); font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-cart-itens > li:last-child { border-bottom: 0; padding-bottom: 0; }
+.acn-cart-item-quem { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.acn-cart-item-quem > small { font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-cart-item-quem > .acn-pgv-selos:not(:has(*)) { display: none; }
+.acn-cart-item-acoes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+html body .acn-finv :is(.acn-cart, .acn-ml) .acn-pcp-topo select.acn-input:not(#acn) { max-width: 230px; }
+.acn-ml .acn-vn-linha strong { color: var(--acn-vn-tinta); }
+@media (max-width: 639.98px) { html body .acn-finv :is(.acn-cart, .acn-ml) .acn-pcp-topo select.acn-input:not(#acn) { max-width: none; } }

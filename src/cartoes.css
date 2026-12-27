@@ -12,3 +12,16 @@ html body .acn-cart-pag > label.acn-cart-marca { display: flex; align-items: cen
 .acn-cart-barra > select { width: auto; max-width: 100%; }
 .acn-cart-fatura { margin-bottom: 16px; }
 .acn-cart-fatura h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 6px; font-size: 14px; }
+
+/* visual novo (etapa 20, 26/12/2026): os mesmos campos e linhas nas janelas de Cartões, do Mercado Livre, da compra e do título */
+.acn-vn .acn-cart-pag { gap: 12px; margin: 0; }
+.acn-vn .acn-cart-pag > label { gap: 4px; font-size: 13px; font-weight: 700; color: var(--acn-vn-texto); }
+html body .acn-vn .acn-cart-pag > label :is(select, input:not([type=checkbox])):not(#acn) { min-height: 40px; height: auto; }
+.acn-vn .acn-cart-pag > label.acn-cart-marca { min-height: 40px; font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-vn :is(.acn-cart-marca input[type=checkbox], .acn-cart-linha input[type=radio]) { flex: 0 0 auto; width: 18px; height: 18px; accent-color: var(--acn-vn-acao); }
+.acn-vn .acn-cart-forn { margin: 4px 0 0; font-size: 15px; color: var(--acn-vn-tinta); }
+.acn-vn .acn-cart-previa { font-size: 13px; font-weight: 400; color: var(--acn-vn-apagado); }
+.acn-vn .acn-cart-previa strong { color: var(--acn-vn-tinta); }
+.acn-vn .acn-cart-linha { min-height: 40px; padding: 8px 0; border-color: var(--acn-vn-linha-2); font-size: 14px; color: var(--acn-vn-texto); }
+.acn-vn .acn-cart-linha > span:not([class]) { flex: 1 1 260px; }
+.acn-vn .acn-cart-barra { margin: 0; }

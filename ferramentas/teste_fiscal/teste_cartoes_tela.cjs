@@ -119,14 +119,14 @@ async function cenaFinanceiro() {
     confere('o cartão da DETECH pagando compra da ACN entra em "Acertar entre as duas empresas"', /DETECH pagou pela ACN/.test(acerto) && /PC-9911/.test(acerto), acerto);
     await foto(page, 'cartoes-faturas');
 
-    await clicar(page, '.acn-cart-barra', 'DETECH'); await espera(500);
+    await clicar(page, '.acn-pcp-topo', 'DETECH'); await espera(500);
     t = await texto(page, '.acn-cart');
     const hash = await page.evaluate(() => location.hash);
     confere('o filtro DETECH vai ao endereço e mostra só o cartão dela', /empresa=DETECH/.test(hash) && /Outro Inventado/.test(t) && !/Compras Inventado \(/.test(t.split('Acertar')[0]), hash + ' | ' + t.slice(0, 300));
-    await clicar(page, '.acn-cart-barra', 'Todas'); await espera(400);
+    await clicar(page, '.acn-pcp-topo', 'Todas'); await espera(400);
 
     // cadastro
-    await clicar(page, '.acn-cart-barra', 'Cartões cadastrados');
+    await clicar(page, '.acn-pcp-topo', 'Cartões cadastrados');
     await page.waitForSelector('.modal-box', { timeout: 10000 });
     await campo(page, '.modal-box', 'Empresa', 'ACN');
     await campo(page, '.modal-box', 'Nome do cartão', 'Novo Inventado');
@@ -168,7 +168,7 @@ async function cenaFinanceiro() {
     await foto(page, 'cartoes-fechada');
 
     // gasto avulso
-    await clicar(page, '.acn-cart-barra', 'Lançar gasto no cartão');
+    await clicar(page, '.acn-pcp-topo', 'Lançar gasto no cartão');
     await page.waitForSelector('.modal-box', { timeout: 10000 });
     const antesDoSalvar = rpcs(gravacoes, 'compra_pagamento_gravar').length;
     await clicar(page, '.modal-box .acn-modal-rodape', 'Salvar'); await espera(300);
@@ -199,7 +199,7 @@ async function cenaFinanceiro() {
     confere('o que veio de um pedido não se tira por ali', doPedido === 'pelo pedido', doPedido);
 
     modo = 'erro';
-    await clicar(page, '.acn-cart-barra', 'Atualizar'); await espera(1500);
+    await clicar(page, '.acn-pcp-topo', 'Atualizar'); await espera(1500);
     t = await texto(page, '.acn-cart');
     confere('leitura recusada vira faixa vermelha, sem dizer que não há nada', /Não foi possível ler os cartões/.test(t) && !/Nada lançado/.test(t), t.slice(0, 300));
     modo = 'normal';

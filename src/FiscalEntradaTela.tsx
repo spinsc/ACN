@@ -225,10 +225,8 @@ export default function FiscalEntradaTela({ currentUser, tela = 'financeiro' }: 
   // 09/12/2026 (E4): "Produtos" liga o que as notas trazem ao nosso cadastro de itens
   // 09/12/2026 (E7): "Pedidos" cruza cada nota com o pedido de compra e o recebimento (valor dentro ou fora da tolerância)
   const [visao, setVisao] = useState<Visao>('notas');
-  const embutida = tela === 'financeiro';
   const [escolhida, setEscolhida] = useState<string | null>(null);   // o que está ao lado da lista de notas
-  const [verDaTela, troca] = useListaOuTabela(tela, 'entrada');
-  const ver = embutida ? 'tabela' : verDaTela;
+  const [ver, troca] = useListaOuTabela(tela, 'entrada');
   const [fretes, setFretes] = useState<FretesGuardados | null>(null);
   const [cadastros, setCadastros] = useState<FornecedorCompras[]>([]);
   const [erroCadastros, setErroCadastros] = useState<string | null>(null);
@@ -628,7 +626,7 @@ export default function FiscalEntradaTela({ currentUser, tela = 'financeiro' }: 
   };
 
   const moldura: MolduraFis = {
-    ver, troca, embutida, avisos: !recebe && (avisoDasEmpresas || (visao === 'fornecedores' && guardadas?.erros.notas)) ? <>{avisoDasEmpresas}{visao === 'fornecedores' && guardadas?.erros.notas && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as notas guardadas ({guardadas.erros.notas}): a lista de fornecedores está incompleta.</Faixa>}</> : null,
+    ver, troca, avisos: !recebe && (avisoDasEmpresas || (visao === 'fornecedores' && guardadas?.erros.notas)) ? <>{avisoDasEmpresas}{visao === 'fornecedores' && guardadas?.erros.notas && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as notas guardadas ({guardadas.erros.notas}): a lista de fornecedores está incompleta.</Faixa>}</> : null,
     visoes: (
       <VisoesFis rotulo="O que ver" ativo={visao} onChange={v => { setEscolhida(null); setVisao(v as Visao); }} itens={[
         { id: 'notas', rotulo: 'Notas' },
@@ -667,7 +665,7 @@ export default function FiscalEntradaTela({ currentUser, tela = 'financeiro' }: 
       </>}
       <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
       <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
-      {!embutida && troca}
+      {troca}
     </>}>
       <BuscaVn valor={filtro.busca} onChange={v => set({ busca: v })} aria-label="Buscar nota" dica="Número, fornecedor, CNPJ, chave…" />
       <select className="acn-input acn-select-mini" value={filtro.empresa} onChange={e => set({ empresa: e.target.value })} aria-label="Empresa"><option value="todas">Todas as empresas</option>{empresasDaLista.map(x => <option key={x}>{x}</option>)}</select>
@@ -690,7 +688,7 @@ export default function FiscalEntradaTela({ currentUser, tela = 'financeiro' }: 
   const limite = filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando as primeiras {LIMITE_NA_TELA} de {filtradas.length} notas. Use a busca ou os filtros; a planilha leva todas.</Faixa>;
 
   const asNotas = (
-    <AbaFis className="acn-fis-entrada" visoes={moldura.visoes} embutida={embutida} rola={!naLista} aberta={!!escolhida} barra={naLista ? barra : undefined} faixas={naLista ? <>{recebimento.avisos}{recadosDaLista}</> : emLista && recebimento.avisos}>
+    <AbaFis className="acn-fis-entrada" visoes={moldura.visoes} rola={!naLista} aberta={!!escolhida} barra={naLista ? barra : undefined} faixas={naLista ? <>{recebimento.avisos}{recadosDaLista}</> : emLista && recebimento.avisos}>
       {naLista ? (
         <ListaDetalhe<NotaDoBanco | typeof RECEBER> itens={[...(recebimento.tem ? [RECEBER] as const : []), ...filtradas.slice(0, LIMITE_NA_TELA)]} chave={n => (n === RECEBER ? n : n.chave)} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de notas"
           linha={x => { if (x === RECEBER) return recebimento.linha; const n = x, sit = situacaoDaEntrada(n as never, canceladas); return (

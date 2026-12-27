@@ -9,3 +9,11 @@ html body .acn-ml-empresa:not(#acn) { width: auto; max-width: 100%; }
 .acn-ml-alerta { color: var(--acn-bad); font-size: 12px; font-weight: 600; }
 html body .acn-ml-link:not(#acn) { background: none; border: 0; padding: 0; color: var(--acn-brand); font-weight: 700; cursor: pointer; text-decoration: underline; min-height: 0; }
 .acn-ml-arquivo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 8px; }
+
+/* visual novo (etapa 20, 26/12/2026) */
+.acn-vn .acn-ml-cobranca { border-color: var(--acn-vn-borda-forte); margin: 0; }
+.acn-vn .acn-ml-cobranca h3 { align-items: center; font-size: 15px; color: var(--acn-vn-tinta); }
+.acn-vn .acn-ml-alerta { font-size: 13px; color: var(--acn-vn-ruim); }
+.acn-vn .acn-ml-nota { font-size: 14px; color: var(--acn-vn-texto); }
+html body .acn-vn .acn-ml-link:not(#acn) { min-height: 32px; color: var(--acn-vn-link); }
+@media (pointer: coarse) { html body .acn-vn .acn-ml-link:not(#acn) { min-height: 40px; } }

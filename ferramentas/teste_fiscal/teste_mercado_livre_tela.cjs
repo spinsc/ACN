@@ -114,15 +114,15 @@ async function cenaFinanceiro() {
     confere('o filtro DETECH vai ao endereço e mostra só a compra dela', /empresa=DETECH/.test(await page.evaluate(() => location.hash)) && (await page.$$('tr[data-compra]')).length === 1 && /1 compra\(s\) sem nota, R\$\s80,00/.test(await texto(page, '.acn-ml')), await texto(page, '.acn-ml'));
     await empresa('todas'); await espera(500);
 
-    await clicar(page, '.acn-ml .acn-cart-barra', 'Sem nota3'); await espera(500);
+    await clicar(page, '.acn-ml .acn-pcp-topo', 'Sem nota3'); await espera(500);
     await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-ml .acn-chips button')].find((x) => /^Sem nota/.test(x.innerText.trim())); if (b) b.click(); });
     await espera(500);
     confere('o filtro "Sem nota" vai ao endereço e mostra as três', /mostrar=sem_nota/.test(await page.evaluate(() => location.hash)) && (await page.$$('tr[data-compra]')).length === 3, await page.evaluate(() => location.hash));
     await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-ml .acn-chips button')].find((x) => /^Todas/.test(x.innerText.trim())); if (b) b.click(); });
     await espera(400);
-    await porValor(page, '.acn-ml > .acn-cart-barra input[type="search"]', 'PC-90005'); await espera(400);
+    await porValor(page, '.acn-ml .acn-pcp-topo input[type="search"]', 'PC-90005'); await espera(400);
     confere('a busca acha pelo número do pedido', (await page.$$('tr[data-compra]')).length === 1, await texto(page, '.acn-ml'));
-    await porValor(page, '.acn-ml > .acn-cart-barra input[type="search"]', ''); await espera(400);
+    await porValor(page, '.acn-ml .acn-pcp-topo input[type="search"]', ''); await espera(400);
 
     // juntar
     await marcar(page, 'p:1:c1'); await marcar(page, 'p:2:c2'); await espera(300);
@@ -185,7 +185,7 @@ async function cenaFinanceiro() {
     confere('no Pix a caixa "Mercado Livre" também existe, já marcada, e vai no lançamento', aindaLa === true && pg?.p.forma === 'pix' && pg?.p.mercado_livre === true && pg?.p.pedido_id === 'ped3', JSON.stringify({ marcado, aindaLa, pg }));
 
     modo = 'erro';
-    await clicar(page, '.acn-ml > .acn-cart-barra', 'Atualizar'); await espera(1500);
+    await clicar(page, '.acn-ml .acn-pcp-topo', 'Atualizar'); await espera(1500);
     t = await texto(page, '.acn-ml');
     confere('leitura recusada vira faixa vermelha, sem dizer que não há compra', /Não foi possível ler as compras do Mercado Livre/.test(t) && !/Nenhuma compra/.test(t), t.slice(0, 300));
     modo = 'normal';

@@ -231,7 +231,7 @@ export function FornecedoresDasNotas({ moldura, currentUser, notas, cadastros, e
     if (r.ok) await onMudou();
   };
 
-  const { ver, troca, visoes, embutida } = moldura;
+  const { ver, troca, visoes } = moldura;
   const naLista = ver === 'lista';
   const cadastroDe = (g: EmitenteAgrupado) => {
     const sug = sugestaoPorCnpj.get(g.cnpj) || [], comEsteCnpj = sug.find(s => s.motivo === 'cnpj');
@@ -260,13 +260,13 @@ export function FornecedoresDasNotas({ moldura, currentUser, notas, cadastros, e
   ]} />;
 
   return (
-    <AbaFis className="acn-fis-entrada" visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhido}
+    <AbaFis className="acn-fis-entrada" visoes={visoes} rola={!naLista} aberta={!!escolhido}
       barra={(
         <BarraVn direita={<>
           {podeLigar && !erroCadastros && peloCnpj.length > 0 && (
             <Botao pequeno variante="primario" icone={mdiLinkVariant} onClick={() => { setResultado(null); setEmLote(peloCnpj); }}>{peloCnpj.length === 1 ? 'Ligar o de CNPJ igual…' : `Ligar os ${peloCnpj.length} de CNPJ igual…`}</Botao>
           )}
-          {!embutida && troca}
+          {troca}
         </>}>
           <BuscaVn valor={filtro.busca} onChange={v => setFiltro(f => ({ ...f, busca: v }))} aria-label="Buscar fornecedor" dica="Nome, CNPJ ou cadastro…" />
           <Chips rotulo="Situação do fornecedor" ativo={filtro.situacao} onChange={v => setFiltro(f => ({ ...f, situacao: v as FiltroDeEmitentes['situacao'] }))} itens={[

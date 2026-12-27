@@ -187,7 +187,7 @@ export function ProdutosDasNotas({ moldura, currentUser, verValores }: { moldura
     }]);
   };
 
-  const { ver, troca, visoes, embutida } = moldura;
+  const { ver, troca, visoes } = moldura;
   const naLista = ver === 'lista';
   const mostradas = useMemo(() => grupos.flatMap(g => g.mostradas), [grupos]);
   // o produto ao lado pode ter saído do filtro (acabou de voltar para a fila): a sugestão dele se procura na hora. Na Tabela vale só o mapa: procurar linha a linha a cada tecla pesaria
@@ -219,12 +219,12 @@ export function ProdutosDasNotas({ moldura, currentUser, verValores }: { moldura
   const limite = filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando os {LIMITE_NA_TELA} primeiros de {filtradas.length} produtos (os de maior valor). Use a busca; a planilha leva todos.</Faixa>;
 
   return (
-    <AbaFis className="acn-fis-entrada" visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhido}
+    <AbaFis className="acn-fis-entrada" visoes={visoes} rola={!naLista} aberta={!!escolhido}
       barra={(
         <BarraVn direita={<>
           <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
           <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
-          {!embutida && troca}
+          {troca}
         </>}>
           <BuscaVn valor={filtro.busca} onChange={v => set({ busca: v })} aria-label="Buscar produto" dica="Produto, fornecedor, código, nota…" />
           <select className="acn-input acn-select-mini" value={filtro.grupo} onChange={e => set({ grupo: e.target.value as Filtro['grupo'] })} aria-label="Grupo dos produtos">

@@ -38,7 +38,6 @@ export default function FiscalVeiculosTela({ currentUser, tela }: { currentUser:
   const [ligarDe, setLigarDe] = useState<LinhaDeVeiculo | null>(null);
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const [ver, troca] = useListaOuTabela(tela, 'veiculos');
-  const embutida = tela !== 'fiscal';
   const [visao, setVisao] = useFiltroNoEndereco({ tela, aba: 'veiculos', chave: 'visao', padrao: 'veiculos', validar: v => VISOES.some(x => x.id === v) });
   const mudarVisao = (v: string) => { setEscolhido(null); setVisao(v); };
   const [mostrar, setMostrar] = useFiltroNoEndereco({ tela, aba: 'veiculos', chave: 'mostrar', padrao: 'faltam', validar: mostrarValido });
@@ -113,7 +112,7 @@ export default function FiscalVeiculosTela({ currentUser, tela }: { currentUser:
   const botaoSemNota = (o: OpSemRemessa, pequeno = true) => (o.semNotaId
     ? <Botao pequeno={pequeno} onClick={() => void tirar(o.semNotaId, `Desfazer a anotação de que a OP ${o.op.opl} veio sem nota?`)}>Desfazer</Botao>
     : <Botao pequeno={pequeno} onClick={() => void naoVeioNota(o)}>Não veio nota</Botao>);
-  const naLista = !embutida && ver === 'lista' && visao !== 'concessionarias';
+  const naLista = ver === 'lista' && visao !== 'concessionarias';
   const vazio = (nada: string) => (lendo ? 'Lendo…' : erro ? 'Sem leitura.' : nada);
   const remessaHa = (l: LinhaDeVeiculo) => (!URGENTES.includes(l.situacao) && l.situacao !== 'em_posse' ? '' : `há ${diasDesde(l.dia, hoje) ?? '?'} dia(s)`);
   const ajuda = <p className="acn-fcad-dica">Cada carro que chega com nota de remessa precisa sair com a nota de retorno. A baixa vem sozinha quando o XML do retorno é guardado no Conferidor de XML; antes disso, informe o número aqui.</p>;
@@ -128,12 +127,12 @@ export default function FiscalVeiculosTela({ currentUser, tela }: { currentUser:
   );
 
   return (
-    <AbaFis className="acn-fveic" embutida={embutida} rola={!naLista} aberta={!!escolhido}
+    <AbaFis className="acn-fveic" rola={!naLista} aberta={!!escolhido}
       visoes={<VisoesFis rotulo="Visão" ativo={visao} onChange={mudarVisao} itens={VISOES.map(v => ({ ...v, contagem: v.id === 'sem_nota' && semNotaAbertas ? semNotaAbertas : null }))} />}
       barra={<BarraVn direita={<>
         <Botao pequeno icone={mdiRefresh} onClick={() => void ler()} disabled={lendo}>{lendo ? 'Lendo…' : 'Atualizar'}</Botao>
         <Botao pequeno icone={mdiDownload} onClick={() => void planilha()} disabled={!lido}>Planilha</Botao>
-        {!embutida && visao !== 'concessionarias' && troca}
+        {visao !== 'concessionarias' && troca}
       </>}>
         <BuscaVn valor={busca} onChange={setBusca} dica="Buscar chassi, OP, cliente ou nota" />
         {visao !== 'sem_nota' && <select className="acn-input acn-select-mini" aria-label="Tipo de remessa" value={natureza} onChange={e => setNatureza(e.target.value)}>{NATUREZAS.map(n => <option key={n.id} value={n.id}>{n.rotulo}</option>)}</select>}

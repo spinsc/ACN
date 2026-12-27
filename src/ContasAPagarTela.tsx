@@ -315,7 +315,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
     </div>
   );
   const recado = aviso && aviso.texto && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>;
-  const moldura: MolduraFis = { visoes, ver, troca, embutida: false, avisos: recado || null };
+  const moldura: MolduraFis = { visoes, ver, troca, avisos: recado || null };
   const depoisDeMudar = (texto: string, tom: Tom = 'ok') => { setAviso(texto ? { tom, texto } : null); void carregar(); };
 
   return (<>

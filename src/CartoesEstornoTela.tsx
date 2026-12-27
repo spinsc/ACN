@@ -1,7 +1,8 @@
 // Estorno esperado e valor da linha de assinatura (23/12/2026, item 6 dos pedidos do Financeiro): a seção "Estornos esperados" da aba Cartões, as janelas de anotar,
 // corrigir e ligar o estorno à linha de crédito da fatura, e a janela de corrigir o valor da linha que uma assinatura gerou.
 // Regras em CartoesRegras.ts; o banco em supabase/sql/cartoes_estorno_assinatura.sql (só as funções cartao_estorno_gravar e cartao_linha_valor gravam).
-import React, { useEffect, useState } from 'react';
+// 26/12/2026 (visual novo, etapa 20): a conta, as ações e as janelas ficam em `useEstornos`; a seção é a da Tabela e a `FichaDoEstorno`, a da Lista.
+import { useState } from 'react';
 import { mdiPlus } from '@mdi/js';
 import { Botao, Faixa, Selo, Chips, diaBR, hojeISO } from './Interface';
 import { confirmar, mostrarAviso, pedirTexto } from './Feedback';
@@ -11,30 +12,31 @@ import { passaNoFiltroDeEmpresa, type FiltroDeEmpresa } from './Empresas';
 import {
   FILTROS_DOS_ESTORNOS, filtroDosEstornosValido, passaNoFiltroDoEstorno, situacaoDoEstorno, creditosParaLigar, erroDoEstorno, formDoEstornoGravado, payloadDoEstorno,
   FORM_DO_ESTORNO_VAZIO, nomeDoMes, nomeDoCartao,
-  type Cartao, type EstornoEsperado, type FiltroDosEstornos, type FormDoEstorno, type LancamentoDoCartao,
+  type Cartao, type EstornoEsperado, type FiltroDosEstornos, type FormDoEstorno, type LancamentoDoCartao, type SituacaoDoEstorno,
 } from './CartoesRegras';
 import { gravarEstorno, corrigirValorDaLinha, type ResultadoDoEstorno } from './CartoesDados';
 import { JanelaDoCartao, dinheiroBR } from './CartoesPecas';
+import { AcoesVn, CartaoVn, DadosVn, LinhaVn, TituloVn } from './VisualNovo';
 import type { UsuarioLogado } from './UsuarioLogado';
 
 const dinheiroDaLinha = (l: LancamentoDoCartao): number | null => (l.valor == null ? null : Math.abs(l.valor));
 
-// ═══ A seção ═══════════════════════════════════════════════════════════════════════════════
-export function EstornosEsperados({ cartoes, lancamentos, estornos, erro, empresa, currentUser, abrirCom, aoConsumir, aoMudar }: {
-  cartoes: Cartao[]; lancamentos: LancamentoDoCartao[]; estornos: EstornoEsperado[] | null; erro: string; empresa: string; currentUser: UsuarioLogado;
-  /** Pedido de fora (o botão "Esperar estorno" de uma linha da fatura): abre a janela já preenchida. */
-  abrirCom: FormDoEstorno | null; aoConsumir: () => void; aoMudar: () => Promise<void>;
+export type LinhaDeEstorno = { e: EstornoEsperado; s: SituacaoDoEstorno };
+export type EstornosDaTela = ReturnType<typeof useEstornos>;
+
+// ═══ A conta, as ações e as janelas ══════════════════════════════════════════════════════════
+export function useEstornos({ cartoes, lancamentos, estornos, erro, empresa, currentUser, aoMudar }: {
+  cartoes: Cartao[]; lancamentos: LancamentoDoCartao[]; estornos: EstornoEsperado[] | null; erro: string; empresa: string; currentUser: UsuarioLogado; aoMudar: () => Promise<void>;
 }) {
   const hoje = hojeISO();
   const [filtro, setFiltro] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'cartoes', chave: 'estorno', padrao: 'abertos', validar: filtroDosEstornosValido });
   const [janela, setJanela] = useState<{ estorno: EstornoEsperado | null; inicial: FormDoEstorno } | null>(null);
   const [ligando, setLigando] = useState<EstornoEsperado | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  useEffect(() => { if (abrirCom) { setJanela({ estorno: null, inicial: abrirCom }); aoConsumir(); } }, [abrirCom, aoConsumir]);
 
   const cartaoDe = (id: string) => cartoes.find(c => c.id === id);
   const ligados = new Set((estornos || []).filter(e => e.situacao === 'recebido').map(e => e.credito_id));
-  const linhas = (estornos || [])
+  const linhas: LinhaDeEstorno[] = (estornos || [])
     .filter(e => passaNoFiltroDeEmpresa(e.empresa, empresa as FiltroDeEmpresa))
     .map(e => ({ e, s: situacaoDoEstorno(e, cartaoDe(e.cartao_id)?.dia_fechamento ?? 31, hoje) }));
   const visiveis = linhas.filter(x => passaNoFiltroDoEstorno(filtro as FiltroDosEstornos, x.e, x.s));
@@ -61,24 +63,50 @@ export function EstornosEsperados({ cartoes, lancamentos, estornos, erro, empres
     await depois(r, acao === 'cancelar' ? `Estorno ${e.numero} cancelado.` : `Estorno ${e.numero} desligado da linha: voltou a ser esperado.`);
   };
 
+  const acoesDe = (e: EstornoEsperado, pequeno = true) => (<>
+    {e.situacao === 'esperado' && <Botao pequeno={pequeno} variante="primario" onClick={() => setLigando(e)} disabled={ocupado}>Ligar à linha da fatura…</Botao>}
+    {e.situacao === 'esperado' && <Botao pequeno={pequeno} onClick={() => setJanela({ estorno: e, inicial: formDoEstornoGravado(e) })} disabled={ocupado}>Corrigir</Botao>}
+    {e.situacao === 'esperado' && <Botao pequeno={pequeno} variante={pequeno ? 'discreto' : 'secundario'} onClick={() => void comMotivo(e, 'cancelar')} disabled={ocupado}>Cancelar…</Botao>}
+    {e.situacao === 'recebido' && <Botao pequeno={pequeno} variante={pequeno ? 'discreto' : 'secundario'} onClick={() => void comMotivo(e, 'desligar')} disabled={ocupado}>Desligar…</Botao>}
+  </>);
+  /** Abre a janela de anotar; `form` vem do botão "Esperar estorno" de uma linha da fatura, já preenchido. */
+  const esperar = (form?: FormDoEstorno) => setJanela({ estorno: null, inicial: form || { ...FORM_DO_ESTORNO_VAZIO } });
+  const itensDoFiltro = FILTROS_DOS_ESTORNOS.map(f => ({ id: f.id as string, rotulo: `${f.rotulo} (${contagem(f.id)})` }));
+  const faixas = (<>
+    {naoVieram > 0 && <Faixa tom="erro">{naoVieram === 1 ? '1 estorno não veio' : `${naoVieram} estornos não vieram`} depois de 2 faturas do banco. Cobre o fornecedor ou cancele o estorno com o motivo.</Faixa>}
+    {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => void aoMudar()}>Tentar de novo</Botao>}>Não foi possível ler os estornos esperados: {erro}</Faixa>}
+  </>);
+  const nada = estornos && !visiveis.length && !erro ? (estornos.length ? 'Nenhum estorno neste filtro.' : 'Nenhum estorno esperado ainda.') : '';
+  const janelas = (<>
+    {janela && <JanelaDoEstorno estorno={janela.estorno} inicial={janela.inicial} cartoes={cartoes} lancamentos={lancamentos} currentUser={currentUser} onClose={() => setJanela(null)}
+      aoSalvar={async () => { setJanela(null); await aoMudar(); }} />}
+    {ligando && <JanelaDeLigarEstorno estorno={ligando} cartao={cartaoDe(ligando.cartao_id)} lancamentos={lancamentos} ligados={ligados} currentUser={currentUser} onClose={() => setLigando(null)}
+      aoSalvar={async () => { setLigando(null); await aoMudar(); }} />}
+  </>);
+  const linhaDoCredito = (e: EstornoEsperado) => (e.credito_id ? lancamentos.find(l => l.id === e.credito_id) : undefined);
+  return { filtro, setFiltro, itensDoFiltro, linhas, visiveis, nada, faixas, janelas, acoesDe, esperar, cartaoDe, linhaDoCredito, podeAnotar: cartoes.length > 0 };
+}
+
+// ═══ A seção (Tabela) ════════════════════════════════════════════════════════════════════════
+export function EstornosEsperados({ est }: { est: EstornosDaTela }) {
+  const { visiveis, nada } = est;
   return (
     <div className="acn-cart-fatura" data-teste="estornos-esperados">
       <h3>Estornos esperados<span className="acn-cart-previa">anote o que o fornecedor vai devolver e ligue a linha de crédito quando ela vier na fatura</span></h3>
-      {naoVieram > 0 && <Faixa tom="erro">{naoVieram === 1 ? '1 estorno não veio' : `${naoVieram} estornos não vieram`} depois de 2 faturas do banco. Cobre o fornecedor ou cancele o estorno com o motivo.</Faixa>}
-      {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => void aoMudar()}>Tentar de novo</Botao>}>Não foi possível ler os estornos esperados: {erro}</Faixa>}
+      {est.faixas}
       <div className="acn-cart-barra">
-        <Chips rotulo="Estornos" ativo={filtro} onChange={setFiltro} itens={FILTROS_DOS_ESTORNOS.map(f => ({ id: f.id, rotulo: `${f.rotulo} (${contagem(f.id)})` }))} />
-        <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => setJanela({ estorno: null, inicial: { ...FORM_DO_ESTORNO_VAZIO } })} disabled={!cartoes.length}>Esperar um estorno</Botao>
+        <Chips rotulo="Estornos" ativo={est.filtro} onChange={est.setFiltro} itens={est.itensDoFiltro} />
+        <Botao pequeno icone={mdiPlus} onClick={() => est.esperar()} disabled={!est.podeAnotar}>Esperar um estorno</Botao>
       </div>
-      {estornos && !visiveis.length && !erro && <p className="acn-fcad-dica">{estornos.length ? 'Nenhum estorno neste filtro.' : 'Nenhum estorno esperado ainda.'}</p>}
+      {nada && <p className="acn-fcad-dica">{nada}</p>}
       {visiveis.length > 0 && (
         <div className="acn-rolagem">
           <table className="acn-tabela acn-densa">
             <thead><tr><th>Estorno</th><th>Compra</th><th>Cartão</th><th>Esperado</th><th>Situação</th><th>Ações</th></tr></thead>
             <tbody>
               {visiveis.map(({ e, s }) => {
-                const c = cartaoDe(e.cartao_id);
-                const linha = e.credito_id ? lancamentos.find(l => l.id === e.credito_id) : undefined;
+                const c = est.cartaoDe(e.cartao_id);
+                const linha = est.linhaDoCredito(e);
                 return (
                   <tr key={e.id} data-estorno={e.numero}>
                     <td><strong>{e.numero}</strong></td>
@@ -91,12 +119,7 @@ export function EstornosEsperados({ cartoes, lancamentos, estornos, erro, empres
                       {e.situacao === 'cancelado' && <div className="acn-fraco">{e.cancelado_motivo}</div>}
                     </td>
                     <td>
-                      <div className="acn-fcad-acoes">
-                        {e.situacao === 'esperado' && <Botao pequeno variante="primario" onClick={() => setLigando(e)} disabled={ocupado}>Ligar à linha da fatura…</Botao>}
-                        {e.situacao === 'esperado' && <Botao pequeno onClick={() => setJanela({ estorno: e, inicial: formDoEstornoGravado(e) })} disabled={ocupado}>Corrigir</Botao>}
-                        {e.situacao === 'esperado' && <Botao pequeno variante="discreto" onClick={() => void comMotivo(e, 'cancelar')} disabled={ocupado}>Cancelar…</Botao>}
-                        {e.situacao === 'recebido' && <Botao pequeno variante="discreto" onClick={() => void comMotivo(e, 'desligar')} disabled={ocupado}>Desligar…</Botao>}
-                      </div>
+                      <div className="acn-fcad-acoes">{est.acoesDe(e)}</div>
                     </td>
                   </tr>
                 );
@@ -105,10 +128,27 @@ export function EstornosEsperados({ cartoes, lancamentos, estornos, erro, empres
           </table>
         </div>
       )}
-      {janela && <JanelaDoEstorno estorno={janela.estorno} inicial={janela.inicial} cartoes={cartoes} lancamentos={lancamentos} currentUser={currentUser} onClose={() => setJanela(null)}
-        aoSalvar={async () => { setJanela(null); await aoMudar(); }} />}
-      {ligando && <JanelaDeLigarEstorno estorno={ligando} cartao={cartaoDe(ligando.cartao_id)} lancamentos={lancamentos} ligados={ligados} currentUser={currentUser} onClose={() => setLigando(null)}
-        aoSalvar={async () => { setLigando(null); await aoMudar(); }} />}
+    </div>
+  );
+}
+
+// ═══ O estorno ao lado da Lista ══════════════════════════════════════════════════════════════
+export function FichaDoEstorno({ x: { e, s }, est }: { x: LinhaDeEstorno; est: EstornosDaTela }) {
+  const c = est.cartaoDe(e.cartao_id), linha = est.linhaDoCredito(e);
+  return (
+    <div className="acn-cap-ficha acn-fin-corpo" data-estorno={e.numero}>
+      <TituloVn selos={<Selo familia={s.tom} ponto={false}>{s.rotulo}</Selo>} sub={e.descricao}>{e.numero}</TituloVn>
+      <DadosVn dados={[{ rotulo: 'Esperado', valor: dinheiroBR(e.valor) }, { rotulo: 'Data esperada', valor: e.data_esperada ? `até ${diaBR(e.data_esperada)}` : 'sem data' },
+        ...(e.situacao === 'recebido' ? [{ rotulo: 'Veio', valor: dinheiroBR(e.valor_recebido), tom: s.tom === 'atencao' ? 'atencao' as const : undefined }] : [])]} />
+      <AcoesVn>{est.acoesDe(e, false)}</AcoesVn>
+      <CartaoVn titulo="A compra">
+        {e.fornecedor && <LinhaVn nome="Fornecedor">{e.fornecedor}</LinhaVn>}
+        <LinhaVn nome="Dia da compra">{diaBR(e.dia_compra)}</LinhaVn>
+        <LinhaVn nome="Fatura da compra">{nomeDoMes(e.fatura_ref)}</LinhaVn>
+        <LinhaVn nome="Cartão">{c ? c.apelido : '—'} · {e.empresa}</LinhaVn>
+        {e.situacao === 'recebido' && linha && <LinhaVn nome="Linha da fatura">{linha.descricao || linha.fornecedor || 'linha da fatura'}</LinhaVn>}
+        {e.situacao === 'cancelado' && <LinhaVn nome="Por que foi cancelado">{e.cancelado_motivo}</LinhaVn>}
+      </CartaoVn>
     </div>
   );
 }
@@ -144,7 +184,7 @@ function JanelaDoEstorno({ estorno, inicial, cartoes, lancamentos, currentUser, 
   };
   return (
     <JanelaDoCartao titulo={estorno ? `Corrigir o estorno ${estorno.numero}` : 'Esperar um estorno'} onClose={onClose}
-      rodape={<><Botao onClick={onClose}>Cancelar</Botao><Botao variante="primario" onClick={() => void salvar()} disabled={ocupado}>{ocupado ? 'Salvando…' : 'Salvar'}</Botao></>}>
+      rodape={<><Botao variante="primario" onClick={() => void salvar()} disabled={ocupado}>{ocupado ? 'Salvando…' : 'Salvar'}</Botao><Botao onClick={onClose}>Cancelar</Botao></>}>
       <p className="acn-fcad-dica">{estorno ? 'Muda o valor, a data esperada e o texto. O cartão e o dia da compra ficam como foram anotados.' : 'Para uma devolução que o fornecedor vai fazer no cartão. Quando o crédito aparecer na fatura, lance-o (Lançar gasto no cartão, tipo "Estorno ou crédito") e ligue aqui.'}</p>
       {erro && <Faixa tom="erro">{erro}</Faixa>}
       <div className="acn-cart-pag">
@@ -201,7 +241,7 @@ function JanelaDeLigarEstorno({ estorno, cartao, lancamentos, ligados, currentUs
   };
   return (
     <JanelaDoCartao titulo={`Ligar o estorno ${estorno.numero} à fatura`} onClose={onClose}
-      rodape={<><Botao onClick={onClose}>Cancelar</Botao><Botao variante="primario" onClick={() => void salvar()} disabled={ocupado || !escolhida}>{ocupado ? 'Ligando…' : 'Ligar'}</Botao></>}>
+      rodape={<><Botao variante="primario" onClick={() => void salvar()} disabled={ocupado || !escolhida}>{ocupado ? 'Ligando…' : 'Ligar'}</Botao><Botao onClick={onClose}>Cancelar</Botao></>}>
       <p className="acn-fcad-dica">Esperado: <strong>{dinheiroBR(estorno.valor)}</strong> de {estorno.descricao}{cartao ? ` · cartão ${cartao.apelido}` : ''}. Escolha a linha de crédito que veio na fatura; a de valor igual vem primeiro.</p>
       {erro && <Faixa tom="erro">{erro}</Faixa>}
       {!candidatas.length && <Faixa tom="info">Não há linha de estorno deste cartão sobrando. Lance o crédito que veio na fatura (Lançar gasto no cartão, tipo "Estorno ou crédito") e volte aqui.</Faixa>}
@@ -238,7 +278,7 @@ export function JanelaDoValorDaLinha({ lancamento, valorAtual, currentUser, onCl
   };
   return (
     <JanelaDoCartao titulo="Corrigir o valor da assinatura na fatura" onClose={onClose}
-      rodape={<><Botao onClick={onClose}>Cancelar</Botao><Botao variante="primario" onClick={() => void salvar()} disabled={ocupado}>{ocupado ? 'Salvando…' : 'Corrigir o valor'}</Botao></>}>
+      rodape={<><Botao variante="primario" onClick={() => void salvar()} disabled={ocupado}>{ocupado ? 'Salvando…' : 'Corrigir o valor'}</Botao><Botao onClick={onClose}>Cancelar</Botao></>}>
       <p className="acn-fcad-dica">{lancamento.descricao}. A linha nasceu com o valor combinado na assinatura; ponha o que o PDF do banco cobrou. Só vale com a fatura aberta. Se a assinatura é de valor que muda, o mês seguinte já nasce com este.</p>
       {erro && <Faixa tom="erro">{erro}</Faixa>}
       <label className="acn-fcad-campo"><span>Valor cobrado *</span><CampoMoeda className="acn-input" value={valor} onChange={(v: string) => setValor(v)} /></label>

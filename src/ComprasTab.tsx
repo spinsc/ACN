@@ -2425,13 +2425,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   if (secao === 'estoque') return <AbaEstoqueComparado abas={abasDoCompras} />;
   if (secao === 'fornecedores') return <FornecedoresCompras abas={abasDoCompras} fornecedores={fornecedores} erro={erroFornecedores} onMudou={carregarFornecedores} currentUser={currentUser} />;
   if (secao === 'entrada') return <div className="acn-vn acn-vn-tela acn-fis-moldura">{abasDoCompras}<TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} tela="compras" /></TelaSobDemanda></div>;
-  if (secao !== 'pedidos') {
-    return (
-      <TelaVn rola className="acn-cpr" abas={abasDoCompras}>
-        {secao === 'mercado_livre' && <TelaSobDemanda><MercadoLivreTela currentUser={currentUser} tela="compras" /></TelaSobDemanda>}
-      </TelaVn>
-    );
-  }
+  if (secao === 'mercado_livre') return <TelaVn className="acn-finv acn-fin-moldura" abas={abasDoCompras}><TelaSobDemanda><MercadoLivreTela currentUser={currentUser} tela="compras" /></TelaSobDemanda></TelaVn>;
 
   const aprova = esperando !== null && podeAprovarCompra(currentUser);
   const temFaixas = (aprova && (esperando.length > 0 || !!erroAlcadasEsperando)) || erroConfig.length > 0 || !!erroEntregas || !!queryError;

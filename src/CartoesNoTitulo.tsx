@@ -82,7 +82,7 @@ export function EstaNoCartao({ titulo, irmaos, currentUser, parada, onFeito }: {
       <Botao pequeno icone={mdiCreditCardOutline} disabled={parada} onClick={() => { setErro(''); setPasso('perguntar'); }}>Está no cartão</Botao>
       {passo === 'perguntar' && (
         <JanelaDoCartao titulo="Esta nota foi paga no cartão" onClose={() => setPasso('')}
-          rodape={<><Botao onClick={() => setPasso('')}>Cancelar</Botao><Botao onClick={() => void tirar()} disabled={ocupado}>Já está na fatura</Botao><Botao variante="primario" onClick={() => void abrirLancamento()} disabled={ocupado}>Lançar no cartão agora</Botao></>}>
+          rodape={<><Botao variante="primario" onClick={() => void abrirLancamento()} disabled={ocupado}>Lançar no cartão agora</Botao><Botao onClick={() => void tirar()} disabled={ocupado}>Já está na fatura</Botao><Botao onClick={() => setPasso('')}>Cancelar</Botao></>}>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
           <p className="acn-fcad-dica">{saem.length} título(s) aberto(s) desta nota, {dinheiroBR(soma)}, saem das contas a pagar. Se a compra já aparece na fatura (pelo pedido ou lançada à mão), escolha <strong>Já está na fatura</strong>; senão, lance-a agora.</p>
           {ficam > 0 && <Faixa tom="erro">{ficam} título(s) desta nota estão programados e não saem: tire da programação antes.</Faixa>}
