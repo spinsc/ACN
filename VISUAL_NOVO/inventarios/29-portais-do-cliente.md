@@ -45,6 +45,8 @@ Feito sobre `origin/main` 6c200140. Teste de antes: `ferramentas/teste_portais/t
 |---|---|
 | Letras de 8 a 13 px, cinza claro | 13 px ou mais, contraste de 4,5 ou mais |
 | Botões miúdos, cada um de uma cor | botões de 44 px ou mais; o chamado é o principal |
+| Chassi dos dados técnicos em letra de máquina | a mesma letra do resto |
+| Ao abrir a janela o foco ficava atrás | o foco vai para a janela |
 | Emojis | ícones, desenhados na própria página |
 | Situação dos chamados do veículo: tudo que não era concluído nem em atendimento saía em vermelho | cada situação com a sua cor; cancelado em cinza |
 
@@ -52,4 +54,4 @@ Continuam sempre no claro e com o estilo dentro de cada página, porque cada uma
 
 ## Consultas, gravações e permissões
 
-As mesmas funções do banco, com os mesmos campos, e o mesmo texto escapado. Do código só mudaram classes, emojis e a linha que mantém o aviso do formulário à vista.
+As mesmas funções do banco, com os mesmos campos, e o mesmo texto escapado. Do código só mudaram classes, emojis, a cor da situação, a ordem dos botões do veículo, o foco ao abrir a janela e a linha que mantém o aviso do formulário à vista.

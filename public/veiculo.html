@@ -9,9 +9,9 @@
   :root { --trilho:#10342c; --acao:#0f5f78; --acao-forte:#0b4c61; --fundo:#f3f4f6; --folha:#fff; --tinta:#14222b; --texto:#2f3f49; --apagado:#52606b; --linha:#d8e0e5; --borda:#9fb0ba;
     --ruim:#9c1b18; --ruim-fundo:#fbe3e2; --ruim-borda:#b3221f; --atencao:#4a3200; --atencao-fundo:#ffe4a3; --bom:#135c32; --bom-fundo:#dcf0e4; --bom-borda:#2e8b57; --neutro:#2f3f49; --neutro-fundo:#e8edf0; }
   *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
-  body { font-family:'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size:15px; line-height:1.4; background:var(--fundo); color:var(--texto); min-height:100vh; }
+  body { font-family:'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size:15px; line-height:1.4; background:var(--fundo); color:var(--texto); min-height:100vh; word-break:break-word; }
   button, input, textarea { font:inherit; }
-  a:focus-visible, button:focus-visible, input:focus, textarea:focus { outline:none; box-shadow:0 0 0 3px rgba(15,95,120,.38); }
+  a:focus-visible, button:focus-visible, input:focus, textarea:focus { outline:3px solid #4f9db5; outline-offset:1px; } [role=dialog]:focus { outline:none; }
   .ico { width:24px; height:24px; flex:none; fill:currentColor; }
   .badge { display:inline-flex; align-items:center; gap:7px; padding:5px 12px; border-radius:6px; font-size:14px; font-weight:700; background:var(--neutro-fundo); color:var(--neutro); }
   .badge::before { content:'–'; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; background:var(--neutro); color:#fff; font-size:12px; line-height:1; }
@@ -22,19 +22,19 @@
   .status-badge { flex:none; padding:3px 9px; border-radius:6px; font-size:13px; font-weight:700; }
 
   .container { max-width:560px; margin:0 auto; padding:0 0 32px; }
-  .header { padding:26px 20px 24px; background:var(--trilho); text-align:center; } .header img { display:inline-block; max-width:80%; height:52px; margin-bottom:8px; border-radius:6px; }
+  .header { padding:26px 20px 24px; background:var(--trilho); text-align:center; } .header img { display:inline-block; max-width:80%; height:52px; object-fit:contain; margin-bottom:8px; border-radius:6px; }
   .header-logo { font-size:26px; font-weight:700; line-height:1.2; color:#fff; overflow-wrap:anywhere; } .header-sub { margin-bottom:14px; font-size:15px; color:#d5e4df; }
   .card { margin:16px; padding:16px 18px; border:1px solid var(--linha); border-radius:12px; background:var(--folha); }
   .card-title { margin-bottom:8px; font-size:18px; font-weight:700; color:var(--tinta); }
   .info-row { display:flex; justify-content:space-between; gap:14px; padding:10px 0; border-top:1px solid var(--linha); } .info-label { flex:none; color:var(--apagado); } .info-val { min-width:0; font-weight:600; color:var(--tinta); text-align:right; overflow-wrap:anywhere; }
   .btn-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 16px; }
   .btn-action { display:flex; align-items:center; justify-content:center; gap:9px; min-height:52px; padding:8px 12px; border:2px solid var(--acao); border-radius:8px; background:var(--folha); color:var(--acao); font-weight:700; text-align:center; text-decoration:none; cursor:pointer; } .btn-action:hover { background:#e7f2f5; }
-  .btn-chamado { order:-1; grid-column:1 / -1; background:var(--acao); color:#fff; } .btn-chamado:hover { background:var(--acao-forte); }
+  .btn-chamado { grid-column:1 / -1; background:var(--acao); color:#fff; } .btn-chamado:hover { background:var(--acao-forte); }
   .btn-action.sem { border:1px dashed var(--borda); background:none; color:var(--apagado); font-weight:600; cursor:not-allowed; } .btn-action.sem small { display:block; font-size:13px; font-weight:400; }
   .btn-restrita { display:flex; align-items:center; justify-content:center; gap:8px; width:calc(100% - 32px); min-height:44px; margin:20px 16px 0; padding:8px 12px; border:1px solid var(--borda); border-radius:8px; background:none; color:var(--texto); font-size:14px; font-weight:600; cursor:pointer; } .btn-restrita:hover { background:var(--neutro-fundo); } .btn-restrita .ico { width:20px; height:20px; }
   .section-title { margin:22px 16px 10px; font-size:18px; font-weight:700; color:var(--tinta); }
   .modal-overlay { display:none; position:fixed; inset:0; z-index:1000; align-items:flex-end; justify-content:center; background:rgba(12,24,30,.6); } .modal-overlay.open { display:flex; }
-  .modal-box { width:100%; max-width:560px; max-height:92vh; overflow-y:auto; padding:22px 20px 26px; border-radius:14px 14px 0 0; background:var(--folha); animation:slideUp .2s ease; }
+  .modal-box { width:100%; max-width:560px; max-height:92vh; max-height:92dvh; overflow-y:auto; padding:22px 20px 26px; border-radius:14px 14px 0 0; background:var(--folha); animation:slideUp .2s ease; }
   @keyframes slideUp { from { transform:translateY(40px); opacity:0; } to { transform:none; opacity:1; } }
   @media (min-width:640px) { .modal-overlay { align-items:center; padding:16px; } .modal-box { max-width:480px; border-radius:12px; } }
   @media (prefers-reduced-motion:reduce) { .modal-box { animation:none; } }
@@ -63,7 +63,7 @@
 
 <!-- MODAL: Abrir Chamado -->
 <div class="modal-overlay" id="modal-chamado">
-  <div class="modal-box" role="dialog" aria-modal="true" aria-label="Abrir Chamado de Garantia">
+  <div class="modal-box" tabindex="-1" role="dialog" aria-modal="true" aria-label="Abrir Chamado de Garantia">
     <div class="modal-title">Abrir Chamado de Garantia</div>
     <div class="modal-sub" id="modal-chamado-sub">Informe seus dados para abrirmos seu atendimento.</div>
     <label class="field-label" for="inp-nome">Seu nome *</label>
@@ -79,7 +79,7 @@
 
 <!-- MODAL: PIN Área Restrita -->
 <div class="modal-overlay" id="modal-pin">
-  <div class="modal-box" role="dialog" aria-modal="true" aria-label="Área Restrita ACN">
+  <div class="modal-box" tabindex="-1" role="dialog" aria-modal="true" aria-label="Área Restrita ACN">
     <div class="modal-title">Área Restrita ACN</div>
     <div class="modal-sub">Digite o PIN de acesso técnico para visualizar os detalhes completos.</div>
     <div class="pin-box">
@@ -154,7 +154,7 @@ function telefoneCompleto(v) {
   if (d.length === 10 && (d[2] === '0' || d[2] === '1')) return false;
   return true;
 }
-function abrirModal(id)  { document.getElementById(id).classList.add('open'); }
+function abrirModal(id)  { const m = document.getElementById(id); m.classList.add('open'); m.querySelector('.modal-box').focus(); }
 function fecharModal(id) { document.getElementById(id).classList.remove('open'); }
 
 // ── Render ────────────────────────────────────────────────────────────────────
@@ -190,6 +190,10 @@ function render() {
 
       <div class="section-title">Central de Ajuda</div>
       <div class="btn-grid">
+        <button class="btn-action btn-chamado" onclick="abrirChamadoModal()">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22.61,19L13.53,9.91C14.46,7.57 14,4.81 12.09,2.91C9.79,0.61 6.21,0.4 3.66,2.26L7.5,6.11L6.08,7.5L2.25,3.69C0.39,6.23 0.6,9.82 2.9,12.11C4.76,13.97 7.47,14.46 9.79,13.59L18.9,22.7C19.29,23.09 19.92,23.09 20.31,22.7L22.61,20.4C23,20 23,19.39 22.61,19M19.61,20.59L10.15,11.13C9.54,11.58 8.86,11.85 8.15,11.95C6.79,12.15 5.36,11.74 4.32,10.7C3.37,9.76 2.93,8.5 3,7.26L6.09,10.35L10.33,6.11L7.24,3C8.5,2.95 9.73,3.39 10.68,4.33C11.76,5.41 12.17,6.9 11.92,8.29C11.8,9 11.5,9.66 11.04,10.25L20.5,19.7L19.61,20.59Z"/></svg>
+          <span class="label">Abrir Chamado de Garantia</span>
+        </button>
         ${site(v.manual_pdf_url) ? `
           <a class="btn-action btn-manual" href="${esc(v.manual_pdf_url)}" target="_blank">
             <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6,2A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2H6M6,4H13V9H18V20H6V4M8,12V14H16V12H8M8,16V18H13V16H8Z"/></svg>
@@ -203,10 +207,6 @@ function render() {
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5M12,2A7,7 0 0,1 19,9C19,14.25 12,22 12,22C12,22 5,14.25 5,9A7,7 0 0,1 12,2M12,4A5,5 0 0,0 7,9C7,10 7,12 12,18.71C17,12 17,10 17,9A5,5 0 0,0 12,4Z"/></svg>
           <span class="label">Localização ACN</span>
         </a>
-        <button class="btn-action btn-chamado" onclick="abrirChamadoModal()">
-          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22.61,19L13.53,9.91C14.46,7.57 14,4.81 12.09,2.91C9.79,0.61 6.21,0.4 3.66,2.26L7.5,6.11L6.08,7.5L2.25,3.69C0.39,6.23 0.6,9.82 2.9,12.11C4.76,13.97 7.47,14.46 9.79,13.59L18.9,22.7C19.29,23.09 19.92,23.09 20.31,22.7L22.61,20.4C23,20 23,19.39 22.61,19M19.61,20.59L10.15,11.13C9.54,11.58 8.86,11.85 8.15,11.95C6.79,12.15 5.36,11.74 4.32,10.7C3.37,9.76 2.93,8.5 3,7.26L6.09,10.35L10.33,6.11L7.24,3C8.5,2.95 9.73,3.39 10.68,4.33C11.76,5.41 12.17,6.9 11.92,8.29C11.8,9 11.5,9.66 11.04,10.25L20.5,19.7L19.61,20.59Z"/></svg>
-          <span class="label">Abrir Chamado de Garantia</span>
-        </button>
       </div>
 
       <button class="btn-restrita" onclick="abrirModal('modal-pin')">

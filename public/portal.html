@@ -9,9 +9,9 @@
   :root { --trilho:#10342c; --acao:#0f5f78; --acao-forte:#0b4c61; --fundo:#f3f4f6; --folha:#fff; --tinta:#14222b; --texto:#2f3f49; --apagado:#52606b; --linha:#d8e0e5; --borda:#9fb0ba;
     --ruim:#9c1b18; --ruim-fundo:#fbe3e2; --ruim-borda:#b3221f; --atencao:#4a3200; --atencao-fundo:#ffe4a3; --bom:#135c32; --bom-fundo:#dcf0e4; --bom-borda:#2e8b57; --neutro:#2f3f49; --neutro-fundo:#e8edf0; }
   *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
-  body { font-family:'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size:15px; line-height:1.4; background:var(--fundo); color:var(--texto); min-height:100vh; }
+  body { font-family:'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size:15px; line-height:1.4; background:var(--fundo); color:var(--texto); min-height:100vh; word-break:break-word; }
   button, input, textarea { font:inherit; }
-  a:focus-visible, button:focus-visible, input:focus, textarea:focus { outline:none; box-shadow:0 0 0 3px rgba(15,95,120,.38); }
+  a:focus-visible, button:focus-visible, input:focus, textarea:focus { outline:3px solid #4f9db5; outline-offset:1px; } [role=dialog]:focus { outline:none; }
   .ico { width:24px; height:24px; flex:none; fill:currentColor; }
   .badge { display:inline-flex; align-items:center; gap:7px; padding:5px 12px; border-radius:6px; font-size:14px; font-weight:700; background:var(--neutro-fundo); color:var(--neutro); }
   .badge::before { content:'–'; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; background:var(--neutro); color:#fff; font-size:12px; line-height:1; }
@@ -51,7 +51,7 @@
   .chamado-desc { overflow-wrap:anywhere; } .chamado-nota { margin-top:8px; padding:8px 12px; border-left:4px solid var(--acao); background:#f7f9fa; overflow-wrap:anywhere; } .chamado-quem { margin-top:4px; }
   .vazio { padding:14px 0; color:var(--apagado); }
   .modal-overlay { display:none; position:fixed; inset:0; z-index:1000; align-items:center; justify-content:center; padding:16px; background:rgba(12,24,30,.6); } .modal-overlay.open { display:flex; }
-  .modal { width:100%; max-width:480px; max-height:92vh; overflow-y:auto; border-radius:12px; background:var(--folha); }
+  .modal { width:100%; max-width:480px; max-height:92vh; max-height:92dvh; overflow-y:auto; border-radius:12px; background:var(--folha); }
   .modal-header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:16px 18px; border-bottom:1px solid var(--linha); } .modal-header > div { min-width:0; }
   .modal-header .titulo { font-size:20px; font-weight:700; line-height:1.25; color:var(--tinta); } .modal-header .sub { font-size:14px; color:var(--apagado); overflow-wrap:anywhere; }
   .btn-fechar { display:grid; place-items:center; flex:none; width:44px; height:44px; margin:-6px -8px 0 0; border:0; border-radius:8px; background:none; color:var(--texto); cursor:pointer; } .btn-fechar:hover { background:var(--neutro-fundo); }
@@ -155,7 +155,7 @@
 
 <!-- Modal Abrir Chamado -->
 <div class="modal-overlay" id="modal-overlay" onclick="fecharModalFora(event)">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+  <div class="modal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
     <div class="modal-header">
       <div>
         <div class="titulo" id="modal-titulo">Abrir Chamado de Suporte</div>
@@ -386,6 +386,7 @@
   // ── Modal ─────────────────────────────────────────────────
   function abrirModal() {
     document.getElementById('modal-overlay').classList.add('open');
+    document.querySelector('.modal').focus();
     document.getElementById('msg-form').innerHTML = '';
     document.getElementById('f-nome').value = '';
     document.getElementById('f-tel').value  = '';
@@ -437,7 +438,7 @@
   }
 
   // no celular pequeno o aviso podia nascer fora da vista, dentro da janela que rola (27/12/2026)
-  new MutationObserver(() => document.getElementById('msg-form').scrollIntoView({ block: 'nearest' })).observe(document.getElementById('msg-form'), { childList: true });
+  new MutationObserver(() => { const m = document.getElementById('msg-form'); if (m.firstChild) m.scrollIntoView({ block: 'nearest' }); }).observe(document.getElementById('msg-form'), { childList: true });
 
   // ── Init ──────────────────────────────────────────────────
   carregar();
