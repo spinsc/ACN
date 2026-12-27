@@ -152,11 +152,13 @@ const opE = (id, empresa, dia, valor) => ({ id, opl: 'A' + id, status_geral: 'Fa
 const OPS_POR_EMPRESA = [opE('e1', 'ACN', '2026-12-04', 48500), opE('e2', 'ACN', '2026-12-11', 27300), opE('e3', 'DETECH', '2026-12-09', 12800), opE('e4', 'ACN', '2026-11-12', 39900), opE('e5', 'DETECH', '2026-11-20', 8700)];
 const OS_POR_EMPRESA = [{ status: 'Entregue', empresa: 'DETECH', valor_total: 950, data_faturamento: '2026-12-08', cpf_cnpj: null, cnpj_faturamento: null }];
 
+// vencimentos contados de hoje: tarefa vencida abre a janela obrigatória por cima da foto
+const emDias = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
 const TAREFAS = [
-  { id: 't1', titulo: 'Conferir os boletos da semana', descricao: null, etapa: 'A Fazer', data_vencimento: '2026-12-15', responsavel_nome: 'Marina Exemplo', responsavel_email: 'zzteste@teste.local', tipo_id: 'tp1', recorrencia: 'semanal', participantes: [], criado_em: '2026-12-07T10:00:00Z' },
-  { id: 't2', titulo: 'Guia de imposto do mês', descricao: null, etapa: 'A Fazer', data_vencimento: '2026-12-18', responsavel_nome: 'Carlos Exemplo', responsavel_email: 'carlos@exemplo.invalid', tipo_id: 'tp2', recorrencia: 'mensal', participantes: [], criado_em: '2026-12-01T10:00:00Z' },
-  { id: 't3', titulo: 'Conciliação bancária de novembro', descricao: null, etapa: 'Em Andamento', data_vencimento: '2026-12-16', responsavel_nome: 'Marina Exemplo', responsavel_email: 'zzteste@teste.local', tipo_id: 'tp1', recorrencia: '', participantes: [], criado_em: '2026-12-02T10:00:00Z' },
-  { id: 't4', titulo: 'Enviar documentos à contabilidade', descricao: null, etapa: 'Concluído', data_vencimento: '2026-12-10', responsavel_nome: 'Carlos Exemplo', responsavel_email: 'carlos@exemplo.invalid', tipo_id: 'tp2', recorrencia: 'mensal', participantes: [], criado_em: '2026-12-01T10:00:00Z' },
+  { id: 't1', titulo: 'Conferir os boletos da semana', descricao: null, etapa: 'A Fazer', data_vencimento: emDias(1), responsavel_nome: 'Marina Exemplo', responsavel_email: 'zzteste@teste.local', tipo_id: 'tp1', recorrencia: 'semanal', participantes: [], criado_em: '2026-12-07T10:00:00Z' },
+  { id: 't2', titulo: 'Guia de imposto do mês', descricao: null, etapa: 'A Fazer', data_vencimento: emDias(4), responsavel_nome: 'Carlos Exemplo', responsavel_email: 'carlos@exemplo.invalid', tipo_id: 'tp2', recorrencia: 'mensal', participantes: [], criado_em: '2026-12-01T10:00:00Z' },
+  { id: 't3', titulo: 'Conciliação bancária de novembro', descricao: null, etapa: 'Em Andamento', data_vencimento: emDias(2), responsavel_nome: 'Marina Exemplo', responsavel_email: 'zzteste@teste.local', tipo_id: 'tp1', recorrencia: '', participantes: [], criado_em: '2026-12-02T10:00:00Z' },
+  { id: 't4', titulo: 'Enviar documentos à contabilidade', descricao: null, etapa: 'Concluído', data_vencimento: emDias(-6), responsavel_nome: 'Carlos Exemplo', responsavel_email: 'carlos@exemplo.invalid', tipo_id: 'tp2', recorrencia: 'mensal', participantes: [], criado_em: '2026-12-01T10:00:00Z' },
 ];
 const TIPOS = [{ id: 'tp1', nome: 'Rotina', ativo: true }, { id: 'tp2', nome: 'Fiscal e impostos', ativo: true }];
 const demanda = (id, titulo, status, o = {}) => ({ id, titulo, descricao: 'Demanda de exemplo.', setor: 'Financeiro', status, prioridade: 'Normal', criado_por: 'paula@exemplo.invalid', criado_por_nome: 'Paula Exemplo', criado_em: '2026-12-10T13:00:00Z', atualizado_em: '2026-12-10T13:00:00Z',

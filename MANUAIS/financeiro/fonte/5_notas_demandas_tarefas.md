@@ -62,4 +62,5 @@ São as demandas que outros setores abrem para o Financeiro. Cada uma passa por 
 - **+ Nova tarefa** cria; a tarefa pode se **repetir** (diária, semanal, quinzenal, mensal ou anual): ao concluir, nasce a próxima.
 - Você vê as tarefas de que é responsável. Quem coordena o setor vê todas, e essa permissão é marcada pelo Admin.
 - O sistema avisa um dia antes, no dia e depois do prazo. **Tarefa vencida** abre uma janela que pede o motivo e a nova data.
+- Clique no cartão para abrir a tarefa: os dados à esquerda, as **observações** e os **anexos** à direita.
 - **Agenda** mostra por data; **Tipos** organiza as categorias.

@@ -104,6 +104,7 @@ export default function PagamentosTerceirosTab({ currentUser }: { currentUser: U
   const [soltarEm, setSoltarEm] = useState<string | null>(null);
   const arrastando = useRef<Pagamento | null>(null);
   const ocupado = useRef(false);
+  const [gravando, setGravando] = useState(false);   // ao lado da Lista os botões ficam à vista: esperam a gravação, e mais um instante, porque o passo de volta aparece no mesmo lugar
   const montada = useRef(true);
   useEffect(() => { montada.current = true; return () => { montada.current = false; }; }, []);   // o modo de desenvolvimento monta, desmonta e monta de novo: a marca precisa voltar a true
 
@@ -141,7 +142,7 @@ export default function PagamentosTerceirosTab({ currentUser }: { currentUser: U
   /** Grava o passo. Devolve a frase do erro (para a janela do passo mostrar) ou null quando deu certo. */
   const gravarPasso = async (p: Pagamento, para: SituacaoDoCartao, dados: Record<string, string>): Promise<string | null> => {
     if (ocupado.current) return 'Espere o passo anterior terminar.';
-    ocupado.current = true;
+    ocupado.current = true; setGravando(true);
     try {
       const r = await moverPagamento(p.id, situacaoDe(p), para, dados);
       if (!r.ok) {
@@ -153,7 +154,7 @@ export default function PagamentosTerceirosTab({ currentUser }: { currentUser: U
         : `${p.numero} foi para "${FRASE_DA_SITUACAO[para]}".`, 'ok');
       if (para === 'devolvido' && temTitulo(p)) await ler();   // o banco devolveu pelo título: relê para ver o cartão como ficou
       return null;
-    } finally { ocupado.current = false; }
+    } finally { ocupado.current = false; setTimeout(() => { if (montada.current && !ocupado.current) setGravando(false); }, 600); }
   };
 
   /** Pede ao quadro para levar o cartão: grava direto quando o passo não pede nada, senão abre a janela do dado. */
@@ -211,6 +212,9 @@ export default function PagamentosTerceirosTab({ currentUser }: { currentUser: U
     }
     return <QuadroVn rotulo="Pagamentos por etapa" className="acn-terc-quadro" data-colunas={colunas.length}>{prontas.map(coluna)}</QuadroVn>;
   };
+  // no celular a etapa é escolhida uma vez, na primeira leitura: buscar ou mover um cartão não troca a etapa sozinho
+  const primeiraEtapa = lido ? etapaInicial(prontas.map(x => ({ id: x.col.id, total: x.cartoes.length }))) : '';
+  useEffect(() => { if (primeiraEtapa) setEtapaCel(e => e || primeiraEtapa); }, [primeiraEtapa]);
   const naOrdem = prontas.flatMap(x => x.cartoes);
   const lista = () => (
     <ListaDetalhe<Pagamento> itens={naOrdem} chave={p => p.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de pedidos" avisoFora={erro ? null : undefined}
@@ -231,7 +235,7 @@ export default function PagamentosTerceirosTab({ currentUser }: { currentUser: U
         return (<>
           <TituloVn sub={`${p.numero} · pedido por ${p.solicitante_nome || '—'}`}>{p.favorecido}</TituloVn>
           <FichaDoPagamento pagamento={p} anexosDaTela={doCartao(p)} hoje={hoje} verValor={verValor} currentUser={currentUser} aoAnexou={() => void ler()}
-            passos={<AcoesVn><PassosDoPagamento pagamento={p} aoMover={para => levar(p, para)} aoCancelar={() => void cancelar(p)} /></AcoesVn>} />
+            passos={<AcoesVn><PassosDoPagamento pagamento={p} gravando={gravando} aoMover={para => levar(p, para)} aoCancelar={() => void cancelar(p)} /></AcoesVn>} />
         </>);
       }}
       semEscolha={<div className="acn-pcp-inicio acn-cap-inicio"><p>Escolha um pedido para ver os dados para pagar, a nota e os passos.</p>{ajuda}</div>} />

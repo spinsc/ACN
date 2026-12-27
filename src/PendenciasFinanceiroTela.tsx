@@ -40,6 +40,12 @@ export default function PendenciasDoFinanceiro({ currentUser }: { currentUser: U
     setCarregando(true);
     const r = await lerPendenciasDoFinanceiro(hojeISO());
     setLista(r.lista); setErro(r.erro); setCarregando(false);
+    // a viagem ao lado nunca fica com dado velho (a janela abre com a cópia que recebe): resolvida a pendência, passa para a próxima da mesma viagem ou sai do lado
+    setEscolhida(c => {
+      if (!c || r.lista.some(p => p.chave === c)) return c;
+      const viagem = c.slice(c.indexOf(':') + 1);
+      return r.lista.find(p => String(viagemDe(p).id) === viagem)?.chave ?? null;
+    });
     if (!r.erro) avisarContagem(r.lista);
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
@@ -66,14 +72,14 @@ export default function PendenciasDoFinanceiro({ currentUser }: { currentUser: U
       {naLista ? (
         <ListaDetalhe<Pendencia> itens={lista} chave={p => p.chave} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de pendências"
           grupos={TIPOS.map(id => ({ id, rotulo: ROTULO_DO_TIPO[id] }))} grupoDe={p => p.tipo}
-          avisoFora={erro || carregando ? null : <>Esta pendência foi resolvida: não está mais na lista.</>}
+          avisoFora={null}
           linha={p => <ItemVn codigo={viagemDe(p).titulo} selo={<SeloVn tom={tomDoPrazo(p)}>{p.prazo}</SeloVn>} sub={p.o_que} />}
           aviso={erro ? <div className="acn-empty">Não foi possível ler: veja o aviso no alto.</div> : carregando && !lista.length ? <div className="acn-empty">Lendo…</div> : nada}
           detalhe={p => (
             <div className="acn-cap-ficha acn-fin-corpo" data-pendencia={p.chave}>
               <TituloVn selos={<SeloVn tom={tomDoPrazo(p)}>{p.prazo}</SeloVn>} sub={ROTULO_DO_TIPO[p.tipo]}>{viagemDe(p).titulo}</TituloVn>
               <CartaoVn><strong className="acn-fpd-total">{p.o_que}</strong><p className="acn-ajuda">{COMO_FAZER[p.tipo]}</p></CartaoVn>
-              <AcoesVn><Botao variante="primario" icone={mdiOpenInNew} onClick={() => setAberta(viagemDe(p))}>Abrir a viagem</Botao></AcoesVn>
+              <AcoesVn><Botao variante="primario" icone={mdiOpenInNew} disabled={carregando} onClick={() => setAberta(viagemDe(p))}>Abrir a viagem</Botao></AcoesVn>
               <CartaoVn titulo="A viagem"><div data-teste="pendencia-resumo">{resumo(p).map(l => <LinhaVn key={l.rotulo} nome={l.rotulo}>{l.texto}</LinhaVn>)}</div></CartaoVn>
             </div>
           )}

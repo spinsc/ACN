@@ -36,6 +36,7 @@ import { JanelaVn } from './VisualNovoJanela';
 import { GavetaVn, comoBotao } from './VisualNovoPaineis';
 import type { TomVn } from './VisualNovoRegras';
 import { AbaFis } from './FiscalPecasVn';
+import { BotaoDeAnexar } from './PagamentosTerceirosJanelas';
 import { SeletorEtapas, etapaInicial, useCelular } from './Celular';
 import type { Database } from './banco/tipos.financeiro';
 import './visual-novo-adaptacao.css';
@@ -227,7 +228,6 @@ function PainelAvisos({ tarefas, currentUser, isAdmin, onClose }: { tarefas: Tar
 function AnexosTarefaFinanceiro({ tarefaId, currentUser }: { tarefaId?: string; currentUser: UsuarioLogado }) {
   const [lista, setLista] = useState<AnexoDaTarefa[]>([]);
   const [subindo, setSubindo] = useState(false);
-  const entrada = useRef<HTMLInputElement>(null);
 
   // Etapa 7.48 (06/10/2026): leitura que falha não pode parecer "Anexos (0)" — a pessoa
   // acharia que o boleto não foi anexado e subiria de novo.
@@ -249,8 +249,7 @@ function AnexosTarefaFinanceiro({ tarefaId, currentUser }: { tarefaId?: string; 
     return `${Date.now()}-${base || 'arquivo'}${ext}`;
   };
 
-  const subir = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const arquivos = [...(e.target.files || [])];
+  const subir = async (arquivos: File[]) => {
     if (!arquivos.length) return;
     setSubindo(true);
     for (const f of arquivos) {
@@ -266,7 +265,6 @@ function AnexosTarefaFinanceiro({ tarefaId, currentUser }: { tarefaId?: string; 
       if (erroLinha) alert(`"${f.name}" subiu, mas não foi registrado na tarefa: ${erroLinha.message}`);
     }
     setSubindo(false);
-    if (entrada.current) entrada.current.value = '';
     carregar();
   };
 
@@ -307,10 +305,7 @@ function AnexosTarefaFinanceiro({ tarefaId, currentUser }: { tarefaId?: string; 
         </div>
       ))}
       </GrupoDeArquivos>
-      <label className="acn-b acn-b-secundario acn-b-p acn-flx-anexar" aria-disabled={subindo}>
-        <input ref={entrada} type="file" multiple onChange={subir} disabled={subindo} className="acn-cmp-oculto" aria-label="Anexar arquivos" />
-        <Icone path={mdiPaperclip} size={16} /><span>{subindo ? 'Subindo...' : 'Anexar arquivos'}</span>
-      </label>
+      <BotaoDeAnexar rotulo="Anexar arquivos" ocupado={subindo} textoOcupado="Subindo..." aoEscolher={subir} />
       </div>
     </CartaoVn>
   );
@@ -659,12 +654,18 @@ export default function FinanceiroKanban({ currentUser }: { currentUser: Usuario
     });
   }, [currentUser?.email]);
 
+  const gravacoes = useRef(0);   // sobe ao começar e ao terminar de mover ou excluir
   const carregar = useCallback(async () => {
     setLoading(true);
-    const [{ data, error }, { data: tp, error: erroTipos }] = await Promise.all([
+    const ler = () => Promise.all([
       supabase.from('financeiro_tarefas').select('*').order('data_vencimento', { ascending: true, nullsFirst: false }),
       supabase.from('financeiro_tipos_tarefa').select('*').eq('ativo', true).order('nome'),
     ]);
+    let antes = gravacoes.current;
+    let resposta = await ler();
+    // alguém moveu um cartão enquanto lia: a resposta é de antes dele e o devolveria à coluna antiga; lê de novo
+    while (gravacoes.current !== antes) { antes = gravacoes.current; resposta = await ler(); }
+    const [{ data, error }, { data: tp, error: erroTipos }] = resposta;
     const falha = error || erroTipos;
     setErroLeitura(falha ? falha.message : '');
     // se a leitura falhou, fica o que já estava na tela em vez de esvaziar o quadro
@@ -699,7 +700,9 @@ export default function FinanceiroKanban({ currentUser }: { currentUser: Usuario
   const moverTarefa = async (tarefa: Tarefa, novaEtapa: string) => {
     const patch = { etapa: novaEtapa, atualizado_em: new Date().toISOString(),
       ...(novaEtapa === 'Concluído' ? { concluido_em: new Date().toISOString() } : {}) };
+    gravacoes.current++;
     const { error: erroMover } = await supabase.from('financeiro_tarefas').update(patch).eq('id', tarefa.id);
+    gravacoes.current++;
     // 7.48: gravação recusada seguia como se tivesse movido (o cartão trocava de coluna só na tela)
     if (erroMover) { alert('Não foi possível mover a tarefa: ' + erroMover.message); return; }
     logChange({ module: 'financeiro', entityType: 'financeiro_tarefas', entityId: tarefa.id, changeType: 'UPDATE',
@@ -726,7 +729,9 @@ export default function FinanceiroKanban({ currentUser }: { currentUser: Usuario
 
   const excluir = async (tarefa: Tarefa) => {
     if (!await confirmar(`Excluir a tarefa "${tarefa.titulo}"?`)) return;
+    gravacoes.current++;
     const { error } = await supabase.from('financeiro_tarefas').delete().eq('id', tarefa.id);
+    gravacoes.current++;
     if (error) { alert('Não foi possível excluir a tarefa: ' + error.message); return; }
     setTarefas(prev => prev.filter(t => t.id !== tarefa.id));
   };
@@ -754,6 +759,8 @@ export default function FinanceiroKanban({ currentUser }: { currentUser: Usuario
   const celular = useCelular();
   const [etapaCel, setEtapaCel] = useState('');
   const naAgenda = vista === 'agenda';
+  // no celular a etapa é escolhida uma vez, na primeira leitura: mover o último cartão não troca a etapa sozinho
+  useEffect(() => { if (lido) setEtapaCel(e => e || etapaInicial(ETAPAS.map(id => ({ id, total: visiveis.filter(t => t.etapa === id).length })))); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [lido]);
   const doQuadro = ETAPAS.map(etapa => ({ etapa, cartoes: visiveis.filter(t => t.etapa === etapa) }));
   const coluna = ({ etapa, cartoes }: typeof doQuadro[number]) => (
     <ColunaVn key={etapa} titulo={etapa} contagem={cartoes.length} data-etapa={etapa}>

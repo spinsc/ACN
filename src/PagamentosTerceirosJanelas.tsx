@@ -85,6 +85,15 @@ export function ModalDoPasso({ pagamento, pede, para, hoje, onClose, aoConfirmar
 }
 
 // ═══ A FICHA DO PEDIDO ═══
+/** O botão que abre a escolha de arquivos: é botão de verdade, para o Tab e o leitor de tela o alcançarem. */
+export function BotaoDeAnexar({ rotulo, ocupado, textoOcupado, aoEscolher }: { rotulo: string; ocupado: boolean; textoOcupado: string; aoEscolher: (arquivos: File[]) => void }) {
+  const campo = useRef<HTMLInputElement>(null);
+  return (<span>
+    <input ref={campo} type="file" multiple hidden disabled={ocupado} aria-label={rotulo} onChange={e => { const novos = Array.from(e.target.files || []); e.target.value = ''; aoEscolher(novos); }} />
+    <Botao pequeno variante="secundario" icone={mdiPaperclip} disabled={ocupado} onClick={() => campo.current?.click()}>{ocupado ? textoOcupado : rotulo}</Botao>
+  </span>);
+}
+
 function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return <div className="acn-pgt-linha"><dt>{rotulo}</dt><dd>{children}</dd></div>;
 }
@@ -99,7 +108,7 @@ export function SelosDoPagamento({ pagamento, anexos, hoje, anexosLidos }: { pag
 }
 
 /** Os passos do pedido: o que o Financeiro mais faz vem primeiro, e o que devolve ou cancela por último. */
-export function PassosDoPagamento({ pagamento, aoMover, aoCancelar, fechar }: { pagamento: Pagamento; aoMover: (para: SituacaoDoCartao) => void; aoCancelar: () => void; fechar?: React.ReactNode }) {
+export function PassosDoPagamento({ pagamento, aoMover, aoCancelar, fechar, gravando }: { pagamento: Pagamento; aoMover: (para: SituacaoDoCartao) => void; aoCancelar: () => void; fechar?: React.ReactNode; gravando?: boolean }) {
   const situacao = situacaoDe(pagamento);
   const comTitulo = temTitulo(pagamento);
   const destinos = destinosDe(situacao, comTitulo).filter(d => passoAte(situacao, d, comTitulo).pode);
@@ -107,9 +116,9 @@ export function PassosDoPagamento({ pagamento, aoMover, aoCancelar, fechar }: { 
   const peso = (d: SituacaoDoCartao) => (d === 'aceito' ? 0 : d === 'devolvido' ? 2 : 1);
   return (<>
     {[...destinos].sort((a, b) => peso(a) - peso(b)).map(d => (
-      <Botao key={d} variante={d === 'devolvido' ? 'perigo-sec' : d === 'aceito' ? 'primario' : 'secundario'} onClick={() => aoMover(d)}>{rotulo(d)}</Botao>
+      <Botao key={d} variante={d === 'devolvido' ? 'perigo-sec' : d === 'aceito' ? 'primario' : 'secundario'} disabled={gravando} onClick={() => aoMover(d)}>{rotulo(d)}</Botao>
     ))}
-    {situacao === 'solicitado' && <Botao variante="discreto" onClick={aoCancelar}>Cancelar o pedido</Botao>}
+    {situacao === 'solicitado' && <Botao variante="discreto" disabled={gravando} onClick={aoCancelar}>Cancelar o pedido</Botao>}
     {fechar}
   </>);
 }
@@ -202,7 +211,7 @@ export function FichaDoPagamento({ pagamento, anexosDaTela, hoje, verValor, curr
 
       <CartaoVn titulo={`Arquivos (${anexos.length})`}>
         <div className="acn-fin-corpo" data-acn-nao-suja="">
-          {erroAnexos && <Faixa tom="erro">Não foi possível ler os arquivos agora: {erroAnexos}</Faixa>}
+          {erroAnexos && <Faixa tom="erro" acao={<Botao pequeno onClick={() => void reler()}>Tentar de novo</Botao>}>Não foi possível ler os arquivos agora: {erroAnexos}</Faixa>}
           {!erroAnexos && !temArquivoDaNota(anexos) && situacao !== 'devolvido' && situacao !== 'cancelado' && <Faixa tom="erro">Este pedido não tem o arquivo da nota fiscal. Anexe abaixo ou devolva a quem pediu.</Faixa>}
           {anexos.length > 0 && (
             <GrupoDeArquivos zip={`Pagamento de terceiro - arquivos`}>
@@ -216,11 +225,7 @@ export function FichaDoPagamento({ pagamento, anexosDaTela, hoje, verValor, curr
           )}
           <div className="acn-pgv-anexar">
             {(['nota_fiscal', 'comprovante', 'outro'] as TipoDeAnexo[]).map(tipo => (
-              <label key={tipo} className="acn-b acn-b-secundario acn-b-p acn-flx-anexar" aria-disabled={subindo}>
-                <input type="file" multiple className="acn-cmp-oculto" disabled={subindo} aria-label={`Anexar ${ROTULO_DO_ANEXO[tipo].toLowerCase()}`}
-                  onChange={e => { const novos = Array.from(e.target.files || []); e.target.value = ''; void anexar(tipo, novos); }} />
-                <Icone path={mdiPaperclip} size={16} /><span>{subindo ? 'Enviando…' : `Anexar ${ROTULO_DO_ANEXO[tipo].toLowerCase()}`}</span>
-              </label>
+              <BotaoDeAnexar key={tipo} rotulo={`Anexar ${ROTULO_DO_ANEXO[tipo].toLowerCase()}`} ocupado={subindo} textoOcupado="Enviando…" aoEscolher={novos => void anexar(tipo, novos)} />
             ))}
           </div>
           <span className="acn-ajuda">Até {LIMITE_DE_ARQUIVOS} arquivos de {LIMITE_DO_ARQUIVO_MB} MB. O comprovante anexado aqui já vem preenchido na baixa do título, nas Contas a pagar.</span>
