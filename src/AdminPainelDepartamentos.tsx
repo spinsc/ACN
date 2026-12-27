@@ -23,18 +23,22 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { normalizarBusca } from './SearchUtils';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Faixa, Selo } from './Interface';
-import type { Livre } from './LivreTipos';
+import { marcarDetalheGravado } from './JanelaFecharFora';
+import { FaixaNaoLido, PainelDoAdmin } from './AdminPecas';   // visual novo (etapa 27, 27/12/2026)
+import type { Database } from './banco/tipos.compras';
+
+type Departamento = Database['public']['Tables']['compras_departamentos']['Row'];
 
 const TABELA = 'compras_departamentos';
 const VAZIO = { nome: '', gestor_id: '', gestor_nome: '' };
 
 export function PainelDepartamentosCompras() {
-  const [departamentos, setDepartamentos] = useState<Livre[]>([]);
-  const [usuarios, setUsuarios] = useState<Livre[]>([]);
+  const [departamentos, setDepartamentos] = useState<Departamento[]>([]);
+  const [usuarios, setUsuarios] = useState<{ id: string; nome: string }[]>([]);
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
   const [form, setForm] = useState({ ...VAZIO });
-  const [editando, setEditando] = useState<Livre | null>(null);
+  const [editando, setEditando] = useState<Departamento | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const trava = useRef(false);   // vale desde o primeiro clique (o estado só chega no desenho seguinte)
@@ -54,11 +58,11 @@ export function PainelDepartamentosCompras() {
   useEffect(() => { ler(); }, [ler]);
 
   const travado = !!erro || !lido || ocupado;
-  const gestorAtivo = (id: unknown) => usuarios.some((u: Livre) => String(u.id) === String(id));
+  const gestorAtivo = (id: unknown) => usuarios.some((u) => String(u.id) === String(id));
 
   const abrirNovo = () => { setForm({ ...VAZIO }); setEditando(null); setShowForm(true); };
-  const abrirEdicao = (d: Livre) => { setForm({ nome: d.nome, gestor_id: d.gestor_id, gestor_nome: d.gestor_nome }); setEditando(d); setShowForm(true); };
-  const fechar = () => { setForm({ ...VAZIO }); setEditando(null); setShowForm(false); };
+  const abrirEdicao = (d: Departamento) => { marcarDetalheGravado(); setForm({ nome: d.nome, gestor_id: d.gestor_id, gestor_nome: d.gestor_nome }); setEditando(d); setShowForm(true); };
+  const fechar = () => { marcarDetalheGravado(); setForm({ ...VAZIO }); setEditando(null); setShowForm(false); };
 
   const salvar = async () => {
     if (trava.current || erro || !lido) return;
@@ -86,7 +90,7 @@ export function PainelDepartamentosCompras() {
     }
   };
 
-  const mudarAtivo = async (d: Livre) => {
+  const mudarAtivo = async (d: Departamento) => {
     if (trava.current || erro || !lido) return;
     trava.current = true;   // vale já para a pergunta: dois cliques seguidos não abrem duas perguntas
     if (d.ativo && !await confirmar(`Desativar "${d.nome}"?\nOs pedidos de compra ligados a este departamento que ainda não passaram pela aprovação do gestor (${d.gestor_nome}) deixam de pedi-la, e o departamento some da escolha. Dá para reativar depois.`)) { trava.current = false; return; }
@@ -106,20 +110,14 @@ export function PainelDepartamentosCompras() {
   const gestorForaDaLista = editando && form.gestor_id && !gestorAtivo(form.gestor_id);
 
   return (
-    <div className="sec-card acn-dep">
-      <div className="sec-hdr no-collapse"><span>🏢 Departamentos de Compras{lido && !erro ? ` (${departamentos.length})` : ''}</span></div>
-      <div className="sec-body">
-        <Faixa tom="info">
-          Cada pedido de compra pode ser vinculado a um departamento. Assim que a 1ª cotação de fornecedor é lançada nesse pedido, o gestor responsável é mencionado e precisa aprovar — em paralelo às alçadas por valor, quando também se aplicarem.
-        </Faixa>
+    <PainelDoAdmin className="acn-dep" guarda titulo="Departamentos de Compras" contagem={lido && !erro ? departamentos.length : null}
+      acoes={<Botao variante="primario" icone={mdiPlus} disabled={travado} onClick={abrirNovo}>Novo Departamento</Botao>}
+      sub={<>Cada pedido de compra pode ser vinculado a um departamento. Assim que a 1ª cotação de fornecedor é lançada nesse pedido, o gestor responsável é mencionado e precisa aprovar — em paralelo às alçadas por valor, quando também se aplicarem.</>}>
         {erro && (
-          <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>
+          <FaixaNaoLido onTentar={ler}>
             Não foi possível ler os departamentos ({erro}). Isso não quer dizer que não haja nenhum cadastrado. Enquanto não forem lidos, não dá para criar, editar nem desativar.
-          </Faixa>
+          </FaixaNaoLido>
         )}
-        <div className="acn-dep-barra">
-          <Botao variante="primario" pequeno icone={mdiPlus} disabled={travado} onClick={abrirNovo}>Novo Departamento</Botao>
-        </div>
 
         {showForm && (
           <form className="acn-filtros acn-filtros-campos acn-dep-form" onSubmit={e => { e.preventDefault(); salvar(); }}>
@@ -174,7 +172,6 @@ export function PainelDepartamentosCompras() {
             </table>
           </div>
         )}
-      </div>
-    </div>
+    </PainelDoAdmin>
   );
 }

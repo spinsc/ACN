@@ -4,6 +4,7 @@
 // horas e tarefas por período.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { createPortal } from 'react-dom';
 import { bancoDemandas as supabase } from './banco';
@@ -737,9 +738,8 @@ function RelatorioGerencial() {
     const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
     const tabela = (cab: string[], linhas: unknown[][]) => `<table><thead><tr>${cab.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr>${l.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Relatório gerencial da Engenharia</title>
-      <style>body{font:12px Arial,sans-serif;color:#17212b;margin:24px}h1{font-size:18px;margin:0 0 4px}h2{font-size:13px;margin:18px 0 6px}
-      .sub{color:#6b7886}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #dee4ea;padding:4px 6px;text-align:left;vertical-align:top}
-      th{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:#6b7886}</style></head><body>
+      <style>${CSS_DO_PAPEL}body{margin:24px}h1{font-size:18px}h2{font-size:13px;color:#0b3f50;margin:18px 0 6px;padding-bottom:3px;border-bottom:0}
+      .sub{color:#52606b}th,td{padding:4px 6px}th{font-size:10px;text-transform:uppercase;letter-spacing:.04em}</style></head><body>
       <h1>Relatório gerencial da Engenharia</h1>
       <div class="sub">${dataBr(periodo.de)} a ${dataBr(periodo.ate)} · ${esc(pessoa || 'equipe inteira')} · o tempo conta ${HORARIO_CONTAGEM_TEXTO}, sem as pausas; fora disso, só hora extra aprovada</div>
       <p>Horas trabalhadas: <b>${fmtHoras(totalSeg)}</b> (${fmtHoras(totalExtra)} de hora extra) · Tarefas: ${itens.length} (${concluidas.length} concluídas no período) · Média por tarefa concluída: ${fmtHoras(media(concluidas))} · Média por OP: ${fmtHoras(mediaPorOp)} · Em pausa: ${fmtHoras(totalPausado)}</p>

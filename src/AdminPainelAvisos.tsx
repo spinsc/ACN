@@ -24,7 +24,10 @@ import { mdiClose, mdiPause, mdiPencilOutline, mdiPlay, mdiTrashCanOutline } fro
 import { bancoGeral as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { confirmar } from './Feedback';
-import { Botao, Chips, Faixa, Selo } from './Interface';
+import { Botao, Chips } from './Interface';
+import { CartaoVn, SeloVn } from './VisualNovo';   // visual novo (etapa 27, 27/12/2026)
+import { marcarDetalheGravado } from './JanelaFecharFora';
+import { FaixaNaoLido, PainelDoAdmin } from './AdminPecas';   // visual novo (etapa 27, 27/12/2026)
 import Linkify from './Linkify';
 import { podeMexerNoAviso, podePublicarAviso } from './utils/permissoes';
 // 12e92b (27/11/2026): as regras e a gravação saíram daqui para os módulos que o quadro flutuante 📌 também usa (o formulário, a validade, as perguntas, as frases, a trava
@@ -34,6 +37,9 @@ import {
 } from './AvisosRegras';
 import { TABELA_AVISOS as TABELA, alternarAtivoDoAviso, excluirAviso, salvarAviso, useGravacaoTravada } from './AvisosGravacao';
 import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.geral';
+
+type Aviso = Database['public']['Tables']['avisos_sistema']['Row'];
 
 const lerUsuario = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
 
@@ -41,7 +47,7 @@ export function PainelAvisos() {
   const currentUser = lerUsuario();
   const podeGerenciar = podePublicarAviso(currentUser);
 
-  const [avisos, setAvisos] = useState<Livre[]>([]);
+  const [avisos, setAvisos] = useState<Aviso[]>([]);
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
   const [form, setForm] = useState<Livre>({ ...VAZIO });
@@ -64,19 +70,20 @@ export function PainelAvisos() {
 
   const { comTrava, ocupado, trava } = useGravacaoTravada(carregar);   // a trava vale desde o primeiro clique; a lista é relida no fim, aconteça o que acontecer
   const sujo = !mesmoFormAviso(form, original);
-  const zerarForm = () => { setEditId(null); setForm({ ...VAZIO }); setOriginal({ ...VAZIO }); };
+  const zerarForm = () => { marcarDetalheGravado(); setEditId(null); setForm({ ...VAZIO }); setOriginal({ ...VAZIO }); };
 
   const salvar = () => comTrava(async () => { if (await salvarAviso({ form, editId, avisos, usuario: currentUser })) zerarForm(); });   // falhou: o formulário fica como está, com o que foi digitado
 
-  const excluir = (av: Livre) => comTrava(async () => {
+  const excluir = (av: Aviso) => comTrava(async () => {
     if (await excluirAviso({ av, usuario: currentUser }) && editId === av.id) zerarForm();   // o formulário apontava para uma linha que acabou de sair
   });
 
-  const alternarAtivo = (av: Livre) => comTrava(async () => { await alternarAtivoDoAviso({ av, usuario: currentUser }); });
+  const alternarAtivo = (av: Aviso) => comTrava(async () => { await alternarAtivoDoAviso({ av, usuario: currentUser }); });
 
-  const iniciarEdicao = async (av: Livre) => {
+  const iniciarEdicao = async (av: Aviso) => {
     if (trava.current || !podeMexerNoAviso(currentUser, av) || editId === av.id) return;
     if (sujo && !await confirmar(perguntaDescartarAoAbrir(!!editId))) return;
+    marcarDetalheGravado();   // o que havia já foi descartado (ou não havia nada)
     const f = formDoAviso(av);
     setEditId(av.id); setForm(f); setOriginal(f);
     cartaoForm.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });   // no celular a lista fica abaixo do formulário
@@ -88,19 +95,20 @@ export function PainelAvisos() {
   };
 
   const agora = new Date();
-  const expirado = (av: Livre) => !av.permanente && !!av.data_expiracao && new Date(av.data_expiracao) <= agora;
-  const ehAtivo = (av: Livre) => av.ativo && !expirado(av);
+  const expirado = (av: Aviso) => !av.permanente && !!av.data_expiracao && new Date(av.data_expiracao) <= agora;
+  const ehAtivo = (av: Aviso) => av.ativo && !expirado(av);
   const visiveis = avisos.filter(av => filtro === 'ativos' ? ehAtivo(av) : filtro === 'expirados' ? !ehAtivo(av) : true);
   const faltaTexto = faltaTextoNoAviso(form);
   const set = (patch: Livre) => setForm((f: Livre) => ({ ...f, ...patch }));
 
   return (
+    <PainelDoAdmin className={'acn-avsa-pag'} titulo="Avisos" sub={podeGerenciar ? 'O que você publica aqui aparece para todo mundo no painel de recados.' : undefined}>
     <div className={'acn-avsa' + (podeGerenciar ? '' : ' so-lista')}>
       {/* ── FORMULÁRIO ── */}
       {podeGerenciar && (
-        <div className="sec-card" ref={cartaoForm}>
-          <div className="sec-hdr no-collapse"><span>{editId ? '✏️ Editar aviso' : '+ Novo aviso'}</span></div>
-          <div className="sec-body acn-avsa-form">
+        <div className="acn-vn-detalhe acn-avsa-lado" ref={cartaoForm}>
+          <CartaoVn titulo={editId ? 'Editar aviso' : 'Novo aviso'}>
+          <div className="acn-avsa-form">
             <div className="form-group">
               <label className="acn-label" htmlFor="acn-avsa-titulo">Título *</label>
               <input id="acn-avsa-titulo" className="acn-input" value={form.titulo} placeholder="Ex: Reunião amanhã às 9h" onChange={e => set({ titulo: e.target.value })} />
@@ -128,7 +136,7 @@ export function PainelAvisos() {
             </div>
             <label className="acn-check">
               <input type="checkbox" checked={!!form.permanente} onChange={e => set({ permanente: e.target.checked, data_expiracao: '' })} />
-              <span>📌 Manter permanentemente</span>
+              <span>Manter permanentemente</span>
             </label>
             {!form.permanente && (
               <div className="form-group">
@@ -137,12 +145,13 @@ export function PainelAvisos() {
               </div>
             )}
             <div className="acn-avsa-botoes">
-              <Botao variante="primario" disabled={ocupado || faltaTexto} onClick={salvar}>
+              <Botao variante="primario" data-acn-salvar="" disabled={ocupado || faltaTexto} onClick={salvar}>
                 {ocupado ? 'Salvando…' : editId ? 'Atualizar' : 'Publicar'}
               </Botao>
               {editId && <Botao icone={mdiClose} disabled={ocupado} onClick={cancelarEdicao}>Cancelar edição</Botao>}
             </div>
           </div>
+          </CartaoVn>
         </div>
       )}
 
@@ -156,9 +165,9 @@ export function PainelAvisos() {
           ]} />
 
         {erro && (
-          <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>
+          <FaixaNaoLido onTentar={carregar}>
             Não foi possível ler os avisos ({erro}). Isso não quer dizer que não haja nenhum publicado.
-          </Faixa>
+          </FaixaNaoLido>
         )}
 
         {!lido ? <div className="acn-empty">Carregando…</div>
@@ -175,16 +184,16 @@ export function PainelAvisos() {
                     <div className="acn-avs-item-cab">
                       <span className="acn-avs-item-tit">{av.titulo}</span>
                       <div className="acn-avs-tags">
-                        <span className="acn-avs-tag">{av.tipo === 'diretoria' ? '🏢 Diretoria' : '👮 Admin'}</span>
-                        <span className="acn-avs-crit" data-crit={crit}>{crit}</span>
-                        {!av.ativo && <Selo familia="neutro" ponto={false}>inativo</Selo>}
-                        {venceu && <Selo familia="erro" ponto={false}>expirado</Selo>}
+                        <span className="acn-avs-tag">{av.tipo === 'diretoria' ? 'Diretoria' : 'Admin'}</span>
+                        <SeloVn tom={crit === 'alta' ? 'ruim' : crit === 'media' ? 'atencao' : 'neutro'}>{crit === 'media' ? 'média' : crit}</SeloVn>
+                        {!av.ativo && <SeloVn>inativo</SeloVn>}
+                        {venceu && <SeloVn tom="ruim">expirado</SeloVn>}
                       </div>
                     </div>
                     <div className="acn-avs-msg"><Linkify text={av.mensagem} /></div>
                     <div className="acn-avs-meta">
-                      <span>✍️ {av.criado_por_nome || '—'}{criadoEmLabel(av) ? ` · ${criadoEmLabel(av)}` : ''}</span>
-                      <span>{av.permanente ? '📌 Permanente' : av.data_expiracao ? `⏱ Até ${new Date(av.data_expiracao).toLocaleString('pt-BR')}` : 'Sem data de validade'}</span>
+                      <span>{av.criado_por_nome || '—'}{criadoEmLabel(av) ? ` · ${criadoEmLabel(av)}` : ''}</span>
+                      <span>{av.permanente ? 'Permanente' : av.data_expiracao ? `Até ${new Date(av.data_expiracao).toLocaleString('pt-BR')}` : 'Sem data de validade'}</span>
                     </div>
                     {meu && (
                       <div className="acn-avsa-acoes">
@@ -200,5 +209,6 @@ export function PainelAvisos() {
           )}
       </div>
     </div>
+    </PainelDoAdmin>
   );
 }

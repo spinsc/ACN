@@ -1,6 +1,7 @@
 // RH › Comissões: o cálculo da comissão dos técnicos, o histórico dos fechamentos e as OS e OPs de cada técnico. Saiu do RHTab.tsx em 26/12/2026 (etapa 22 do visual novo):
 // Lista (o técnico ao lado) ou Tabela. As contas, os filtros, o Aprovar e o que se grava são os de antes. A tela "Comissões" do menu (acesso restrito) é a mesma, sem a parte dos técnicos.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { escDados } from './EscaparHtml';
 import { bancoRh as supabase } from './banco';
 import { combinaBusca } from './SearchUtils';
@@ -134,9 +135,9 @@ const familiaStatusOS = (s: string | null | undefined) => { for (const k of Obje
 
 const imprimirTecnicos = (filtrado: Tecnico[]) => {
   const rows = escDados(filtrado).map(tec =>
-    `<tr style="background:#f0f9ff"><td colspan="5" style="padding:8px 10px;font-weight:700;font-size:12px;border-top:2px solid #bfdbfe">` +
+    `<tr style="background:#e7f2f5"><td colspan="5" style="padding:8px 10px;font-weight:700;font-size:12px;border-top:2px solid #0f5f78">` +
     `${tec.semResp ? 'SEM RESPONSÁVEL — informar o responsável nestas OPs' : tec.nome + ' ' + (tec.func ? '— ' + (tec.func.cargo||'') : '(nao cadastrado)')}` +
-    ` <span style="font-size:10px;color:#64748b">${tec.totalOS} OS · ${tec.totalOP} OP</span></td></tr>` +
+    ` <span style="font-size:10px;color:#52606b">${tec.totalOS} OS · ${tec.totalOP} OP</span></td></tr>` +
     tec.os.map((o) =>
       `<tr><td style="padding:4px 10px 4px 24px">${o.numero}</td><td>OS</td>` +
       `<td>${o.cliente}</td><td>${o.status}</td><td>${fmtDt(o.inicio)}${o.fim ? ' > ' + fmtDt(o.fim) : ''}</td></tr>`
@@ -147,10 +148,8 @@ const imprimirTecnicos = (filtrado: Tecnico[]) => {
     ).join('')
   ).join('');
   const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Relatorio Tecnicos</title>` +
-    `<style>body{font-family:Arial,sans-serif;font-size:11px;margin:25px;}h2{text-align:center;font-size:14px;}` +
-    `.sub{text-align:center;font-size:10px;color:#555;margin-bottom:18px;}` +
-    `table{width:100%;border-collapse:collapse;}th{background:#1e293b;color:#fff;padding:6px 8px;text-align:left;font-size:10px;}` +
-    `td{padding:3px 8px;border-bottom:1px solid #f1f5f9;font-size:10px;}@media print{body{margin:12mm;}}</style></head><body>` +
+    `<style>${CSS_DO_PAPEL}body{font-size:11px;margin:25px}h2{font-size:16px}.sub{font-size:10px;color:#52606b;margin-bottom:18px}` +
+    `th{font-size:10px}td{padding:3px 8px;font-size:10px}@media print{body{margin:12mm}}</style></head><body>` +
     `<h2>ACN SINAL VERDE — RELATORIO DE TECNICOS</h2>` +
     `<div class="sub">Emitido em ${new Date().toLocaleString('pt-BR')}</div>` +
     `<table><thead><tr><th>Nr</th><th>Tipo</th><th>Cliente</th><th>Status</th><th>Periodo</th></tr></thead>` +

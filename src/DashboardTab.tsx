@@ -991,7 +991,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       case 'telecom':      return <TelecomTab currentUser={currentUser} />;
       case 'ajustes':      return <AjustesProjetoTab currentUser={currentUser} />;
       case 'minhas_solicitacoes': return <MinhasSolicitacoesTab currentUser={currentUser} />;
-      case 'manuais':      return <ManuaisTab currentUser={currentUser} />;
+      case 'manuais':      return <ManuaisTab />;
       case 'pcp':          return <PCPTab currentUser={currentUser} />;
       case 'serralheria':  return <SetorDemandaTab currentUser={currentUser} setor="Serralheria" cor="#ea580c" telaEndereco="serralheria" />;
       case 'chicotes':     return <SetorDemandaTab currentUser={currentUser} setor="Chicotes" cor="#7c3aed" telaEndereco="chicotes" />;

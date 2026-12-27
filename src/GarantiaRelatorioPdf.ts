@@ -1,4 +1,5 @@
 import type { Livre } from './LivreTipos';
+import { CABECA_DO_PDF, COR_DO_PDF } from './VisualNovoImpresso';
 // ─────────────────────────────────────────────────────────────────────────────
 // ATENDIMENTO EM GARANTIA — o PDF do relatório semanal (G6, 20/10/2026)
 // Só desenha o modelo de GarantiaRelatorio.ts (a mesma conta da tela), no desenho do documento de comissões (ComissaoDocumento.ts): A4 paisagem, cabeçalho, critério, resumo e as seções.
@@ -23,42 +24,42 @@ export async function emitirRelatorioGarantia(modelo: Livre, { salvar = true } =
   const tabela = (head: string[], body: Livre[][], { rodape, colunasDir = [], atencaoColuna }: Livre = {}) => {
     autoTable(doc, {
       head: [head], body: rodape ? [...body, rodape] : body, startY: y, theme: 'grid', margin: { left: L, right: L },
-      headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 7, cellPadding: 1.6 },
-      bodyStyles: { fontSize: 7, cellPadding: 1.4, textColor: 20 },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
+      headStyles: { ...CABECA_DO_PDF, fontSize: 7, cellPadding: 1.6 },
+      bodyStyles: { fontSize: 7, cellPadding: 1.4, textColor: COR_DO_PDF.tinta },
+      alternateRowStyles: { fillColor: COR_DO_PDF.zebra },
       columnStyles: Object.fromEntries(head.map((_, c: number) => [c, colunasDir.includes(c) ? { halign: 'right' } : {}])),
       didParseCell: (d) => {
         if (d.section !== 'body') return;
-        if (rodape && d.row.index === body.length) { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = [226, 232, 240]; }
+        if (rodape && d.row.index === body.length) { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = COR_DO_PDF.total; }
         // a coluna de dias entra em destaque quando passa do prazo (a conta é a do modelo: o texto já é o número de dias)
-        if (atencaoColuna != null && d.column.index === atencaoColuna && Number(d.cell.raw) >= (modelo.prazoParado || 5)) { d.cell.styles.textColor = [180, 83, 9]; d.cell.styles.fontStyle = 'bold'; }
+        if (atencaoColuna != null && d.column.index === atencaoColuna && Number(d.cell.raw) >= (modelo.prazoParado || 5)) { d.cell.styles.textColor = COR_DO_PDF.ruim; d.cell.styles.fontStyle = 'bold'; }
       },
     });
     y = doc.lastAutoTable.finalY + 4;
   };
 
-  texto('ACN SINAL VERDE', { tam: 9, negrito: true, cor: [15, 118, 110] });
+  texto('ACN SINAL VERDE', { tam: 9, negrito: true, cor: COR_DO_PDF.marca });
   texto(modelo.titulo, { tam: 14, negrito: true });
-  texto(modelo.periodo, { tam: 11, negrito: true, cor: [51, 65, 85] });
-  texto(modelo.emitido, { tam: 8, cor: [100, 100, 100] });
+  texto(modelo.periodo, { tam: 11, negrito: true, cor: COR_DO_PDF.texto });
+  texto(modelo.emitido, { tam: 8, cor: COR_DO_PDF.apagado });
   y += 1;
-  modelo.criterio.forEach((c: string) => texto(c, { tam: 8, cor: [71, 85, 105] }));
+  modelo.criterio.forEach((c: string) => texto(c, { tam: 8, cor: COR_DO_PDF.apagado }));
   y += 2;
 
-  texto('RESUMO', { tam: 10, negrito: true, cor: [15, 118, 110] });
+  texto('RESUMO', { tam: 10, negrito: true, cor: COR_DO_PDF.marca });
   tabela(['Indicador', 'Valor'], modelo.resumo.map((r: Livre) => [r.rotulo, r.valor]), { colunasDir: [1] });
 
   modelo.secoes.forEach((s: Livre) => {
     nova(26);
-    texto(s.titulo, { tam: 9.5, negrito: true, cor: [15, 118, 110] });
-    if (s.info) texto(s.info, { tam: 7.5, cor: [100, 100, 100] });
-    if (!s.body.length) { texto(s.vazio || 'Nada a mostrar.', { tam: 8, cor: [100, 100, 100] }); return; }
+    texto(s.titulo, { tam: 9.5, negrito: true, cor: COR_DO_PDF.marca });
+    if (s.info) texto(s.info, { tam: 7.5, cor: COR_DO_PDF.apagado });
+    if (!s.body.length) { texto(s.vazio || 'Nada a mostrar.', { tam: 8, cor: COR_DO_PDF.apagado }); return; }
     tabela(s.head, s.body, { rodape: s.rodape, colunasDir: s.colunasDir || [], atencaoColuna: s.atencaoColuna });
   });
 
   const paginas = doc.getNumberOfPages();
   for (let p = 1; p <= paginas; p++) {
-    doc.setPage(p); doc.setFontSize(7); doc.setTextColor(130);
+    doc.setPage(p); doc.setFontSize(7); doc.setTextColor(...COR_DO_PDF.apagado);
     doc.text(`${modelo.titulo} — ${modelo.periodo}`, L, 205);
     doc.text(`página ${p} de ${paginas}`, 297 - L, 205, { align: 'right' });
   }

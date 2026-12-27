@@ -25,6 +25,7 @@ import { bancoCadastros as supabase } from './banco';
 import { normalizarBusca, combinaBusca } from './SearchUtils';
 import { confirmar } from './Feedback';
 import { SelectBusca, Botao } from './Interface';
+import { CartaoVn } from './VisualNovo';   // o painel da FIPE no Admin (etapa 27, 27/12/2026)
 import Icone from './Icone';
 import { mdiCarOutline, mdiRefresh, mdiTimerSandEmpty } from '@mdi/js';
 import { ehAdminOuGerente } from './utils/permissoes';
@@ -282,19 +283,12 @@ export function PainelFipeSync({ currentUser }: { currentUser: UsuarioLogado }) 
 
   // 12e55 (09/10/2026): só aparência — o vermelho/verde do cabeçalho (catálogo velho ou em dia) virou o tom do título e do botão, por [data-fip] no design.css
   return (
-    <div className="sec-card acn-fip">
-      <div className="sec-hdr">
-        <span className="acn-fip-tit" data-fip={velho ? 'velho' : 'ok'}>
-          <Icone path={mdiCarOutline} size={16} /> Catálogo de veículos (Tabela FIPE)
-        </span>
-        {pode && (
-          <Botao pequeno variante={velho ? 'perigo' : 'primario'} icone={rodando ? undefined : mdiRefresh}
-            onClick={e => { e.stopPropagation(); rodar(); }} disabled={rodando}>
-            {rodando ? 'Atualizando…' : 'Atualizar da FIPE'}
-          </Botao>
-        )}
-      </div>
-      <div className="sec-body">
+    <CartaoVn className="acn-fip" titulo={<span className="acn-fip-tit" data-fip={velho ? 'velho' : 'ok'}><Icone path={mdiCarOutline} size={16} /> Catálogo de veículos (Tabela FIPE)</span>}
+      extra={pode ? (
+        <Botao pequeno variante={velho ? 'perigo' : 'primario'} icone={rodando ? undefined : mdiRefresh} onClick={() => { rodar(); }} disabled={rodando}>
+          {rodando ? 'Atualizando…' : 'Atualizar da FIPE'}
+        </Botao>
+      ) : undefined}>
         <div className="acn-fip-linha">
           {contagem.marcas} marcas e {contagem.modelos.toLocaleString('pt-BR')} modelos no banco.
           {sync?.rodou_em
@@ -318,7 +312,6 @@ export function PainelFipeSync({ currentUser }: { currentUser: UsuarioLogado }) 
           que aquele modelo é usado — baixar os anos de todos seria uma consulta por modelo,
           cerca de 15 mil.
         </div>
-      </div>
-    </div>
+    </CartaoVn>
   );
 }

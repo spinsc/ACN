@@ -1,6 +1,7 @@
 // Os papéis do RH: a autorização de saída ou entrada e os relatórios de horas (com as contas deles). Saíram do RHTab.tsx em 26/12/2026 (etapa 22 do visual novo), iguais:
 // o desenho dos impressos é a etapa 30.
 import { escDados } from './EscaparHtml';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { departamentosTexto } from './RhDepartamentos';
 import type { Autorizacao, Funcionario, Lancamento } from './RhTipos';
 import { fmtMin, sinalDoTipo } from './RhComum';
@@ -35,17 +36,17 @@ export function imprimirAutorizacao(autGravada: Pick<Autorizacao, 'tipo' | 'data
   const labelColaborador = isTerceiro ? 'Prestador / Terceiro' : 'Funcionário';
   const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
   <title>${tituloDoc}</title>
-  <style>
-    body { font-family: Arial, sans-serif; font-size: 12px; margin: 30px; color: #000; }
-    h2 { text-align: center; font-size: 15px; margin-bottom: 4px; }
-    .sub { text-align: center; font-size: 11px; margin-bottom: 20px; color: #555; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-    td { padding: 6px 10px; border: 1px solid #999; vertical-align: top; }
-    .label { font-weight: bold; width: 38%; background: #f5f5f5; }
+  <style>${CSS_DO_PAPEL}
+    body { margin: 30px; }
+    h2 { font-size: 16px; margin-bottom: 6px; }
+    .sub { font-size: 11px; margin-bottom: 20px; color: #52606b; }
+    table { margin-bottom: 16px; }
+    td { padding: 6px 10px; border: 1px solid #9fb0ba; }
+    .label { font-weight: bold; width: 38%; background: #e7f2f5; color: #0b3f50; }
     .assinatura { display: flex; justify-content: space-between; margin-top: 40px; }
     .assinatura div { width: 45%; text-align: center; }
-    .linha { border-top: 1px solid #000; margin-bottom: 4px; }
-    .obs { background: #fffbe6; border: 1px solid #ccc; padding: 8px; margin-bottom: 16px; font-size: 11px; }
+    .linha { border-top: 1px solid #14222b; margin-bottom: 4px; }
+    .obs { background: #fff4d6; border: 1px solid #c98a0c; border-radius: 6px; padding: 8px; margin-bottom: 16px; font-size: 11px; }
     @media print { body { margin: 15mm; } }
   </style></head><body>
   <h2>ACN SINAL VERDE — ${tituloDoc}</h2>
@@ -76,37 +77,37 @@ export function imprimirAutorizacao(autGravada: Pick<Autorizacao, 'tipo' | 'data
 // ─────────────────────────────────────────────────────────────────────────────
 function gerarHtmlRelatorio(titulo: string, periodoLabel: string, linhas: LinhaDeHoras[], totais: TotaisDeHoras) {
   const badge = (txt: string, cor: string) =>
-    `<span style="background:${cor};color:white;border-radius:3px;padding:1px 7px;font-size:10px;font-weight:700;">${txt}</span>`;
+    `<span style="border:1.5px solid ${cor};background:#fff;color:#14222b;border-radius:3px;padding:0 6px;font-size:10px;font-weight:700;">${txt}</span>`;
 
   titulo = escHtml(titulo); periodoLabel = escHtml(periodoLabel);
   const rows = linhas.map(l => `
     <tr>
       <td>${escHtml(l.nome)}</td>
-      <td style="text-align:center;color:#16a34a;font-weight:700">${fmtMin(l.credito)}</td>
-      <td style="text-align:center;color:#dc2626;font-weight:700">${fmtMin(-l.debito)}</td>
-      <td style="text-align:center;font-weight:800;color:${l.saldo>=0?'#16a34a':'#dc2626'}">${fmtMin(l.saldo)}</td>
-      <td style="text-align:center">${l.faltas > 0 ? badge(String(l.faltas),'#dc2626') : '—'}</td>
-      <td style="text-align:center">${l.atestados > 0 ? badge(String(l.atestados),'#6b7280') : '—'}</td>
-      <td style="text-align:center">${l.declaracoes > 0 ? badge(String(l.declaracoes),'#d97706') : '—'}</td>
-      <td style="text-align:center">${l.saidasAnt > 0 ? badge(String(l.saidasAnt),'#ef4444') : '—'}</td>
-      <td style="text-align:center">${l.entradasAnt > 0 ? badge(String(l.entradasAnt),'#22c55e') : '—'}</td>
+      <td style="text-align:center;color:#135c32;font-weight:700">${fmtMin(l.credito)}</td>
+      <td style="text-align:center;color:#9c1b18;font-weight:700">${fmtMin(-l.debito)}</td>
+      <td style="text-align:center;font-weight:800;color:${l.saldo>=0?'#135c32':'#9c1b18'}">${fmtMin(l.saldo)}</td>
+      <td style="text-align:center">${l.faltas > 0 ? badge(String(l.faltas),'#9c1b18') : '—'}</td>
+      <td style="text-align:center">${l.atestados > 0 ? badge(String(l.atestados),'#52606b') : '—'}</td>
+      <td style="text-align:center">${l.declaracoes > 0 ? badge(String(l.declaracoes),'#c98a0c') : '—'}</td>
+      <td style="text-align:center">${l.saidasAnt > 0 ? badge(String(l.saidasAnt),'#b3221f') : '—'}</td>
+      <td style="text-align:center">${l.entradasAnt > 0 ? badge(String(l.entradasAnt),'#2e8b57') : '—'}</td>
     </tr>`).join('');
 
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
   <title>${titulo}</title>
-  <style>
-    body{font-family:Arial,sans-serif;font-size:11px;margin:25px;color:#111;}
-    h2{font-size:14px;text-align:center;margin:0 0 2px;}
-    .sub{text-align:center;font-size:10px;color:#555;margin-bottom:18px;}
-    table{width:100%;border-collapse:collapse;margin-bottom:16px;}
-    th{background:#1e293b;color:#cbd5e1;padding:6px 8px;text-align:left;font-size:10px;}
-    td{padding:5px 8px;border-bottom:1px solid #e5e7eb;font-size:10px;vertical-align:middle;}
-    tr:nth-child(even) td{background:#f9fafb;}
-    .totais td{background:#f1f5f9!important;font-weight:700;border-top:2px solid #334155;}
-    .destaques{background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:12px;margin-top:12px;font-size:10px;}
-    .destaques h3{margin:0 0 8px;font-size:11px;color:#92400e;}
-    .chip{display:inline-block;margin:2px 4px;padding:2px 8px;border-radius:10px;font-weight:700;font-size:10px;}
-    @media print{body{margin:12mm;}}
+  <style>${CSS_DO_PAPEL}
+    body{font-size:11px;margin:25px}
+    h2{font-size:16px;margin-bottom:4px}
+    .sub{font-size:10px;color:#52606b;margin-bottom:18px}
+    table{margin-bottom:16px}
+    th{font-size:10px}
+    td{padding:5px 8px;font-size:10px;vertical-align:middle}
+    tr:nth-child(even) td{background:#f7f9fa}
+    .totais td{background:#e8edf0!important;font-weight:700;border-top:2px solid #0f5f78}
+    .destaques{background:#fff4d6;border:1px solid #c98a0c;border-radius:6px;padding:12px;margin-top:12px;font-size:10px}
+    .destaques h3{margin:0 0 8px;font-size:11px;color:#4a3200}
+    .chip{display:inline-block;margin:2px 4px;padding:2px 8px;border-radius:10px;font-weight:700;font-size:10px}
+    @media print{body{margin:12mm}}
   </style></head><body>
   <h2>ACN SINAL VERDE — ${titulo.toUpperCase()}</h2>
   <div class="sub">Período: ${periodoLabel} · Emitido em ${new Date().toLocaleString('pt-BR')}</div>
@@ -121,9 +122,9 @@ function gerarHtmlRelatorio(titulo: string, periodoLabel: string, linhas: LinhaD
       ${rows}
       <tr class="totais">
         <td>TOTAL GERAL</td>
-        <td style="text-align:center;color:#16a34a">${fmtMin(totais.credito)}</td>
-        <td style="text-align:center;color:#dc2626">${fmtMin(-totais.debito)}</td>
-        <td style="text-align:center;color:${totais.saldo>=0?'#16a34a':'#dc2626'}">${fmtMin(totais.saldo)}</td>
+        <td style="text-align:center;color:#135c32">${fmtMin(totais.credito)}</td>
+        <td style="text-align:center;color:#9c1b18">${fmtMin(-totais.debito)}</td>
+        <td style="text-align:center;color:${totais.saldo>=0?'#135c32':'#9c1b18'}">${fmtMin(totais.saldo)}</td>
         <td style="text-align:center">${totais.faltas||0}</td>
         <td style="text-align:center">${totais.atestados||0}</td>
         <td style="text-align:center">${totais.declaracoes||0}</td>
@@ -135,11 +136,11 @@ function gerarHtmlRelatorio(titulo: string, periodoLabel: string, linhas: LinhaD
   ${(totais.faltas||totais.atestados||totais.declaracoes||totais.saidasAnt||totais.entradasAnt) ? `
   <div class="destaques">
     <h3>Destaques do Período</h3>
-    ${totais.faltas ? `<span class="chip" style="background:#fde8e8;color:#dc2626">${totais.faltas} falta(s)</span>` : ''}
-    ${totais.atestados ? `<span class="chip" style="background:#f1f5f9;color:#6b7280">${totais.atestados} atestado(s)</span>` : ''}
-    ${totais.declaracoes ? `<span class="chip" style="background:#fffbeb;color:#d97706">${totais.declaracoes} declaração(ões)</span>` : ''}
-    ${totais.saidasAnt ? `<span class="chip" style="background:#fef2f2;color:#ef4444">${totais.saidasAnt} saída(s) antecipada(s)</span>` : ''}
-    ${totais.entradasAnt ? `<span class="chip" style="background:#f0fdf4;color:#16a34a">↪ ${totais.entradasAnt} entrada(s) antecipada(s)</span>` : ''}
+    ${totais.faltas ? `<span class="chip" style="background:#fbe3e2;color:#9c1b18">${totais.faltas} falta(s)</span>` : ''}
+    ${totais.atestados ? `<span class="chip" style="background:#e8edf0;color:#2f3f49">${totais.atestados} atestado(s)</span>` : ''}
+    ${totais.declaracoes ? `<span class="chip" style="background:#ffe4a3;color:#4a3200">${totais.declaracoes} declaração(ões)</span>` : ''}
+    ${totais.saidasAnt ? `<span class="chip" style="background:#fbe3e2;color:#9c1b18">${totais.saidasAnt} saída(s) antecipada(s)</span>` : ''}
+    ${totais.entradasAnt ? `<span class="chip" style="background:#dcf0e4;color:#135c32">↪ ${totais.entradasAnt} entrada(s) antecipada(s)</span>` : ''}
   </div>` : ''}
   <script>window.onload=function(){window.print();}<\/script>
   </body></html>`;

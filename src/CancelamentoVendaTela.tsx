@@ -1,6 +1,7 @@
 // Os pedidos de cancelamento esperando o gerente (Onda 3 do PLANO_COMERCIAL.md, 3.2): a faixa vermelha no Comercial e a janela para confirmar ou negar.
 import React, { useCallback, useRef, useState } from 'react';
-import { Botao, BotaoFechar, Faixa } from './Interface';
+import { Botao, Faixa } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { erroDoMotivo } from './MudancaDeVenda';
 import { textoDaConfirmacao, avisoNaJanela } from './CancelamentoVenda';
@@ -89,21 +90,18 @@ export function CancelamentosEsperando({ pedidos, currentUser, onRespondido }: {
         {n === 1 ? '1 OP com cancelamento pedido esperando a resposta de um gerente.' : `${n} OPs com cancelamento pedido esperando a resposta de um gerente.`}
       </Faixa>
       {aberta && (
-        <div className="modal-overlay">
-          <div className="modal-box" data-teste="janela-cancelamentos">
-            <div className="modal-title">Cancelamentos esperando resposta <BotaoFechar onClick={() => setAberta(false)} /></div>
+        <JanelaVn tamanho="media" className="acn-vn-jan-form" teste="janela-cancelamentos" titulo="Cancelamentos esperando resposta" onFechar={() => setAberta(false)}>
             {pedidos.lista.map(p => (
-              <div key={String(p.id)} className="acn-quadro" data-op={String(p.opl)}>
+              <section key={String(p.id)} className="acn-vn-cartao" data-op={String(p.opl)}>
                 <div><strong>{String(p.opl)}</strong> — {String(p.cliente_nome || 'sem cliente')} · {String(p.status_geral)}</div>
                 <div className="acn-ajuda">Pedido por {p.quemPediu} em {diaHora(p.cancel_pedido_em)}: {p.cancel_pedido_motivo}</div>
                 <div className="acn-opl-botoes">
                   <Botao pequeno variante="perigo" disabled={!!ocupado} onClick={() => { void cancelar(p); }}>{ocupado === String(p.id) ? 'Um instante…' : 'Cancelar a OP'}</Botao>
                   <Botao pequeno disabled={!!ocupado} onClick={() => { void negar(p); }}>Não cancelar</Botao>
                 </div>
-              </div>
+              </section>
             ))}
-          </div>
-        </div>
+        </JanelaVn>
       )}
     </div>
   );

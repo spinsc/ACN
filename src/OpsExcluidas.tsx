@@ -6,10 +6,11 @@
 // (a função do banco devolve a OP inteira) e o histórico é lido pelo id da OP, que não é escondido.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useState } from 'react';
-import { mdiDeleteOutline, mdiEyeOutline, mdiChevronDown, mdiChevronUp } from '@mdi/js';
-import Icone from './Icone';
+import { mdiEyeOutline, mdiChevronDown, mdiChevronUp } from '@mdi/js';
 import { bancoOp as supabase } from './banco';
 import { Botao, Faixa, Selo } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
+import { CartaoVn } from './VisualNovo';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
 import type { ReactNode } from 'react';
@@ -36,24 +37,18 @@ export function OpExcluidaModal({ op, onClose }: { op: Opl; onClose: () => void 
   const desl = op.excluida_desligado?.desligados || [];
   const avisos = op.excluida_desligado?.avisos || [];
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro" role="dialog" aria-label={`OP ${op.opl} excluída`}>
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiDeleteOutline} size={16} /> OP {op.opl} <Selo familia="erro" ponto={false}>EXCLUÍDA</Selo></span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn tamanho="media" className="acn-vn-jan-form" nome={`OP ${op.opl} excluída`} titulo={<>OP {op.opl}</>} selos={<Selo familia="erro" ponto={false}>EXCLUÍDA</Selo>} onFechar={onClose} rodape={<Botao onClick={onClose}>Fechar</Botao>}>
           <Faixa tom="erro">
             <b>Excluída por {txt(op.excluida_por)} em {quando(op.excluida_em)}.</b> Motivo: {txt(op.excluida_motivo)}
             <div>Estava em: {txt(op.excluida_status_anterior)}. Esta OP não aparece em nenhuma outra tela e o número dela não pode ser usado de novo.</div>
           </Faixa>
           {(desl.length > 0 || avisos.length > 0) && (
-            <div className="acn-quadro">
+            <CartaoVn>
               {desl.length > 0 && <><div className="acn-quadro-titulo">Foi desligado na exclusão</div>{desl.map((t: string, i: number) => <div key={i} className="acn-ajuda">• {t}</div>)}</>}
               {avisos.length > 0 && <><div className="acn-quadro-titulo">Ficou como estava (conferir)</div>{avisos.map((t: string, i: number) => <div key={i} className="acn-ajuda">• {t}</div>)}</>}
-            </div>
+            </CartaoVn>
           )}
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo">Dados da OP</div>
+          <CartaoVn titulo="Dados da OP">
             <Linha rotulo="Cliente">{txt(op.cliente_nome)}</Linha>
             <Linha rotulo="Tipo">{txt(op.tipo_projeto)} · {txt(op.faturamento_empresa || 'ACN')}</Linha>
             <Linha rotulo="Veículo">{txt(op.veiculo || op.modelo)} · chassi {txt(op.chassi)} · placa {txt(op.placa)}</Linha>
@@ -64,19 +59,15 @@ export function OpExcluidaModal({ op, onClose }: { op: Opl; onClose: () => void 
                 {itens.map((v, i: number) => <div key={i}>• {v.quantidade}× {v.nome}</div>)}
               </div>
             )}
-          </div>
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo">Histórico</div>
+          </CartaoVn>
+          <CartaoVn titulo="Histórico">
             {erroLogs && <Faixa tom="erro">Não foi possível ler o histórico ({erroLogs}).</Faixa>}
             {!erroLogs && logs.length === 0 && <div className="acn-ajuda">Sem registros.</div>}
             {logs.map((l, i) => (
               <div key={i} className="acn-ajuda">{quando(l.data_hora)} · {txt(l.usuario_nome)}{l.setor ? ` (${l.setor})` : ''} — {txt(l.evento)}</div>
             ))}
-          </div>
-        </div>
-        <div className="acn-modal-rodape"><Botao onClick={onClose}>Fechar</Botao></div>
-      </div>
-    </div>
+          </CartaoVn>
+    </JanelaVn>
   );
 }
 

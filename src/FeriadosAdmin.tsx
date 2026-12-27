@@ -10,6 +10,8 @@ import { bancoGeral as supabase } from './banco';
 import { confirmar } from './Feedback';
 import { definirFeriadosDoRelogio } from './utils/horasUteis';
 import { Botao, Chips, Tag } from './Interface';
+import { marcarDetalheGravado } from './JanelaFecharFora';
+import { PainelDoAdmin } from './AdminPecas';   // visual novo (etapa 27, 27/12/2026)
 import type { UsuarioLogado } from './UsuarioLogado';
 import {
   ABRANGENCIAS, anosDosFeriados, conjuntoDeDias, diasDoFeriado, erroDoFeriado, feriadoParaGravar, feriadosDentroDoPeriodo, fimDoFeriado, textoDoPeriodo, tocaOAno,
@@ -47,7 +49,7 @@ export default function PainelFeriados({ currentUser }: { currentUser?: UsuarioL
 
   const dentro = form.data && form.data_fim ? feriadosDentroDoPeriodo(form, feriados.filter(f => f.id !== editando)) : [];
 
-  const limpar = () => { setEditando(null); setForm(f => ({ ...FORM_VAZIO, abrangencia: f.abrangencia })); };
+  const limpar = () => { marcarDetalheGravado(); setEditando(null); setForm(f => ({ ...FORM_VAZIO, abrangencia: f.abrangencia })); };
 
   const salvar = async () => {
     const erro = erroDoFeriado(form, feriados.filter(f => f.id !== editando));
@@ -81,15 +83,14 @@ export default function PainelFeriados({ currentUser }: { currentUser?: UsuarioL
 
   // 12e57 (09/10/2026): só aparência — o tamanho da ajuda, o alinhamento do formulário, a largura do campo Nome e a rolagem da tabela saíram do style inline (acn-fer-*)
   return (
-    <div className="sec-card">
-      <div className="sec-hdr"><span>Feriados</span></div>
-      <div className="sec-body acn-fraco acn-fer-ajuda">
+    <PainelDoAdmin className="acn-fer" guarda titulo="Feriados"
+      sub={<>
         Nesses dias o tempo das tarefas não conta como horário normal: trabalhar exige hora extra aprovada pelo gestor.
         Os feriados nacionais de 2026 e 2027 já vêm cadastrados; inclua os estaduais, municipais, as pontes e os períodos em que a empresa folga
         (férias coletivas, feriado prolongado). Para um período, preencha a data final; para um dia só, deixe-a em branco.
         Para trocar um feriado de dia, corrija a data dele (ou remova e cadastre o novo).
-      </div>
-      <div className="acn-filtros acn-fer-form">
+      </>}>
+      <div className="acn-filtros acn-fer-form acn-pcp-caixa">
         <div><label className="acn-label">{form.data_fim ? 'De' : 'Data'}</label>
           <input type="date" className="acn-input" value={form.data} onChange={e => setForm(f => ({ ...f, data: e.target.value }))} /></div>
         <div><label className="acn-label">Até (período)</label>
@@ -101,21 +102,21 @@ export default function PainelFeriados({ currentUser }: { currentUser?: UsuarioL
           <select className="acn-input" value={form.abrangencia} onChange={e => setForm(f => ({ ...f, abrangencia: e.target.value }))}>
             {Object.entries(ABRANGENCIAS).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
           </select></div>
-        <Botao variante="primario" disabled={salvando} onClick={salvar}>
+        <Botao variante="primario" data-acn-salvar="" disabled={salvando} onClick={salvar}>
           {salvando ? 'Salvando…' : editando ? 'Salvar alteração' : form.data_fim ? 'Adicionar período' : 'Adicionar feriado'}
         </Botao>
         {editando && <Botao variante="secundario" disabled={salvando} onClick={limpar}>Cancelar</Botao>}
       </div>
       {dentro.length > 0 && (
-        <div className="sec-body acn-fraco acn-fer-ajuda">
+        <div className="acn-ajuda acn-fer-ajuda">
           Este período passa por: {dentro.map(o => `${o.nome} (${textoDoPeriodo(o)})`).join("; ")}. Eles continuam cadastrados.
         </div>
       )}
-      <div className="acn-filtros">
+      <div className="acn-fer-anos" data-acn-nao-suja="">
         <Chips rotulo="Ano" ativo={ano} onChange={setAno}
           itens={anos.map(a => ({ id: a, rotulo: a, contagem: feriados.filter(f => tocaOAno(f, a)).length }))} />
       </div>
-      <div className="sec-body acn-fer-tabela">
+      <div className="acn-rolagem acn-fer-tabela" data-acn-imediato="">
         {carregando ? <div className="acn-empty">Carregando…</div> : doAno.length === 0 ? (
           <div className="acn-empty">Nenhum feriado cadastrado em {ano}.</div>
         ) : (
@@ -141,6 +142,6 @@ export default function PainelFeriados({ currentUser }: { currentUser?: UsuarioL
           </table>
         )}
       </div>
-    </div>
+    </PainelDoAdmin>
   );
 }

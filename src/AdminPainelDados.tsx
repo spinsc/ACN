@@ -23,6 +23,8 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { anexarValoresDosFretes, anexarValoresDasCotacoesDeFrete, anexarValoresDoFaturamento } from './FreteValores';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Chips, Faixa, Selo } from './Interface';
+import { FaixaNaoLido, PainelDoAdmin } from './AdminPecas';   // visual novo (etapa 27, 27/12/2026)
+import { CartaoVn } from './VisualNovo';
 import type { Livre } from './LivreTipos';
 
 const LIMITE_LISTA = 200;        // quantos registros a lista mostra
@@ -323,11 +325,11 @@ export function PainelDados() {
   };
 
   return (
-    <div className="acn-dados">
+    <PainelDoAdmin className="acn-dados" titulo="Dados / Limpeza" sub="Escolha a tabela, marque os registros e delete. A cópia fica na Lixeira por 24 horas.">
       {faltaContar > 0 && (
-        <Faixa tom="erro" acao={<Botao pequeno onClick={contar}>Tentar de novo</Botao>}>
+        <FaixaNaoLido onTentar={contar}>
           Não foi possível contar {faltaContar === 1 ? '1 tabela' : `${faltaContar} tabelas`} (aparecem com —). Isso não quer dizer que estejam vazias.
-        </Faixa>
+        </FaixaNaoLido>
       )}
       <Chips className="acn-dados-chips" rotulo="Tabelas" ativo={tabelaAtiva} onChange={setTabelaAtiva}
         itens={TABELAS_CONFIG.map(t => ({ id: t.id, rotulo: t.label, titulo: t.desc, contagem: contagens[t.id] === undefined ? '…' : contagens[t.id] === null ? '—' : num(contagens[t.id] as number) }))} />
@@ -344,19 +346,15 @@ export function PainelDados() {
 
       {avisoValores && <Faixa tom="erro">{avisoValores}</Faixa>}
       {erroLista && (
-        <Faixa tom="erro" acao={<Botao pequeno onClick={lerLista}>Tentar de novo</Botao>}>
+        <FaixaNaoLido onTentar={lerLista}>
           Não foi possível ler os registros desta tabela ({erroLista}). Isso não quer dizer que ela esteja vazia. Enquanto não forem lidos, não dá para deletar nem limpar.
-        </Faixa>
+        </FaixaNaoLido>
       )}
       {!erroLista && !carregando && total != null && total > registros.length && registros.length >= LIMITE_LISTA && (
         <Faixa tom="info">A lista mostra os {LIMITE_LISTA} mais recentes de {num(total)}. Os outros não aparecem aqui e não podem ser selecionados (só "Limpar tabela toda" os alcança).</Faixa>
       )}
 
-      <div className="sec-card">
-        <div className="sec-hdr no-collapse">
-          <span>{info?.label} — {registros.length} exibidos / {total == null ? '—' : num(total)} total</span>
-          {algumSelecionado && <Selo familia="erro" ponto={false}>{selecionados.size} selecionado(s)</Selo>}
-        </div>
+      <CartaoVn titulo={<>{info?.label} — {registros.length} exibidos / {total == null ? '—' : num(total)} total</>} extra={algumSelecionado ? <Selo familia="erro" ponto={false}>{selecionados.size} selecionado(s)</Selo> : undefined}>
         <div className="acn-dados-desc acn-fraco">{info?.desc}</div>
         {carregando ? <div className="acn-empty">Carregando…</div> : erroLista ? null : registros.length === 0 ? (
           <div className="acn-empty">Nenhum registro nesta tabela.</div>
@@ -386,7 +384,7 @@ export function PainelDados() {
             </table>
           </div>
         )}
-      </div>
-    </div>
+      </CartaoVn>
+    </PainelDoAdmin>
   );
 }

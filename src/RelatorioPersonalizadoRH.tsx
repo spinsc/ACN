@@ -1,6 +1,7 @@
 // RH — relatórios personalizados (pedido do usuário em 05/11/2026). As regras estão em RelatorioRhModelo.ts; aqui só a tela: modelos prontos, filtros, colunas, grupos, ordem, tabela,
 // impressão e planilha (CSV). Tudo sobre as pessoas que a tela do RH já leu (ativas e desligadas): nenhuma leitura nova ao banco.
 import React, { useEffect, useMemo, useState } from 'react';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { Botao, Chips, ChipsMultiplos, Faixa, hojeISO } from './Interface';
 import { mdiPrinterOutline, mdiDownload, mdiSortAscending, mdiSortDescending, mdiRestore } from '@mdi/js';
 import {
@@ -98,9 +99,8 @@ export default function RelatorioPersonalizadoRH({ funcionarios, desligados, dep
     const corpo = grupos.map(g => (cfg.agrupar ? `<tr class="grp"><td colspan="${colunas.length}">${escHtml(g.titulo)} (${g.pessoas.length})</td></tr>` : '') + g.pessoas.map(linha).join('')).join('');
     const avisos = [semLeituraDoMes ? `${semLeituraDoMes} pessoa(s) sem ponto lido no mês ficam com as colunas de ponto em branco` : '', semNascimento ? `${semNascimento} pessoa(s) sem data de nascimento ficaram de fora` : '', semAdmissao ? `${semAdmissao} pessoa(s) sem data de admissão ficaram de fora` : ''].filter(Boolean).join(' · ');
     const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${escHtml(tituloDoRelatorio)}</title>` +
-      `<style>body{font-family:Arial,sans-serif;font-size:11px;margin:25px;}h2{text-align:center;font-size:14px;margin-bottom:2px}.sub{text-align:center;font-size:10px;color:#555;margin-bottom:4px;}` +
-      `.av{text-align:center;font-size:10px;color:#b91c1c;margin-bottom:12px;font-weight:bold}table{width:100%;border-collapse:collapse;margin-top:10px}th{background:#1e293b;color:#fff;padding:6px 8px;text-align:left;font-size:10px;}` +
-      `td{padding:5px 8px;border-bottom:1px solid #e2e8f0;font-size:11px;}tr.grp td{background:#e2e8f0;font-weight:bold;font-size:10px;letter-spacing:.4px}@media print{body{margin:12mm;}}</style></head><body>` +
+      `<style>${CSS_DO_PAPEL}body{font-size:11px;margin:25px}h2{font-size:16px}.sub{font-size:10px;color:#52606b;margin-bottom:4px}.av{font-size:10px;color:#9c1b18;margin-bottom:12px;font-weight:bold}` +
+      `table{margin-top:10px}th{font-size:10px}td{padding:5px 8px;font-size:11px}tr.grp td{background:#e8edf0;font-weight:bold;font-size:10px;letter-spacing:.4px}@media print{body{margin:12mm}}</style></head><body>` +
       `<h2>ACN SINAL VERDE — ${escHtml(tituloDoRelatorio.toUpperCase())}</h2><div class="sub">${escHtml(descricaoDosFiltros())}</div>` +
       `<div class="sub">${lista.length} pessoa(s) · Emitido em ${new Date().toLocaleString('pt-BR')}</div>${avisos ? `<div class="av">${escHtml(avisos)}</div>` : ''}` +
       `<table><thead><tr>${cab}</tr></thead><tbody>${corpo}</tbody></table>` +

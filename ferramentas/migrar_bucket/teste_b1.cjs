@@ -37,7 +37,7 @@ for (const f of ['ComprasFluxo.tsx', 'ComprasTab.tsx', 'FinanceiroTab.tsx', 'Log
   ok(/enviarArquivoPrivado/.test(t), f + ' envia pelo ajudante privado');
 }
 // toda leitura de anexo da B1 passa pelo link do ajudante
-for (const f of ['ComprasFluxo.tsx', 'ComprasTab.tsx', 'FinanceiroTab.tsx', 'LogisticaTab.tsx', 'DespesaAnexos.tsx', 'FinanceiroKanban.tsx', 'ViagemProvisionamento.tsx', 'ViagemFechamento.tsx', 'AdminTab.tsx', 'TerceirosOrdemModal.tsx', 'TerceirosOrdemPassos.tsx', 'TerceirosServicoModal.tsx', 'MinhasSolicitacoesTab.tsx']) {
+for (const f of ['ComprasFluxo.tsx', 'ComprasTab.tsx', 'FinanceiroTab.tsx', 'LogisticaTab.tsx', 'DespesaAnexos.tsx', 'FinanceiroKanban.tsx', 'ViagemProvisionamento.tsx', 'ViagemFechamento.tsx', 'AdminTab.tsx', 'TerceirosOrdemModal.tsx', 'TerceirosOrdemPassos.tsx', 'TerceirosServicoModal.tsx', 'MinhasSolicitacoesFicha.tsx']) {
   const t = fs.readFileSync(path.join(SRC, f), 'utf8');
   ok(/LinkDeArquivo/.test(t), f + ' abre anexo pelo LinkDeArquivo');
 }

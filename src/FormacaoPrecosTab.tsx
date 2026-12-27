@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { CSS_DO_PAPEL, CABECA_DO_PDF, COR_DO_PDF } from './VisualNovoImpresso';
 import { confirmarRemocao, mostrarAviso } from './Feedback';
 import { bancoFormacao as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
@@ -1690,7 +1691,7 @@ function ResumoFormacaoModal({ estrutura, titulo, categoria, versao, multiplicad
     const w = window.open('', '_blank');
     if (!w) { alert('O navegador bloqueou a janela de impressão.'); return; }
     const corpo = linhas.map(l => {
-      const estilo = l.tipo === 'lote' ? 'background:#e0f2fe;font-weight:bold' : l.tipo === 'sub' ? 'color:#6b21a8' : '';
+      const estilo = l.tipo === 'lote' ? 'background:#e7f2f5;font-weight:bold' : l.tipo === 'sub' ? 'color:#52606b' : '';
       const recuo = l.tipo === 'item' ? 'padding-left:16px' : l.tipo === 'sub' ? 'padding-left:30px' : '';
       return `<tr style="${estilo}">${celulas(l).map((c, i) => `<td style="${i === 0 ? recuo : 'text-align:right'}">${escHtmlF(c)}${i === 2 && l.medio ? ' (médio)' : ''}</td>`).join('')}</tr>`;
     }).join('');
@@ -1701,13 +1702,13 @@ function ResumoFormacaoModal({ estrutura, titulo, categoria, versao, multiplicad
       ...(plataforma ? [`Plataforma ${escHtmlF(plataforma.nome)}: desconto ${fmtR(plataforma.desconto)} · retenção ${fmtR(plataforma.retencao)} · líquido ${fmtR(plataforma.liquido)}`] : []),
     ];
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Resumo — ${escHtmlF(titulo)}</title>
-      <style>body{font-family:Arial,sans-serif;font-size:11px;margin:18px}h2{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:10px}
-      th,td{border:1px solid #cbd5e1;padding:4px 6px}th{background:#1e3a5f;color:#fff;font-size:10px;text-align:right}th:first-child{text-align:left}</style></head><body>
+      <style>${CSS_DO_PAPEL}body{font-size:11px;margin:18px}table{margin-top:10px}
+      th,td{border:1px solid #c5ced5;padding:4px 6px}th{font-size:10px;text-align:right}th:first-child{text-align:left}td[style*="right"]{white-space:nowrap}</style></head><body>
       <h2>Resumo da Formação de Preços</h2>
       <div>${escHtmlF(titulo)}${categoria ? ' · ' + escHtmlF(categoria) : ''}${versao ? ' · v' + versao : ''} · ${new Date().toLocaleDateString('pt-BR')}</div>
       <table><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${corpo}</tbody></table>
       <p style="margin-top:10px">${extras.join(' &nbsp;·&nbsp; ')}</p>
-      <p style="color:#64748b;font-size:9px">Unitário de item sem subgrupo = total dos produtos ÷ o número do "Dividir por". Unitário do lote = total do lote ÷ soma das quantidades dos itens; unitário de item com subgrupos = médio (total ÷ quantidade).</p>
+      <p style="color:#52606b;font-size:9px">Unitário de item sem subgrupo = total dos produtos ÷ o número do "Dividir por". Unitário do lote = total do lote ÷ soma das quantidades dos itens; unitário de item com subgrupos = médio (total ÷ quantidade).</p>
       </body></html>`);
     w.document.close();
     setTimeout(() => w.print(), 300);
@@ -3032,7 +3033,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
 
       let yCursor = y + 4;
       const variosLotes = estrutura.lotes.length > 1;
-      const linhaPdf = (texto: string, cor = [15, 118, 110]) => {
+      const linhaPdf = (texto: string, cor = COR_DO_PDF.marca) => {
         if (yCursor > 280) { doc.addPage(); yCursor = 18; }
         doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(cor[0], cor[1], cor[2]);
         doc.text(texto, 14, yCursor);
@@ -3052,7 +3053,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
           blocos.forEach(b => {
             if (b.titulo) {
               if (yCursor > 270) { doc.addPage(); yCursor = 18; }
-              doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(107, 33, 168);
+              doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...COR_DO_PDF.texto);
               doc.text(b.titulo, 18, yCursor); doc.setTextColor(0, 0, 0);
               yCursor += 4;
             }
@@ -3062,12 +3063,12 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
             });
             autoTable(doc, {
               head, body, startY: yCursor, theme: 'grid',
-              headStyles: { fillColor: [30, 41, 59], fontSize: 7, textColor: 255 },
+              headStyles: { ...CABECA_DO_PDF, fontSize: 7 },
               bodyStyles: { fontSize: 7 },
               columnStyles,
             });
             yCursor = (doc as any).lastAutoTable.finalY + 4;   // any-ok: o plugin autotable pendura lastAutoTable no documento sem tipo
-            if (b.titulo) linhaPdf(`${b.titulo}: unitário ${fmtR(b.calc.unit.totVendas)} × ${b.calc.qtd} = ${fmtR(b.calc.total.totVendas)}`, [107, 33, 168]);
+            if (b.titulo) linhaPdf(`${b.titulo}: unitário ${fmtR(b.calc.unit.totVendas)} × ${b.calc.qtd} = ${fmtR(b.calc.total.totVendas)}`, COR_DO_PDF.texto);
           });
           const t = ic.total;
           linhaPdf(
@@ -3075,7 +3076,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
           yCursor += 2;
         });
         if (variosLotes) {
-          linhaPdf(`TOTAL ${lc.nome}: unitário (total ÷ ${lc.qtd} un.) ${fmtR(lc.unit.totVendas)} · total ${fmtR(lc.total.totVendas)}`, [30, 58, 95]);
+          linhaPdf(`TOTAL ${lc.nome}: unitário (total ÷ ${lc.qtd} un.) ${fmtR(lc.unit.totVendas)} · total ${fmtR(lc.total.totVendas)}`, COR_DO_PDF.escura);
           yCursor += 3;
         }
       });

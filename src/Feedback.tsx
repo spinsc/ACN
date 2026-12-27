@@ -185,7 +185,7 @@ function JanelaSaida({ p }: { p: Pedido }) {
   const continuar = () => responder(p, 'continuar');
   const titulo = p.podeSalvar ? 'Salvar antes de fechar?' : 'Fechar sem salvar?';
   return (
-    <div className="acn-dialogo-fundo" onMouseDown={e => { if (e.target === e.currentTarget) continuar(); }}
+    <div className="acn-dialogo-fundo acn-vn" onMouseDown={e => { if (e.target === e.currentTarget) continuar(); }}
       onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); continuar(); } }}>
       <div className="acn-dialogo acn-dialogo-saida" role="dialog" aria-modal="true" aria-label={titulo}>
         <div className="acn-dialogo-corpo">
@@ -218,7 +218,7 @@ function JanelaDeEscolha({ p }: { p: Pedido }) {
   const voltar = () => responder(p, null);
   const { titulo, corpo } = separar(p.texto);
   return (
-    <div className="acn-dialogo-fundo" onMouseDown={e => { if (e.target === e.currentTarget) voltar(); }}
+    <div className="acn-dialogo-fundo acn-vn" onMouseDown={e => { if (e.target === e.currentTarget) voltar(); }}
       onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); voltar(); } }}>
       <div className="acn-dialogo acn-dialogo-saida" role="dialog" aria-modal="true" aria-label={titulo}>
         <div className="acn-dialogo-corpo">
@@ -251,7 +251,7 @@ function JanelaPedido({ p }: { p: Pedido }) {
   const ok = () => responder(p, p.tipo === 'texto' ? valor : true);
   const { titulo, corpo } = separar(p.texto);
   return (
-    <div className="acn-dialogo-fundo" onMouseDown={e => { if (e.target === e.currentTarget) cancelar(); }}
+    <div className="acn-dialogo-fundo acn-vn" onMouseDown={e => { if (e.target === e.currentTarget) cancelar(); }}
       onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); cancelar(); } }}>
       <div className="acn-dialogo" role="dialog" aria-modal="true" aria-label={titulo}>
         <div className="acn-dialogo-corpo">
@@ -288,10 +288,10 @@ export function FeedbackRaiz() {
     <>
       <div className="acn-avisos" aria-live="polite">
         {avisos.length > 1 && (
-          <button type="button" className="acn-avisos-limpar" onClick={fecharTodosOsAvisos}>Fechar todos ({avisos.length})</button>
+          <button type="button" className="acn-avisos-limpar acn-vn" onClick={fecharTodosOsAvisos}>Fechar todos ({avisos.length})</button>
         )}
         {avisos.map(a => (
-          <div key={a.id} className={`acn-aviso tom-${a.tom}`} role={a.tom === 'erro' ? 'alert' : 'status'}>
+          <div key={a.id} className={`acn-aviso acn-vn tom-${a.tom}`} role={a.tom === 'erro' ? 'alert' : 'status'}>
             <span className="acn-aviso-icone"><Svg d={ICONE[a.tom]} /></span>
             <div className="acn-aviso-texto">{(() => {
               const i = a.texto.indexOf('\n');

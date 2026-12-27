@@ -1,4 +1,5 @@
 import { nomeDoPedido } from './NomeDoPedido';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { escHtml } from './EscaparHtml';
 import { limparHtml } from './RichTextInput';
 import type { Livre } from './LivreTipos';
@@ -390,15 +391,15 @@ function blocoItensImpressao(p: { itens?: unknown } | null | undefined, moeda: (
     return `<tr>
       <td style="text-align:center;width:28px">${n + 1}</td>
       ${temCodigo ? `<td style="white-space:nowrap">${esc(String(i?.produto_codigo || '').trim()) || '—'}</td>` : ''}
-      <td><b>${esc(i.nome)}</b>${i.descricao ? `<div style="color:#475569;font-size:10px">${esc(i.descricao)}</div>` : ''}</td>
+      <td><b>${esc(i.nome)}</b>${i.descricao ? `<div style="color:#52606b;font-size:10px">${esc(i.descricao)}</div>` : ''}</td>
       <td style="text-align:right;white-space:nowrap">${qtd || '—'}${
-        temComprada && pedida && pedida !== qtd ? `<div style="color:#94a3b8;font-size:9px">pedido ${pedida}</div>` : ''}</td>
+        temComprada && pedida && pedida !== qtd ? `<div style="color:#52606b;font-size:9px">pedido ${pedida}</div>` : ''}</td>
       ${temValor ? `<td style="text-align:right;white-space:nowrap">${vu ? moeda(vu) : '—'}</td>
       <td style="text-align:right;white-space:nowrap">${vu ? moeda(vu * qtd) : '—'}</td>` : ''}
     </tr>`;
   }).join('');
   return `
-    <h3 style="margin:22px 0 0;font-size:13px;color:#1a3a52">Itens solicitados (${itens.length})</h3>
+    <h3 style="margin:22px 0 0">Itens solicitados (${itens.length})</h3>
     <table class="itens">
       <tr>
         <th style="width:28px">#</th>${temCodigo ? '<th>Código</th>' : ''}<th>Item</th><th style="text-align:right">Qtd</th>
@@ -412,10 +413,10 @@ function blocoItensImpressao(p: { itens?: unknown } | null | undefined, moeda: (
 
 /** Estilo da tabela de itens, junto do resto do CSS de impressão. */
 const CSS_ITENS = `
-  table.itens { width:100%; border-collapse:collapse; margin-top:8px; }
-  table.itens th { background:#1a3a52; color:#fff; padding:6px 8px; text-align:left; font-size:10px; }
-  table.itens td { padding:6px 8px; border-bottom:1px solid #e2e8f0; font-size:11px; vertical-align:top; }
-  table.itens tr:nth-child(even) td { background:#f8fafc; }`;
+  table.itens { margin-top:8px; }
+  table.itens th { padding:6px 8px; font-size:10px; }
+  table.itens td { padding:6px 8px; }
+  table.itens tr:nth-child(even) td { background:#f7f9fa; }`;
 
 // 17/11/2026 (entrega por fornecedor): o papel diz a data de CADA fornecedor quando o pedido tem mais de um
 function datasParaImpressao(p: PedidoCompra, linhas: LinhaDeEntrega[], fmtDt: (d: string | null | undefined) => string) {
@@ -444,15 +445,12 @@ function htmlDaSolicitacao(p: PedidoCompra, linhas: LinhaDeEntrega[]) {
   const fmtDt = (d: string | null | undefined) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
   const html = `
     <html><head><title>Solicitação de Compra</title>
-    <style>
-      body { font-family: Arial, sans-serif; font-size: 12px; padding: 30px; color: #000; }
-      h2 { color: #1a3a52; border-bottom: 2px solid #1a3a52; padding-bottom: 6px; }
-      table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-      th { background: #1a3a52; color: #fff; padding: 8px 10px; text-align: left; font-size: 11px; }
-      td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11px; }
-      .badge { display:inline-block; padding:2px 8px; border-radius:4px; color:#fff; font-weight:bold; background:#16a34a; }
-      .footer { margin-top:30px; font-size:10px; color:#6b7280; }
-      @media print { button { display:none; } }
+    <style>${CSS_DO_PAPEL}
+      body { padding: 30px; }
+      table { margin-top: 16px; }
+      th, td { padding: 8px 10px; } td { font-size: 11px; }
+      .badge { display:inline-block; padding:2px 8px; border-radius:4px; font-weight:bold; border:1.5px solid #2e8b57; background:#dcf0e4; color:#135c32; }
+      .footer { margin-top:30px; }
       ${CSS_ITENS}
     </style></head>
     <body>
@@ -462,7 +460,7 @@ function htmlDaSolicitacao(p: PedidoCompra, linhas: LinhaDeEntrega[]) {
         <tr><td><b>Nº Pedido</b></td><td>${esc(p.numero_pedido) || '—'}</td></tr>
         <tr><td><b>OP Referência</b></td><td>${esc(p.opl) || '—'}</td></tr>
         <tr><td><b>Descrição</b></td><td style="white-space:pre-wrap">${esc(descricaoSemItens(p)) || '—'}</td></tr>
-        ${itensDoPedido(p).length ? '' : `<tr><td><b>Quantidade</b></td><td>${esc(p.quantidade_comprada ?? p.quantidade) || '—'}${p.quantidade_comprada != null && Number(p.quantidade_comprada) !== Number(p.quantidade) ? ` <span style="color:#94a3b8">(pedido ${esc(p.quantidade)})</span>` : ''}</td></tr>`}
+        ${itensDoPedido(p).length ? '' : `<tr><td><b>Quantidade</b></td><td>${esc(p.quantidade_comprada ?? p.quantidade) || '—'}${p.quantidade_comprada != null && Number(p.quantidade_comprada) !== Number(p.quantidade) ? ` <span style="color:#52606b">(pedido ${esc(p.quantidade)})</span>` : ''}</td></tr>`}
         <tr><td><b>Fornecedor</b></td><td>${esc(p.fornecedor) || '—'}</td></tr>
         <tr><td><b>Valor Total da Compra</b></td><td>${fmt(p.valor_compra)}</td></tr>
         <tr><td><b>${ehColeta(p) ? 'Coleta pelo comprador em' : 'Previsão de Recebimento'}</b></td><td>${datasParaImpressao(p, linhas, fmtDt)}</td></tr>
@@ -500,17 +498,14 @@ export function htmlDaOrdemDeCompra(p: PedidoCompra, linhas: LinhaDeEntrega[], p
   const fmtDt = (d: string | null | undefined) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
   const html = `
     <html><head><title>Ordem de Compra ${p.numero_oc}</title>
-    <style>
-      body { font-family: Arial, sans-serif; font-size: 12px; padding: 30px; color: #000; }
-      h2 { color: #1a3a52; border-bottom: 2px solid #1a3a52; padding-bottom: 6px; }
-      table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-      th { background: #1a3a52; color: #fff; padding: 8px 10px; text-align: left; font-size: 11px; }
-      td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11px; }
-      .badge { display:inline-block; padding:2px 8px; border-radius:4px; color:#fff; font-weight:bold; background:#7c3aed; }
-      .footer { margin-top:30px; font-size:10px; color:#6b7280; }
-      .comprador { margin-top:12px; padding:10px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px; line-height:1.5; }
-      .comprador b { display:block; font-size:10px; text-transform:uppercase; letter-spacing:.04em; color:#475569; }
-      @media print { button { display:none; } }
+    <style>${CSS_DO_PAPEL}
+      body { padding: 30px; }
+      table { margin-top: 16px; }
+      th, td { padding: 8px 10px; } td { font-size: 11px; }
+      .badge { display:inline-block; padding:2px 8px; border-radius:4px; font-weight:bold; background:#0f5f78; color:#fff; }
+      .footer { margin-top:30px; }
+      .comprador { margin-top:12px; padding:10px 12px; border:1px solid #c5ced5; border-radius:6px; font-size:11px; line-height:1.5; }
+      .comprador b { display:block; font-size:10px; text-transform:uppercase; letter-spacing:.04em; color:#0b3f50; }
       ${CSS_ITENS}
     </style></head>
     <body>
@@ -521,7 +516,7 @@ export function htmlDaOrdemDeCompra(p: PedidoCompra, linhas: LinhaDeEntrega[], p
         <tr><td><b>Nº Pedido</b></td><td>${esc(p.numero_pedido) || '—'}</td></tr>
         <tr><td><b>OP Referência</b></td><td>${esc(p.opl) || '—'}</td></tr>
         <tr><td><b>Descrição</b></td><td style="white-space:pre-wrap">${esc(descricaoSemItens(p)) || '—'}</td></tr>
-        ${itensDoPedido(p).length ? '' : `<tr><td><b>Quantidade</b></td><td>${esc(p.quantidade_comprada ?? p.quantidade) || '—'}${p.quantidade_comprada != null && Number(p.quantidade_comprada) !== Number(p.quantidade) ? ` <span style="color:#94a3b8">(pedido ${esc(p.quantidade)})</span>` : ''}</td></tr>`}
+        ${itensDoPedido(p).length ? '' : `<tr><td><b>Quantidade</b></td><td>${esc(p.quantidade_comprada ?? p.quantidade) || '—'}${p.quantidade_comprada != null && Number(p.quantidade_comprada) !== Number(p.quantidade) ? ` <span style="color:#52606b">(pedido ${esc(p.quantidade)})</span>` : ''}</td></tr>`}
         <tr><td><b>Fornecedor</b></td><td>${esc(p.fornecedor) || '—'}</td></tr>
         <tr><td><b>Valor Total da Compra</b></td><td>${fmt(p.valor_compra)}</td></tr>
         <tr><td><b>Centro de Custo</b></td><td>${esc(p.centro_custo) || '—'}</td></tr>

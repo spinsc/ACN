@@ -1,0 +1,49 @@
+/* Tela de entrada no visual novo (etapa 28, 27/12/2026): LoginTab.tsx. O `:not(#acn)` empata o peso com as regras antigas de `.acn-login*` do design.css, que só saem na etapa 31. */
+.acn-vn.acn-login.acn-entrada { display: grid; grid-template-columns: minmax(300px, 5fr) 7fr; justify-content: normal; align-items: stretch; gap: 0; min-height: 100vh; min-height: 100dvh; padding: 0; background: var(--acn-vn-fundo); overflow: visible; }
+/* a senha que o navegador preenche sai com as cores do escuro */
+body.dark .acn-vn.acn-entrada { color-scheme: dark; }
+.acn-entrada-marca { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 32px; background: var(--acn-vn-trilho); }
+.acn-entrada-marca img { width: min(300px, 80%); height: auto; }
+.acn-entrada-marca p { margin: 0; font-size: 15px; font-weight: 600; text-align: center; color: #d5e4df; }
+.acn-entrada-lado { display: flex; align-items: center; justify-content: center; min-width: 0; padding: 32px 24px; }
+.acn-entrada-caixa { width: 100%; max-width: 400px; }
+html body .acn-entrada-caixa h1:not(#acn) { margin: 0 0 20px; font-size: 30px; font-weight: 700; color: var(--acn-vn-tinta); }
+.acn-entrada-caixa .acn-vn-faixa { margin: 0 0 18px; }
+.acn-entrada-caixa .acn-conexao-login { padding: 0 0 18px; }
+.acn-entrada form { display: grid; }
+.acn-entrada form > label { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--acn-vn-tinta); }
+html body .acn-vn.acn-entrada .acn-input:not(textarea):not(#acn) { width: 100%; min-height: 48px; margin: 0 0 18px; padding: 0 14px; border: 1px solid var(--acn-vn-borda-forte); border-radius: 8px; box-sizing: border-box; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); font-size: 16px; }
+html body .acn-vn.acn-entrada .acn-input:not(textarea):not(#acn):focus { border-color: var(--acn-vn-link); box-shadow: var(--acn-focus); outline: none; }
+.acn-entrada .acn-input::placeholder { color: var(--acn-vn-apagado); opacity: 1; }
+.acn-entrada-senha { position: relative; }
+html body .acn-vn.acn-entrada .acn-entrada-senha .acn-input:not(textarea):not(#acn) { padding-right: 52px; }
+html body .acn-vn .acn-entrada-senha .acn-b.acn-b-icone:not(#acn) { position: absolute; top: 4px; right: 4px; min-width: 40px; min-height: 40px; height: 40px; border: 0; }
+/* o Edge desenha um olho dele no mesmo lugar */
+.acn-entrada-senha input::-ms-reveal { display: none; }
+html body .acn-vn.acn-entrada .acn-b.acn-login-btn:not(#acn) { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; margin-top: 4px; padding: 0 16px; border: 2px solid; font-size: 16px; font-weight: 700; }
+html body .acn-vn.acn-entrada .acn-b.acn-login-btn.acn-b-primario:not(#acn) { border-color: var(--acn-vn-acao); }
+html body .acn-vn.acn-entrada .acn-b.acn-login-btn.acn-b-secundario:not(#acn) { border-color: var(--acn-vn-link); }
+html body .acn-vn.acn-entrada .acn-b.acn-login-btn:disabled:not(#acn) { cursor: progress; }
+.acn-entrada .acn-login-aviso { margin: 0; padding: 0; border: 0; background: none; color: inherit; font-size: inherit; }
+.acn-entrada-ajuda { margin: 18px 0 0; font-size: 14px; line-height: 1.5; color: var(--acn-vn-texto); }
+.acn-entrada-rodape { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--acn-vn-linha); font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-entrada-rodape p { margin: 0; }
+.acn-entrada-rodape p + p { margin-top: 3px; }
+
+@media (max-width: 820px) {
+  .acn-vn.acn-login.acn-entrada { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .acn-entrada-marca { gap: 10px; padding: 26px 20px 20px; }
+  .acn-entrada-marca img { width: 170px; }
+  .acn-entrada-marca p { font-size: 14px; }
+  .acn-entrada-lado { align-items: flex-start; padding: 28px 20px; }
+  html body .acn-entrada-caixa h1:not(#acn) { font-size: 26px; }
+}
+/* no toque o body não rola (responsivo.css): quem rola é a própria entrada */
+@media (pointer: coarse) { .acn-vn.acn-login.acn-entrada { height: 100vh; height: 100dvh; min-height: 0; overflow-y: auto; } }
+/* celular deitado: a marca não pode empurrar os campos para fora da vista; a largura mínima deixa de fora o celular em pé com o teclado aberto */
+@media (min-width: 560px) and (max-width: 1000px) and (max-height: 480px) {
+  .acn-vn.acn-login.acn-entrada { grid-template-columns: minmax(180px, 3fr) 7fr; grid-template-rows: none; }
+  .acn-entrada-marca { padding: 16px; }
+  .acn-entrada-marca img { width: min(170px, 90%); }
+  .acn-entrada-lado { padding: 16px 20px; }
+}

@@ -18,6 +18,7 @@
 // agora"; antes a página mostrava "nenhuma compra" e "sem pendências" quando a leitura tinha falhado. Nenhuma regra de negócio mudou.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
+import { CABECA_DO_PDF, COR_DO_PDF } from './VisualNovoImpresso';
 import { mdiArrowLeft, mdiCalendarClock, mdiCartOutline, mdiCheckDecagramOutline, mdiClipboardListOutline, mdiDownload, mdiMagnify, mdiPackageVariantClosed, mdiPaperclip, mdiRulerSquare, mdiTruckOutline, mdiWrenchOutline } from '@mdi/js';
 import { tratarFalhaDeArquivoNovo } from './VersaoNova';
 import { carregarDossie, buscarOps } from './OpVinculos';
@@ -340,7 +341,7 @@ async function gerarPdfDossie(d: Dossie, setGerando: (v: boolean) => void) {
     let y = 16;
 
     const novaPagina = (precisa = 12) => { if (y + precisa > 285) { doc.addPage(); y = 16; } };
-    const titulo = (t: string, cor = [15, 118, 110]) => {
+    const titulo = (t: string, cor = COR_DO_PDF.marca) => {
       novaPagina(14);
       doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5);
       doc.setTextColor(cor[0], cor[1], cor[2]);
@@ -350,7 +351,7 @@ async function gerarPdfDossie(d: Dossie, setGerando: (v: boolean) => void) {
       if (!body.length) return;
       autoTable(doc, {
         head: [head], body, startY: y, theme: 'grid',
-        headStyles: { fillColor: [30, 41, 59], fontSize: 7, textColor: 255 },
+        headStyles: { ...CABECA_DO_PDF, fontSize: 7 },
         bodyStyles: { fontSize: 7, cellPadding: 1.4 },
         margin: { left: 14, right: 14 },
       });
@@ -361,13 +362,14 @@ async function gerarPdfDossie(d: Dossie, setGerando: (v: boolean) => void) {
     doc.text('DOSSIÊ DA ORDEM DE PRODUÇÃO', 105, y, { align: 'center' }); y += 7;
     doc.setFontSize(12); doc.text(String(o.opl || ''), 105, y, { align: 'center' }); y += 6;
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-    doc.setTextColor(100); doc.text(`Emitido em ${new Date().toLocaleString('pt-BR')}`, 105, y, { align: 'center' });
+    doc.setTextColor(...COR_DO_PDF.apagado); doc.text(`Emitido em ${new Date().toLocaleString('pt-BR')}`, 105, y, { align: 'center' });
     doc.setTextColor(0); y += 8;
 
     // 12e80: papel impresso não pode afirmar "nenhuma pendência" nem "sem compras" quando a leitura falhou: o aviso vai no alto, em vermelho (como no dossiê do lote)
     if (falhas.length) {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);   // a letra antes da quebra: medida com a letra anterior, a linha passava da margem
       const aviso = doc.splitTextToSize(`ATENÇÃO — ${frasePorFalhas(falhas).replace(/^Não foi possível ler/, 'NÃO FOI POSSÍVEL LER')}`, 182);
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(185, 28, 28);
+      doc.setTextColor(...COR_DO_PDF.ruim);
       doc.text(aviso, 14, y); doc.setTextColor(0); y += aviso.length * 4 + 4;
     }
 
@@ -382,7 +384,7 @@ async function gerarPdfDossie(d: Dossie, setGerando: (v: boolean) => void) {
       ['Destino', [o.destino_cidade, o.destino_uf].filter(Boolean).join('/') || '—', 'NF-e', [o.numero_nf || o.nfe, o.numero_nf_servico ? 'NFS-e ' + o.numero_nf_servico : ''].filter(Boolean).join(' · ') || '—'],
     ]);
 
-    titulo('ORIGEM DA VENDA', [29, 78, 216]);
+    titulo('ORIGEM DA VENDA');
     tabela(['Item', 'Informação'], [
       ['Oportunidade (CRM)', origem.oportunidade?.titulo || '—'],
       ['Pedido de venda', origem.oportunidade?.numero_pv || '—'],
@@ -410,7 +412,7 @@ async function gerarPdfDossie(d: Dossie, setGerando: (v: boolean) => void) {
     }
 
     if (pendencias.length) {
-      titulo(`PENDÊNCIAS EM ABERTO (${pendencias.length})`, [180, 83, 9]);
+      titulo(`PENDÊNCIAS EM ABERTO (${pendencias.length})`, COR_DO_PDF.atencao);
       tabela(['Setor', 'O quê', 'Situação', 'Responsável', 'Aberto em'],
         pendencias.map((p) => [p.setor || p.grupo, p.titulo, p.status || '—', p.responsavel || '—', fmtD(p.data)]));
     }
@@ -428,22 +430,22 @@ async function gerarPdfDossie(d: Dossie, setGerando: (v: boolean) => void) {
     });
 
     if (tempos.length) {
-      titulo('TEMPO POR SETOR', [124, 58, 237]);
+      titulo('TEMPO POR SETOR');
       tabela(['Setor', 'Horas'], tempos.map((t) => [t.setor, fmtH(t.horas)]));
     }
     if (marcos.length) {
-      titulo('MARCOS', [8, 145, 178]);
+      titulo('MARCOS');
       tabela(['Etapa', 'Quando'], marcos.map((m) => [m.etapa, fmtDH(m.data)]));
     }
     if (logs.length) {
-      titulo(`LINHA DO TEMPO (${logs.length})`, [51, 65, 85]);
+      titulo(`LINHA DO TEMPO (${logs.length})`);
       tabela(['Quando', 'Setor', 'Usuário', 'Evento'],
         logs.map((l) => [fmtDH(l.data_hora), l.setor || '—', l.usuario_nome || '—', l.evento || '']));
     }
 
     const paginas = doc.getNumberOfPages();
     for (let p = 1; p <= paginas; p++) {
-      doc.setPage(p); doc.setFontSize(7); doc.setTextColor(150);
+      doc.setPage(p); doc.setFontSize(7); doc.setTextColor(...COR_DO_PDF.apagado);
       doc.text(`Dossiê da OP ${o.opl} — página ${p} de ${paginas}`, 105, 292, { align: 'center' });
     }
     doc.save(`Dossie_${String(o.opl || 'OP').replace(/[^\w.-]/g, '_')}.pdf`);

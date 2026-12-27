@@ -14,8 +14,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { bancoGeral as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
-import { Botao, Faixa, Tag } from './Interface';
-import type { Livre } from './LivreTipos';
+import { Botao, Tag } from './Interface';
+import { FaixaNaoLido, PainelDoAdmin } from './AdminPecas';   // visual novo (etapa 27, 27/12/2026)
+import type { Database } from './banco/tipos.geral';
+
+type Movimento = Database['public']['Tables']['logs_movimentacao_opl']['Row'];
 
 const LIMITE = 200;
 
@@ -28,12 +31,12 @@ const GRAFIAS: Record<string, string[]> = {
   'Adaptação': ['Adaptação', 'Adaptacao'],
 };
 
-const fmtDtHr = (d: string) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+const fmtDtHr = (d: string | null) => d ? new Date(d).toLocaleString('pt-BR') : '—';
 // o "_" e o "%" valem como curinga no ilike; o texto digitado tem de ser procurado como está
 const textoDoFiltro = (t: string) => (t || '').trim().replace(/[\\%_]/g, c => '\\' + c);
 
 export function PainelLogs() {
-  const [logs, setLogs] = useState<Livre[]>([]);
+  const [logs, setLogs] = useState<Movimento[]>([]);
   const [setor, setSetor] = useState('');
   const [opl, setOpl] = useState('');
   const [carregando, setCarregando] = useState(false);
@@ -57,22 +60,14 @@ export function PainelLogs() {
   useEffect(() => { buscar('', ''); }, [buscar]);
 
   return (
-    <div className="sec-card acn-log">
-      <div className="sec-hdr no-collapse">
-        <span>
-          Log de movimentações de OPs {erro ? '(não lido)' : `(${logs.length})`}
-          {!erro && logs.length >= LIMITE && <span className="acn-fraco acn-log-limite"> · {LIMITE} mais recentes</span>}
-        </span>
-        <Botao pequeno onClick={() => buscar(setor, opl)}>Atualizar</Botao>
-      </div>
+    <PainelDoAdmin className="acn-log" titulo="Logs do Sistema" contagem={erro ? null : logs.length} acoes={<Botao onClick={() => buscar(setor, opl)}>Atualizar</Botao>}
+      sub={<>Movimentações das OPs{erro ? ' (não lidas)' : ''}{!erro && logs.length >= LIMITE ? ` · ${LIMITE} mais recentes` : ''}</>}>
       {erro && (
-        <div className="sec-body">
-          <Faixa tom="erro" acao={<Botao pequeno onClick={() => buscar(setor, opl)}>Tentar de novo</Botao>}>
+          <FaixaNaoLido onTentar={() => buscar(setor, opl)}>
             Não foi possível ler o log de movimentações ({erro}). Isso não quer dizer que não houve movimentação.
-          </Faixa>
-        </div>
+          </FaixaNaoLido>
       )}
-      <form className="acn-filtros acn-filtros-campos acn-log-filtros" onSubmit={e => { e.preventDefault(); buscar(setor, opl); }}>
+      <form className="acn-filtros acn-filtros-campos acn-relv-filtros acn-log-filtros" onSubmit={e => { e.preventDefault(); buscar(setor, opl); }}>
         <div className="form-group">
           <label className="acn-label" htmlFor="acn-log-setor">Filtrar por setor</label>
           <select id="acn-log-setor" className="acn-input" value={setor} onChange={e => { setSetor(e.target.value); buscar(e.target.value, opl); }}>
@@ -108,6 +103,6 @@ export function PainelLogs() {
           </table>
         </div>
       )}
-    </div>
+    </PainelDoAdmin>
   );
 }

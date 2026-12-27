@@ -5,96 +5,89 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Dossiê Veicular — ACN Sinal Verde</title>
 <style>
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f0fdf4;min-height:100vh;color:#1e293b}
-  .container{max-width:480px;margin:0 auto;padding:0 0 40px}
-  .header{background:linear-gradient(135deg,#14532d 0%,#16a34a 100%);padding:24px 20px 20px;text-align:center;position:relative}
-  .header-logo{font-size:26px;font-weight:900;color:#fff;letter-spacing:1px;line-height:1.1}
-  .header-sub{font-size:11px;color:#86efac;font-weight:600;margin-top:2px;letter-spacing:2px;text-transform:uppercase}
-  .badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;font-size:11px;font-weight:800;margin-top:14px;letter-spacing:.5px}
-  .badge-ok{background:#dcfce7;color:#16a34a;border:2px solid #86efac}
-  .badge-exp{background:#fee2e2;color:#dc2626;border:2px solid #fca5a5}
-  .card{background:#fff;border-radius:14px;margin:14px 16px;padding:18px;box-shadow:0 2px 12px #00000010;border:1px solid #e2e8f0}
-  .card-title{font-size:10px;font-weight:700;color:#16a34a;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #f0fdf4}
-  .info-row{display:flex;justify-content:space-between;align-items:flex-start;padding:7px 0;border-bottom:1px solid #f1f5f9}
-  .info-row:last-child{border-bottom:none}
-  .info-label{font-size:10px;color:#64748b;font-weight:600}
-  .info-val{font-size:11px;color:#1e293b;font-weight:700;text-align:right;max-width:60%}
-  .btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 16px}
-  .btn-action{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:18px 8px;background:#fff;border:2px solid #e2e8f0;border-radius:14px;cursor:pointer;text-decoration:none;color:#1e293b;transition:all .15s;box-shadow:0 1px 4px #00000008;min-height:80px}
-  .btn-action:active{transform:scale(.97)}
-  .btn-action .icon{font-size:26px}
-  .btn-action .label{font-size:10px;font-weight:700;text-align:center;line-height:1.3}
-  .btn-maps{border-color:#4285f4;color:#1a73e8}
-  .btn-manual{border-color:#dc2626;color:#dc2626}
-  .btn-chamado{border-color:#f59e0b;color:#b45309}
-  .btn-restrita{display:block;width:calc(100% - 32px);margin:16px;padding:10px;background:none;border:1px dashed #cbd5e1;border-radius:8px;color:#94a3b8;font-size:10px;font-weight:600;cursor:pointer;text-align:center}
-  .section-title{margin:20px 16px 8px;font-size:9px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:1.5px}
+/* Visual novo (etapa 29, 27/12/2026): as cores do sistema, escritas aqui porque a página é aberta sozinha, pelo link ou pela etiqueta. Sempre no claro. */
+  :root { --trilho:#10342c; --acao:#0f5f78; --acao-forte:#0b4c61; --fundo:#f3f4f6; --folha:#fff; --tinta:#14222b; --texto:#2f3f49; --apagado:#52606b; --linha:#d8e0e5; --borda:#9fb0ba;
+    --ruim:#9c1b18; --ruim-fundo:#fbe3e2; --ruim-borda:#b3221f; --atencao:#4a3200; --atencao-fundo:#ffe4a3; --bom:#135c32; --bom-fundo:#dcf0e4; --bom-borda:#2e8b57; --neutro:#2f3f49; --neutro-fundo:#e8edf0; }
+  *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size:15px; line-height:1.4; background:var(--fundo); color:var(--texto); min-height:100vh; word-break:break-word; }
+  button, input, textarea { font:inherit; }
+  a:focus-visible, button:focus-visible, input:focus, textarea:focus { outline:3px solid #4f9db5; outline-offset:1px; } [role=dialog]:focus { outline:none; }
+  .ico { width:24px; height:24px; flex:none; fill:currentColor; }
+  .badge { display:inline-flex; align-items:center; gap:7px; padding:5px 12px; border-radius:6px; font-size:14px; font-weight:700; background:var(--neutro-fundo); color:var(--neutro); }
+  .badge::before { content:'–'; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; background:var(--neutro); color:#fff; font-size:12px; line-height:1; }
+  .badge-ok { background:var(--bom-fundo); color:var(--bom); } .badge-ok::before { content:'✓'; background:var(--bom); }
+  .badge-exp { background:var(--ruim-fundo); color:var(--ruim); } .badge-exp::before { content:'!'; background:var(--ruim); }
 
-  /* Modal */
-  .modal-overlay{display:none;position:fixed;inset:0;background:#000a;z-index:1000;align-items:flex-end;justify-content:center}
-  .modal-overlay.open{display:flex}
-  .modal-box{background:#fff;border-radius:20px 20px 0 0;width:100%;max-width:480px;max-height:88vh;overflow-y:auto;padding:24px 20px 32px;animation:slideUp .25s ease}
-  @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
-  .modal-title{font-size:14px;font-weight:800;color:#1e293b;margin-bottom:4px}
-  .modal-sub{font-size:10px;color:#64748b;margin-bottom:18px}
-  .field-label{font-size:10px;font-weight:700;color:#475569;display:block;margin-bottom:4px;margin-top:12px}
-  .field-input{width:100%;border:1.5px solid #d1d5db;border-radius:8px;padding:10px 12px;font-size:13px;font-family:inherit;outline:none;color:#1e293b}
-  .field-input:focus{border-color:#16a34a}
-  textarea.field-input{resize:vertical;min-height:80px}
-  .btn-submit{width:100%;background:#16a34a;color:#fff;border:none;border-radius:10px;padding:14px;font-size:13px;font-weight:800;cursor:pointer;margin-top:18px;letter-spacing:.5px}
-  .btn-submit:disabled{opacity:.5}
-  .btn-cancel{width:100%;background:#f1f5f9;color:#475569;border:none;border-radius:10px;padding:12px;font-size:12px;font-weight:700;cursor:pointer;margin-top:8px}
+  .s-aberto { background:var(--atencao-fundo); color:var(--atencao); } .s-em { background:#e7f2f5; color:var(--acao-forte); } .s-concluido { background:var(--bom-fundo); color:var(--bom); } .s-cancelado { background:var(--neutro-fundo); color:var(--neutro); }
+  .status-badge { flex:none; padding:3px 9px; border-radius:6px; font-size:13px; font-weight:700; }
 
-  /* Área restrita */
-  .restricted{display:none}
-  .servico-item{padding:10px 12px;background:#f8fafc;border-radius:8px;margin-bottom:6px;border-left:3px solid #16a34a}
-  .servico-nome{font-size:11px;font-weight:700;color:#1e293b}
-  .servico-cat{display:inline-block;margin-left:6px;background:#dbeafe;color:#1e40af;border-radius:10px;padding:1px 7px;font-size:8px;font-weight:700}
-  .servico-desc{font-size:9px;color:#64748b;margin-top:3px}
-  .chamado-item{padding:10px 12px;background:#fff7ed;border-radius:8px;margin-bottom:6px;border-left:3px solid #f59e0b}
-  .pin-box{background:#f0fdf4;border-radius:12px;padding:20px;text-align:center;margin:16px;border:2px solid #86efac}
-  .pin-input{text-align:center;font-size:22px;font-weight:900;letter-spacing:8px;width:180px;border:2px solid #d1d5db;border-radius:10px;padding:10px;font-family:monospace;color:#16a34a}
-  .pin-input:focus{border-color:#16a34a;outline:none}
-
-  .loader{text-align:center;padding:40px 20px;color:#64748b;font-size:13px}
-  .error-card{background:#fee2e2;border-radius:14px;margin:20px 16px;padding:20px;text-align:center;color:#dc2626;font-weight:700}
-  .footer{text-align:center;font-size:9px;color:#94a3b8;padding:16px;line-height:1.6}
+  .container { max-width:560px; margin:0 auto; padding:0 0 32px; }
+  .header { padding:26px 20px 24px; background:var(--trilho); text-align:center; } .header img { display:inline-block; max-width:80%; height:52px; object-fit:contain; margin-bottom:8px; border-radius:6px; }
+  .header-logo { font-size:26px; font-weight:700; line-height:1.2; color:#fff; overflow-wrap:anywhere; } .header-sub { margin-bottom:14px; font-size:15px; color:#d5e4df; }
+  .card { margin:16px; padding:16px 18px; border:1px solid var(--linha); border-radius:12px; background:var(--folha); }
+  .card-title { margin-bottom:8px; font-size:18px; font-weight:700; color:var(--tinta); }
+  .info-row { display:flex; justify-content:space-between; gap:14px; padding:10px 0; border-top:1px solid var(--linha); } .info-label { flex:none; color:var(--apagado); } .info-val { min-width:0; font-weight:600; color:var(--tinta); text-align:right; overflow-wrap:anywhere; }
+  .btn-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 16px; }
+  .btn-action { display:flex; align-items:center; justify-content:center; gap:9px; min-height:52px; padding:8px 12px; border:2px solid var(--acao); border-radius:8px; background:var(--folha); color:var(--acao); font-weight:700; text-align:center; text-decoration:none; cursor:pointer; } .btn-action:hover { background:#e7f2f5; }
+  .btn-chamado { grid-column:1 / -1; background:var(--acao); color:#fff; } .btn-chamado:hover { background:var(--acao-forte); }
+  .btn-action.sem { border:1px dashed var(--borda); background:none; color:var(--apagado); font-weight:600; cursor:not-allowed; } .btn-action.sem small { display:block; font-size:13px; font-weight:400; }
+  .btn-restrita { display:flex; align-items:center; justify-content:center; gap:8px; width:calc(100% - 32px); min-height:44px; margin:20px 16px 0; padding:8px 12px; border:1px solid var(--borda); border-radius:8px; background:none; color:var(--texto); font-size:14px; font-weight:600; cursor:pointer; } .btn-restrita:hover { background:var(--neutro-fundo); } .btn-restrita .ico { width:20px; height:20px; }
+  .section-title { margin:22px 16px 10px; font-size:18px; font-weight:700; color:var(--tinta); }
+  .modal-overlay { display:none; position:fixed; inset:0; z-index:1000; align-items:flex-end; justify-content:center; background:rgba(12,24,30,.6); } .modal-overlay.open { display:flex; }
+  .modal-box { width:100%; max-width:560px; max-height:92vh; max-height:92dvh; overflow-y:auto; padding:22px 20px 26px; border-radius:14px 14px 0 0; background:var(--folha); animation:slideUp .2s ease; }
+  @keyframes slideUp { from { transform:translateY(40px); opacity:0; } to { transform:none; opacity:1; } }
+  @media (min-width:640px) { .modal-overlay { align-items:center; padding:16px; } .modal-box { max-width:480px; border-radius:12px; } }
+  @media (prefers-reduced-motion:reduce) { .modal-box { animation:none; } }
+  .modal-title { font-size:20px; font-weight:700; line-height:1.25; color:var(--tinta); } .modal-sub { margin:4px 0 14px; color:var(--apagado); overflow-wrap:anywhere; }
+  .field-label { display:block; margin:14px 0 6px; font-weight:600; color:var(--tinta); }
+  .field-input { width:100%; min-height:48px; padding:11px 13px; border:1px solid var(--borda); border-radius:8px; background:#fff; color:var(--tinta); font-size:16px; } textarea.field-input { min-height:110px; resize:vertical; } ::placeholder { color:var(--apagado); opacity:1; }
+  .btn-submit, .btn-cancel { width:100%; min-height:50px; margin-top:18px; padding:8px 16px; border:2px solid var(--acao); border-radius:8px; background:var(--acao); color:#fff; font-size:16px; font-weight:700; cursor:pointer; } .btn-submit:hover { border-color:var(--acao-forte); background:var(--acao-forte); } .btn-submit:disabled { border-color:#e8edf0; background:#e8edf0; color:var(--texto); cursor:progress; }
+  .btn-cancel { margin-top:10px; border-color:var(--borda); background:var(--folha); color:var(--texto); } .btn-cancel:hover { background:var(--neutro-fundo); }
+  .restricted { display:none; }
+  .servico-item, .chamado-item { padding:12px 0; border-top:1px solid var(--linha); overflow-wrap:anywhere; }
+  .servico-nome, .chamado-nome { font-weight:700; color:var(--tinta); } .servico-cat { display:inline-block; margin-left:8px; padding:2px 8px; border-radius:6px; background:var(--neutro-fundo); color:var(--neutro); font-size:13px; font-weight:600; } .servico-desc { margin-top:3px; }
+  .chamado-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:4px; } .chamado-nome { min-width:0; } .chamado-data, .vazio { font-size:14px; color:var(--apagado); } .vazio { padding:10px 0; }
+  .pin-box { padding:6px 0 0; text-align:center; } .pin-input { width:100%; max-width:240px; min-height:54px; padding:8px; border:1px solid var(--borda); border-radius:8px; background:#fff; color:var(--tinta); font-family:monospace; font-size:24px; font-weight:700; letter-spacing:8px; text-align:center; }
+  #pin-erro { min-height:22px; margin-top:10px; font-weight:600; color:var(--ruim); }
+  .loader { padding:60px 20px; text-align:center; font-weight:600; color:var(--acao-forte); }
+  .error-card { max-width:528px; margin:24px auto; padding:26px 20px; border:2px solid var(--ruim-borda); border-radius:12px; background:var(--ruim-fundo); color:var(--ruim); font-size:18px; font-weight:700; text-align:center; overflow-wrap:anywhere; } .error-card small { display:block; margin-top:6px; font-size:15px; font-weight:400; color:var(--texto); } .error-card .ico { width:32px; height:32px; }
+  @media (max-width:560px) { .error-card { margin:24px 16px; } }
+  .footer { padding:16px; text-align:center; font-size:13px; color:var(--apagado); overflow-wrap:anywhere; }
 </style>
 </head>
 <body>
 
 <div id="app">
-  <div class="loader" id="loader">⏳ Carregando dossiê do veículo...</div>
+  <div class="loader" id="loader">Carregando dossiê do veículo...</div>
 </div>
 
 <!-- MODAL: Abrir Chamado -->
 <div class="modal-overlay" id="modal-chamado">
-  <div class="modal-box">
-    <div class="modal-title">🛠️ Abrir Chamado de Garantia</div>
+  <div class="modal-box" tabindex="-1" role="dialog" aria-modal="true" aria-label="Abrir Chamado de Garantia">
+    <div class="modal-title">Abrir Chamado de Garantia</div>
     <div class="modal-sub" id="modal-chamado-sub">Informe seus dados para abrirmos seu atendimento.</div>
-    <label class="field-label">Seu nome *</label>
+    <label class="field-label" for="inp-nome">Seu nome *</label>
     <input class="field-input" id="inp-nome" placeholder="Ex: João Silva"/>
-    <label class="field-label">Telefone *</label>
+    <label class="field-label" for="inp-tel">Telefone *</label>
     <input class="field-input" id="inp-tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="(48) 99999-9999" oninput="this.value = mascaraTelefone(this.value)"/>
-    <label class="field-label">Descreva o problema *</label>
+    <label class="field-label" for="inp-desc">Descreva o problema *</label>
     <textarea class="field-input" id="inp-desc" placeholder="Ex: Sinalizador dianteiro esquerdo não liga..."></textarea>
-    <button class="btn-submit" id="btn-enviar-chamado">📤 Enviar Chamado</button>
+    <button class="btn-submit" id="btn-enviar-chamado">Enviar Chamado</button>
     <button class="btn-cancel" onclick="fecharModal('modal-chamado')">Cancelar</button>
   </div>
 </div>
 
 <!-- MODAL: PIN Área Restrita -->
 <div class="modal-overlay" id="modal-pin">
-  <div class="modal-box">
-    <div class="modal-title">🔒 Área Restrita ACN</div>
+  <div class="modal-box" tabindex="-1" role="dialog" aria-modal="true" aria-label="Área Restrita ACN">
+    <div class="modal-title">Área Restrita ACN</div>
     <div class="modal-sub">Digite o PIN de acesso técnico para visualizar os detalhes completos.</div>
     <div class="pin-box">
-      <input class="pin-input" id="inp-pin" type="password" maxlength="10"
+      <input class="pin-input" id="inp-pin" type="password" aria-label="PIN de acesso técnico" maxlength="10"
         placeholder="••••••" inputmode="numeric"/>
-      <div id="pin-erro" style="color:#dc2626;font-size:10px;margin-top:8px;min-height:16px"></div>
+      <div id="pin-erro" role="status"></div>
     </div>
-    <button class="btn-submit" onclick="verificarPin()">🔓 Acessar</button>
+    <button class="btn-submit" onclick="verificarPin()">Acessar</button>
     <button class="btn-cancel" onclick="fecharModal('modal-pin')">Cancelar</button>
   </div>
 </div>
@@ -161,7 +154,7 @@ function telefoneCompleto(v) {
   if (d.length === 10 && (d[2] === '0' || d[2] === '1')) return false;
   return true;
 }
-function abrirModal(id)  { document.getElementById(id).classList.add('open'); }
+function abrirModal(id)  { const m = document.getElementById(id); m.classList.add('open'); m.querySelector('.modal-box').focus(); }
 function fecharModal(id) { document.getElementById(id).classList.remove('open'); }
 
 // ── Render ────────────────────────────────────────────────────────────────────
@@ -176,18 +169,18 @@ function render() {
   document.getElementById('app').innerHTML = `
     <div class="container">
       <div class="header">
-        ${site(logo) ? `<img src="${esc(logo)}" alt="Logo" style="height:48px;margin-bottom:8px;border-radius:6px"/>` :
+        ${site(logo) ? `<img src="${esc(logo)}" alt="Logo"/>` :
           `<div class="header-logo">${esc(nome)}</div>`}
         <div class="header-sub">Dossiê Digital Veicular</div>
         <div>
           <span class="badge ${ativa === true ? 'badge-ok' : ativa === false ? 'badge-exp' : ''}">
-            ${ativa === true ? '✅ Garantia Ativa' : ativa === false ? '⚠️ Garantia Expirada' : '📋 Sem Informação de Garantia'}
+            ${ativa === true ? 'Garantia Ativa' : ativa === false ? 'Garantia Expirada' : 'Sem Informação de Garantia'}
           </span>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-title">📋 Informações do Veículo</div>
+        <div class="card-title">Informações do Veículo</div>
         ${v.modelo ? `<div class="info-row"><span class="info-label">Modelo</span><span class="info-val">${esc(v.modelo)}</span></div>` : ''}
         ${v.placa   ? `<div class="info-row"><span class="info-label">Placa</span><span class="info-val">${esc(v.placa)}</span></div>` : ''}
         ${v.orgao_cliente ? `<div class="info-row"><span class="info-label">Órgão</span><span class="info-val">${esc(v.orgao_cliente)}</span></div>` : ''}
@@ -197,38 +190,37 @@ function render() {
 
       <div class="section-title">Central de Ajuda</div>
       <div class="btn-grid">
-        ${site(v.manual_pdf_url) ? `
-          <a class="btn-action btn-manual" href="${esc(v.manual_pdf_url)}" target="_blank">
-            <span class="icon">📄</span>
-            <span class="label">Manual do Usuário</span>
-          </a>` : `
-          <div class="btn-action" style="opacity:.4;cursor:not-allowed">
-            <span class="icon">📄</span>
-            <span class="label">Manual</span>
-            <span style="font-size:8px;color:#9ca3af">Não disponível</span>
-          </div>`}
-        <a class="btn-action btn-maps" href="https://www.google.com/maps/search/${esc(maps)}" target="_blank">
-          <span class="icon">📍</span>
-          <span class="label">Localização ACN</span>
-        </a>
         <button class="btn-action btn-chamado" onclick="abrirChamadoModal()">
-          <span class="icon">🛠️</span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22.61,19L13.53,9.91C14.46,7.57 14,4.81 12.09,2.91C9.79,0.61 6.21,0.4 3.66,2.26L7.5,6.11L6.08,7.5L2.25,3.69C0.39,6.23 0.6,9.82 2.9,12.11C4.76,13.97 7.47,14.46 9.79,13.59L18.9,22.7C19.29,23.09 19.92,23.09 20.31,22.7L22.61,20.4C23,20 23,19.39 22.61,19M19.61,20.59L10.15,11.13C9.54,11.58 8.86,11.85 8.15,11.95C6.79,12.15 5.36,11.74 4.32,10.7C3.37,9.76 2.93,8.5 3,7.26L6.09,10.35L10.33,6.11L7.24,3C8.5,2.95 9.73,3.39 10.68,4.33C11.76,5.41 12.17,6.9 11.92,8.29C11.8,9 11.5,9.66 11.04,10.25L20.5,19.7L19.61,20.59Z"/></svg>
           <span class="label">Abrir Chamado de Garantia</span>
         </button>
+        ${site(v.manual_pdf_url) ? `
+          <a class="btn-action btn-manual" href="${esc(v.manual_pdf_url)}" target="_blank">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6,2A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2H6M6,4H13V9H18V20H6V4M8,12V14H16V12H8M8,16V18H13V16H8Z"/></svg>
+            <span class="label">Manual do Usuário</span>
+          </a>` : `
+          <div class="btn-action sem">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6,2A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2H6M6,4H13V9H18V20H6V4M8,12V14H16V12H8M8,16V18H13V16H8Z"/></svg>
+            <span class="label">Manual<small>Não disponível</small></span>
+          </div>`}
+        <a class="btn-action btn-maps" href="https://www.google.com/maps/search/${esc(maps)}" target="_blank">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5M12,2A7,7 0 0,1 19,9C19,14.25 12,22 12,22C12,22 5,14.25 5,9A7,7 0 0,1 12,2M12,4A5,5 0 0,0 7,9C7,10 7,12 12,18.71C17,12 17,10 17,9A5,5 0 0,0 12,4Z"/></svg>
+          <span class="label">Localização ACN</span>
+        </a>
       </div>
 
       <button class="btn-restrita" onclick="abrirModal('modal-pin')">
-        🔒 Área Restrita ACN — Login Técnico
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,17C10.89,17 10,16.1 10,15C10,13.89 10.89,13 12,13A2,2 0 0,1 14,15A2,2 0 0,1 12,17M18,20V10H6V20H18M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V10C4,8.89 4.89,8 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z"/></svg> Área Restrita ACN — Login Técnico
       </button>
 
       <!-- Área restrita (oculta até PIN correto) -->
       <div class="restricted" id="area-restrita">
-        <div class="section-title">🔒 ÁREA RESTRITA</div>
+        <div class="section-title">Área restrita</div>
         <div class="card">
-          <div class="card-title">📦 Serviços / Componentes Instalados</div>
+          <div class="card-title">Serviços / Componentes Instalados</div>
           <div id="lista-servicos">
             ${SERVICOS.length === 0
-              ? '<p style="font-size:10px;color:#9ca3af;text-align:center;padding:12px">Nenhum serviço cadastrado.</p>'
+              ? '<p class="vazio">Nenhum serviço cadastrado.</p>'
               : SERVICOS.map(s => `
                 <div class="servico-item">
                   <div class="servico-nome">${esc(s.item_servico)}${s.categoria ? `<span class="servico-cat">${esc(s.categoria)}</span>` : ''}</div>
@@ -237,26 +229,26 @@ function render() {
           </div>
         </div>
         <div class="card">
-          <div class="card-title">📞 Histórico de Chamados</div>
+          <div class="card-title">Histórico de Chamados</div>
           <div id="lista-chamados">
             ${CHAMADOS.length === 0
-              ? '<p style="font-size:10px;color:#9ca3af;text-align:center;padding:12px">Nenhum chamado registrado.</p>'
+              ? '<p class="vazio">Nenhum chamado registrado.</p>'
               : CHAMADOS.map(c => `
                 <div class="chamado-item">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
-                    <strong style="font-size:10px">${esc(c.nome_solicitante || 'Anônimo')}</strong>
-                    <span style="font-size:8px;font-weight:700;color:${c.status==='Concluído'?'#16a34a':c.status==='Em Atendimento'?'#92400e':'#dc2626'}">${esc(c.status)}</span>
+                  <div class="chamado-top">
+                    <strong class="chamado-nome">${esc(c.nome_solicitante || 'Anônimo')}</strong>
+                    <span class="status-badge ${c.status==='Concluído'?'s-concluido':c.status==='Em Atendimento'?'s-em':c.status==='Aberto'?'s-aberto':'s-cancelado'}">${esc(c.status)}</span>
                   </div>
-                  ${c.contato_telefone ? `<div style="font-size:9px;color:#64748b">${esc(c.contato_telefone)}</div>` : ''}
-                  ${c.descricao_defeito ? `<div style="font-size:9px;color:#475569;margin-top:3px">${esc(c.descricao_defeito.slice(0,120))}${c.descricao_defeito.length>120?'...':''}</div>` : ''}
-                  <div style="font-size:8px;color:#9ca3af;margin-top:4px">${new Date(c.created_at).toLocaleString('pt-BR')}</div>
+                  ${c.contato_telefone ? `<div>${esc(c.contato_telefone)}</div>` : ''}
+                  ${c.descricao_defeito ? `<div>${esc(c.descricao_defeito.slice(0,120))}${c.descricao_defeito.length>120?'...':''}</div>` : ''}
+                  <div class="chamado-data">${new Date(c.created_at).toLocaleString('pt-BR')}</div>
                 </div>`).join('')}
           </div>
         </div>
         <div class="card">
-          <div class="card-title">⚙️ Dados Técnicos</div>
+          <div class="card-title">Dados Técnicos</div>
           ${v.opl_numero ? `<div class="info-row"><span class="info-label">OPL</span><span class="info-val">${esc(v.opl_numero)}</span></div>` : ''}
-          <div class="info-row"><span class="info-label">Chassi</span><span class="info-val" style="font-family:monospace;font-size:10px">${esc(v.chassi)}</span></div>
+          <div class="info-row"><span class="info-label">Chassi</span><span class="info-val">${esc(v.chassi)}</span></div>
         </div>
       </div>
 
@@ -293,13 +285,13 @@ async function verificarPin() {
     document.getElementById('inp-pin').value = '';
     erro.textContent = '';
   } else if (r && r.motivo === 'bloqueado') {
-    erro.textContent = '🔒 Muitas tentativas erradas. Tente de novo em 15 minutos.';
+    erro.textContent = 'Muitas tentativas erradas. Tente de novo em 15 minutos.';
     document.getElementById('inp-pin').value = '';
   } else if (r && r.motivo === 'pin') {
-    erro.textContent = '❌ PIN incorreto. Restam ' + r.restantes + ' tentativa' + (r.restantes === 1 ? '' : 's') + '.';
+    erro.textContent = 'PIN incorreto. Restam ' + r.restantes + ' tentativa' + (r.restantes === 1 ? '' : 's') + '.';
     document.getElementById('inp-pin').value = '';
   } else {
-    erro.textContent = '⚠️ Não foi possível conferir o PIN agora. Verifique a conexão e tente de novo.';
+    erro.textContent = 'Não foi possível conferir o PIN agora. Verifique a conexão e tente de novo.';
   }
 }
 document.getElementById('inp-pin').addEventListener('keydown', e => {
@@ -319,15 +311,15 @@ async function enviarChamado() {
   const r = await sbRpc('portal_abrir_chamado', { p_token: null, p_chassi: CHASSI, p_nome: nome, p_telefone: tel, p_descricao: desc });
   const ok = !!(r && r.ok);
   btn.disabled = false;
-  btn.textContent = '📤 Enviar Chamado';
+  btn.textContent = 'Enviar Chamado';
   if (ok) {
     fecharModal('modal-chamado');
     document.getElementById('inp-nome').value = '';
     document.getElementById('inp-tel').value  = '';
     document.getElementById('inp-desc').value = '';
-    alert('✅ Chamado enviado com sucesso!\nNossa equipe entrará em contato em breve.');
+    alert('Chamado enviado com sucesso!\nNossa equipe entrará em contato em breve.');
   } else {
-    alert('❌ ' + ((r && r.erro) || 'Erro ao enviar chamado. Tente novamente.'));
+    alert('' + ((r && r.erro) || 'Erro ao enviar chamado. Tente novamente.'));
   }
 }
 
@@ -335,7 +327,7 @@ async function enviarChamado() {
 async function init() {
   if (!CHASSI) {
     document.getElementById('app').innerHTML =
-      '<div class="error-card">⚠️ Código de veículo não encontrado.<br><small>Verifique se a etiqueta NFC está ativa.</small></div>';
+      '<div class="error-card"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,2L1,21H23M12,6L19.53,19H4.47M11,10V14H13V10M11,16V18H13V16"/></svg><br>Código de veículo não encontrado.<small>Verifique se a etiqueta NFC está ativa.</small></div>';
     return;
   }
 
@@ -352,7 +344,7 @@ async function init() {
 
     if (!dadosV || !dadosV.veiculo) {
       document.getElementById('app').innerHTML =
-        `<div class="error-card">🚗 Veículo não encontrado.<br><small>Chassi: ${esc(CHASSI)}</small></div>`;
+        `<div class="error-card"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5,19.85L6.41,5.76L2.41,1.76L1.11,3L4.57,6.46L3,11V19A1,1 0 0,0 4,20H5A1,1 0 0,0 6,19V18H16.11L20.84,22.73L22.11,21.46L20.5,19.85M6.5,15A1.5,1.5 0 0,1 5,13.5A1.5,1.5 0 0,1 6.5,12A1.5,1.5 0 0,1 8,13.5A1.5,1.5 0 0,1 6.5,15M5,10L5.78,7.67L8.11,10H5M17.5,5.5L19,10H13.2L16.12,12.92C16.5,12.17 17.37,11.86 18.12,12.21C18.87,12.57 19.18,13.47 18.83,14.21C18.68,14.5 18.43,14.77 18.12,14.92L21,17.8V11L18.92,5C18.71,4.4 18.14,4 17.5,4H7.2L8.7,5.5H17.5Z"/></svg><br>Veículo não encontrado.<small>Chassi: ${esc(CHASSI)}</small></div>`;
       return;
     }
 
@@ -364,7 +356,7 @@ async function init() {
     render();
   } catch (err) {
     document.getElementById('app').innerHTML =
-      '<div class="error-card">❌ Erro ao carregar dados.<br><small>Verifique sua conexão e tente novamente.</small></div>';
+      '<div class="error-card"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,2L1,21H23M12,6L19.53,19H4.47M11,10V14H13V10M11,16V18H13V16"/></svg><br>Erro ao carregar dados.<small>Verifique sua conexão e tente novamente.</small></div>';
   }
 }
 

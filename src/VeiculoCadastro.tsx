@@ -9,11 +9,13 @@
 // de a FIPE conhecer — daí o "cadastrar à mão" ao lado.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
-import { mdiPencilOutline, mdiCarOutline, mdiPlus, mdiCheck } from '@mdi/js';
+import { mdiPencilOutline, mdiPlus, mdiCheck } from '@mdi/js';
 import Icone from './Icone';
 import { bancoCadastros as supabase } from './banco';
 import { normalizarBusca, combinaBusca } from './SearchUtils';
 import { SelectBusca, Botao, Faixa, Selo, Chips } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
+import { BuscaVn, TituloVn } from './VisualNovo';   // a lista de fichas no Admin (etapa 27, 27/12/2026)
 import { confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
 import { temPoderDeGerente } from './utils/permissoes';
@@ -261,13 +263,17 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
   // 12e55 (09/10/2026): só aparência — a janela passou para o molde do guia (cabeçalho, corpo que rola e rodapé); o seletor de tipo é o do guia (Chips) e os
   // anos da FIPE continuam sendo botões que preenchem "Ano de" e "Ano até" (todos os que combinam ficam marcados, como antes); o que grava e as conferências não mudaram
   return (
-    <div className="modal-overlay" onClick={() => !salvando && aoFechar?.()}>
-      <div className="modal-box acn-modal-cadastro acn-vcd-jan" role="dialog" aria-label={editando ? 'Editar veículo' : 'Cadastrar veículo'} onClick={e => e.stopPropagation()}>
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={editando ? mdiPencilOutline : mdiCarOutline} size={18} />{editando ? 'Editar veículo' : 'Cadastrar veículo'}</span>
-        </div>
-
-        <div className="acn-modal-corpo acn-vcd-corpo">
+    <JanelaVn tamanho="media" className="acn-vn-jan-form acn-vcd-jan" titulo={editando ? 'Editar veículo' : 'Cadastrar veículo'} nome={editando ? 'Editar veículo' : 'Cadastrar veículo'} onFechar={salvando ? undefined : () => aoFechar?.()}
+      caixa={{ onClick: e => e.stopPropagation() }}
+      rodape={<>
+        <Botao variante="primario" icone={salvando ? undefined : mdiCheck} onClick={salvar} disabled={salvando}>
+          {salvando ? '...' : editando ? 'Salvar' : 'Cadastrar'}
+        </Botao>
+        <Botao onClick={aoFechar} disabled={salvando}>Cancelar</Botao>
+        <Botao variante="discreto" className="acn-vcd-modo" onClick={() => setManual(m => !m)}>
+          {manual ? '← voltar a procurar na FIPE' : editando ? 'não está na FIPE? soltar da FIPE e editar à mão' : 'não está na FIPE? cadastrar à mão'}
+        </Botao>
+      </>}>
           {editando && (
             <Faixa tom="info">
               <strong>{textoVeiculo(veiculo)}</strong>
@@ -417,19 +423,7 @@ export function ModalCadastrarVeiculo({ currentUser, aoSalvar, aoFechar, veiculo
               )}
             </div>
           )}
-        </div>
-
-        <div className="acn-modal-rodape acn-vcd-rodape">
-          <Botao variante="primario" icone={salvando ? undefined : mdiCheck} onClick={salvar} disabled={salvando}>
-            {salvando ? '...' : editando ? 'Salvar' : 'Cadastrar'}
-          </Botao>
-          <Botao onClick={aoFechar} disabled={salvando}>Cancelar</Botao>
-          <Botao variante="discreto" pequeno className="acn-vcd-modo" onClick={() => setManual(m => !m)}>
-            {manual ? '← voltar a procurar na FIPE' : editando ? 'não está na FIPE? soltar da FIPE e editar à mão' : 'não está na FIPE? cadastrar à mão'}
-          </Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -560,22 +554,16 @@ export function PainelFichasVeiculos({ currentUser }: { currentUser: UsuarioLoga
   const rotuloTipo = (t: string) => (TIPOS_VEICULO.find(x => x.chave === t) || {}).rotulo || t;
 
   return (
-    <div className="sec-card acn-vcd-fichas">
-      <div className="sec-hdr">
-        <span><Icone path={mdiCarOutline} size={16} /> Veículos cadastrados na casa <Selo familia="info" ponto={false}>{fichas ? visiveis.length : '…'}</Selo></span>
-      </div>
-      <div className="sec-body acn-vcd-fichas-corpo">
-        <div className="acn-filtros">
-          <input className="acn-input acn-vcd-busca" placeholder="Marca, modelo, ano ou quem cadastrou"
-            value={busca} onChange={e => setBusca(e.target.value)} />
-        </div>
+    <section className="acn-adm-pag acn-vcd-fichas">
+      <header className="acn-relv-cabeca"><TituloVn selos={<Selo familia="neutro" ponto={false}>{fichas ? visiveis.length : '…'}</Selo>}>Veículos cadastrados na casa</TituloVn></header>
+      <div className="acn-adm-barra"><BuscaVn valor={busca} onChange={setBusca} dica="Marca, modelo, ano ou quem cadastrou" className="acn-vcd-busca" /></div>
         {fichas === null ? <div className="acn-empty">Carregando...</div>
           : visiveis.length === 0 ? <div className="acn-empty">Nenhum veículo encontrado.</div> : (
-          <table className="acn-tabela">
+          <div className="acn-rolagem"><table className="acn-tabela">
             <thead><tr>
               <th>Veículo</th><th>Tipo</th><th>Anos</th>
               <th title="Quantas OPs estão ligadas a esta ficha">OPs</th>
-              <th>Cadastrado por</th><th>Observações</th>{pode && <th></th>}
+              <th>Cadastrado por</th><th>Observações</th>{pode && <th>Ações</th>}
             </tr></thead>
             <tbody>
               {visiveis.map((v: Livre) => (
@@ -597,14 +585,13 @@ export function PainelFichasVeiculos({ currentUser }: { currentUser: UsuarioLoga
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
-      </div>
       {editando && (
         <ModalCadastrarVeiculo currentUser={currentUser} veiculo={editando}
           aoFechar={() => setEditando(null)}
           aoSalvar={() => { setEditando(null); recarregar(); }} />
       )}
-    </div>
+    </section>
   );
 }

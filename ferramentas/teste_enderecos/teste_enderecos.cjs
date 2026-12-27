@@ -1850,18 +1850,19 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
 
   // C48 (Fase 4): Admin. Desde a 12e97 (30/11/2026) a barra dele é a de abas do guia (`Abas`, classe `acn-adm-abas`; antes eram botões `.acn-tab-btn`); o cenário segue próprio porque ela quebra linha em vez de rolar.
   await cenario('C48 Admin: as 23 abas ganham endereço (um passo por troca); F5, link colado, Voltar e Avançar seguem o endereço', {}, async ({ page }) => {
-    const ids = ROTAS.ABAS_DAS_TELAS.admin.abas;
-    const est = () => page.evaluate(() => {
-      const bs = [...document.querySelectorAll('.acn-main .acn-adm-abas .acn-aba')];
-      return { hash: location.hash, historico: history.length, n: bs.length, ativos: bs.map((b, i) => b.getAttribute('aria-selected') === 'true' ? i : -1).filter(i => i >= 0), rotulos: bs.map(b => b.innerText.trim()) };
-    });
-    const clicar = (i) => page.evaluate((i) => { [...document.querySelectorAll('.acn-main .acn-adm-abas .acn-aba')][i].click(); }, i);
-    const esperarBarra = () => page.waitForFunction(() => document.querySelectorAll('.acn-main .acn-adm-abas .acn-aba').length > 0, { timeout: 40000 });
+    // 27/12/2026 (visual novo, etapa 27): os painéis viraram uma lista por assunto; a ordem conferida continua a do quadro de endereços. O `checklist` não tem painel desde 16/12/2026 (cai em Usuários).
+    const ids = ROTAS.ABAS_DAS_TELAS.admin.abas.filter(x => x !== 'checklist');
+    const est = () => page.evaluate((ids) => {
+      const bs = ids.map(id => document.querySelector(`.acn-main .acn-adm-abas button[data-id="${id}"]`)).filter(Boolean);
+      return { hash: location.hash, historico: history.length, n: bs.length, ativos: bs.map((b, i) => b.getAttribute('aria-pressed') === 'true' ? i : -1).filter(i => i >= 0), rotulos: bs.map(b => b.innerText.trim()) };
+    }, ids);
+    const clicar = (i) => page.evaluate((id) => { document.querySelector(`.acn-main .acn-adm-abas button[data-id="${id}"]`).click(); }, ids[i]);
+    const esperarBarra = () => page.waitForFunction(() => document.querySelectorAll('.acn-main .acn-adm-abas button').length > 0, { timeout: 40000 });
     const end = (i) => ROTAS.montarEnderecoDaAba('admin', [ids[i]]);
     await page.goto(BASE + '#/admin', { waitUntil: 'domcontentloaded' });
     await esperarSistema(page); await esperarBarra(); await espera(900);
     let e = await est();
-    confere('admin: a barra tem as 23 abas e abre em Usuários, com o endereço sem aba', e.n === ids.length && e.ativos.join() === '0' && e.hash === '#/admin', JSON.stringify({ n: e.n, a: e.ativos, h: e.hash }));
+    confere('admin: a lista tem os 22 painéis e abre em Usuários, com o endereço sem aba', e.n === ids.length && e.ativos.join() === '0' && e.hash === '#/admin', JSON.stringify({ n: e.n, a: e.ativos, h: e.hash }));
     let h = e.historico;
     for (let i = 1; i < ids.length; i++) {
       await clicar(i); await espera(450);

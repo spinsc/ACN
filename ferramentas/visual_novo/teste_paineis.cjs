@@ -38,7 +38,7 @@ async function mencoes() {
     confere('Menções: título e total pendente', /4 pendente\(s\) — ainda não resolvida\(s\)/.test((await textos(p, '.acn-gav-cab')).join()), await textos(p, '.acn-gav-cab'));
     confere('Menções: quatro cartões, novas e lida', (await textos(p, '.acn-men-card')).length === 4 && (await textos(p, '.acn-men-card.nova')).length === 3 && (await textos(p, '.acn-men-card.lida')).length === 1);
     const setores = await p.evaluate(() => [...document.querySelectorAll('.acn-gav-sel option')].map(o => o.textContent));
-    confere('Menções: filtro com os 16 setores', setores.length === 17 && setores[0] === 'Todos os setores', setores);
+    confere('Menções: filtro com os 17 setores', setores.length === 18 && setores[0] === 'Todos os setores', setores);
     await cartao(p, 'Vale Azul');
     const c1 = (await textos(p, '[data-prova]')).join();
     confere('Menções: quem, o quê, campo, trecho e ações', /por Marina Exemplo/.test(c1) && /CRM/.test(c1) && /campo: andamento/.test(c1) && /antecipar a entrega/.test(c1), c1);

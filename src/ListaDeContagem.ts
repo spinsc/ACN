@@ -1,6 +1,7 @@
 // Lista de contagem (Almoxarifado, 5.4 do PLANO_ALMOXARIFADO.md, 14/12/2026): o papel que se leva para a prateleira, CEGO (sem o saldo do sistema), na ordem dos endereços.
 // Regras puras: quais itens entram, em que ordem, a folha impressa e a planilha no mesmo formato que a janela "Carregar planilha" lê.
 import { normalizarLocal, ordenarPorLocal } from './LocalDeEstoque';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { celulasDoTexto } from './CargaDeSaldo';
 import type { ColunaPlanilha } from './ExportarPlanilha';
 
@@ -85,21 +86,17 @@ export function htmlDaListaDeContagem(itens: readonly ItemDaContagem[], { descri
   const achados = Array.from({ length: LINHAS_DE_ACHADOS }, () => `
         <tr><td class="loc"></td><td class="cod"></td><td class="nome"></td><td class="un"></td><td class="branco"></td></tr>`).join('');
   return `<html><head><meta charset="utf-8"><title>Lista de contagem</title>
-    <style>
-      body { font-family: Arial, sans-serif; font-size: 12px; padding: 24px; color: #000; }
-      h2 { color: #1a3a52; border-bottom: 2px solid #1a3a52; padding-bottom: 6px; margin: 0 0 10px; }
-      h3 { margin: 22px 0 6px; font-size: 13px; }
+    <style>${CSS_DO_PAPEL}
+      body { padding: 24px; }
+      h3 { margin: 22px 0 6px; }
       .cab { margin-bottom: 12px; line-height: 2; }
-      .risco { display: inline-block; border-bottom: 1px solid #000; min-width: 190px; }
-      table { width: 100%; border-collapse: collapse; }
-      thead { display: table-header-group; }
-      th { background: #1a3a52; color: #fff; padding: 6px 8px; text-align: left; font-size: 11px; }
-      td { padding: 9px 8px; border: 1px solid #94a3b8; font-size: 12px; vertical-align: top; }
-      .c { text-align: center; width: 28px; } .loc { width: 78px; font-weight: bold; } .cod { width: 62px; font-family: monospace; } .un { width: 34px; }
+      .risco { display: inline-block; border-bottom: 1px solid #14222b; min-width: 190px; }
+      td { padding: 9px 8px; border: 1px solid #9fb0ba; }
+      .c { text-align: center; width: 28px; } .loc { width: 78px; font-weight: bold; } .cod { width: 62px; } .un { width: 34px; }
       .branco { width: 92px; } .obs { width: 110px; }
       .achados td { height: 26px; }
-      .rodape { margin-top: 18px; font-size: 10px; color: #6b7280; }
       tr { page-break-inside: avoid; }
+      .rodape { margin-top: 18px; }
     </style></head>
     <body>
       <h2>Lista de contagem</h2>

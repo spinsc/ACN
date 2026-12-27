@@ -2,7 +2,7 @@
 // Nenhum pedido sai para o banco: tudo o que é do Supabase é respondido aqui; pedido a tabela é registrado como "indevido".
 const puppeteer = require('puppeteer-core');
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const BASE = 'http://localhost:5173/ACN/';
+const BASE = process.env.BASE || 'http://localhost:5173/ACN/';
 const TOKEN = '11111111-1111-1111-1111-111111111111';
 const CHASSI = 'TESTE000000000001';
 let total = 0, falhas = 0;

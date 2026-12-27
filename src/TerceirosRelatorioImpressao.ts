@@ -10,8 +10,8 @@ const comSinal = (v: number | null): string => (v === null ? '—' : v === 0 ? r
 
 const ESTILO = `<style>
   .rel th,.rel td{font-size:10.5px;padding:3px 5px}
-  .rel tr.total td{font-weight:700;background:#f1f5f9}
-  .rel .sub{margin:3px 0 0;font-size:10.5px;color:#64748b}
+  .rel tr.total td{font-weight:700;background:#e8edf0}
+  .rel .sub{margin:3px 0 0;font-size:10.5px;color:#52606b}
   .rel h2{font-size:12.5px;margin:0 0 4px}
 </style>`;
 

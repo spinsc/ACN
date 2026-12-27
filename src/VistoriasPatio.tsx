@@ -1,4 +1,5 @@
 import { bancoVistoria as supabase } from './banco';
+import { CABECA_DO_PDF, COR_DO_PDF } from './VisualNovoImpresso';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado, urlDoArquivo } from './ArquivoPrivado';   // 26/11/2026 (Etapa 17, onda 5b): as assinaturas moram no bucket PRIVADO
 import { confirmarRemocao } from './Feedback';
@@ -301,7 +302,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
     const fmtData = fmtDia;
 
     // Cabecalho
-    doc.setFillColor(30, 41, 59);
+    doc.setFillColor(...COR_DO_PDF.faixa);
     doc.rect(0, 0, 210, 20, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(13); doc.setFont('helvetica', 'bold');
@@ -322,7 +323,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
         ['Resp. Envio', v.responsavel_envio||'—', 'Prev. Retorno', fmtData(v.previsao_retorno)],
         ['Observacoes', { content: v.observacoes||'—', colSpan: 3 }, '', ''],
       ],
-      headStyles: { fillColor: [30,41,59], fontSize: 9, fontStyle: 'bold' },
+      headStyles: { ...CABECA_DO_PDF, fontSize: 9 },
       bodyStyles: { fontSize: 9 },
       columnStyles: { 0: { fontStyle:'bold', cellWidth:38 }, 2: { fontStyle:'bold', cellWidth:38 } },
       theme: 'grid',
@@ -338,7 +339,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
           ['Resp. Recebimento', { content: v.responsavel_recebimento||'—', colSpan: 3 }, '', ''],
           ['Obs. Retorno', { content: v.obs_retorno||'—', colSpan: 3 }, '', ''],
         ],
-        headStyles: { fillColor: [34,197,94], fontSize: 9, fontStyle: 'bold' },
+        headStyles: { fillColor: [220, 240, 228], textColor: COR_DO_PDF.bom, fontSize: 9, fontStyle: 'bold' },
         bodyStyles: { fontSize: 9 },
         columnStyles: { 0: { fontStyle:'bold', cellWidth:38 }, 2: { fontStyle:'bold', cellWidth:38 } },
         theme: 'grid',
@@ -382,7 +383,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
       // Verifica espaco restante na pagina (A4 = 297mm)
       if (y > 230) { doc.addPage(); y = 14; }
       doc.setFontSize(9); doc.setFont('helvetica', 'bold');
-      doc.setFillColor(30,41,59); doc.rect(14, y, 182, 7, 'F');
+      doc.setFillColor(...COR_DO_PDF.faixa); doc.rect(14, y, 182, 7, 'F');
       doc.setTextColor(255,255,255); doc.text('FOTOS DE SAIDA', 16, y+5);
       doc.setTextColor(0,0,0); doc.setFont('helvetica', 'normal');
       y += 10;

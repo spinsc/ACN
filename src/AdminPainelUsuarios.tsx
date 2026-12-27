@@ -29,7 +29,7 @@
 //  • o novo usuário e a edição viraram a mesma janela do guia (antes: um formulário dentro do cartão e uma janela com `style` solto).
 // ───────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { mdiAccountCancelOutline, mdiAccountCheckOutline, mdiClose, mdiEyeOutline, mdiHistory, mdiLightningBolt, mdiPencilOutline, mdiPlus, mdiTrashCanOutline } from '@mdi/js';
+import { mdiAccountCancelOutline, mdiAccountCheckOutline, mdiEyeOutline, mdiHistory, mdiLightningBolt, mdiPencilOutline, mdiPlus, mdiTrashCanOutline } from '@mdi/js';
 import { bancoAdmin as supabase } from './banco';
 import { iniciarVerComo } from './VerComo';
 import { confirmar, mostrarAviso } from './Feedback';
@@ -37,15 +37,23 @@ import { Botao, Chips, Faixa, MenuAcoes, Selo, Tag } from './Interface';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { CampoTelefone } from './CampoTelefone';
 import { erroDeTelefone, whatsappParaGravar } from './Telefone';
-import { normalizarBusca } from './SearchUtils';
+import { combinaBusca, normalizarBusca } from './SearchUtils';
 import PermissoesDoUsuario from './PermissoesDoUsuario';
 import MatrizDePermissoes from './MatrizDePermissoes';
 import HistoricoDePermissoes from './HistoricoDePermissoes';
-import { resumoDosExtras, IDS_DAS_ABAS, ligarExtrasDoModelo } from './PermissoesCatalogo';
+import { GRUPOS_DE_ABAS, resumoDosExtras, IDS_DAS_ABAS, ligarExtrasDoModelo } from './PermissoesCatalogo';
 import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.admin';
+// visual novo (etapa 27, 27/12/2026)
+import { AcoesVn, BuscaVn, DadosVn, LinhaVn, ParteVn, SeloVn, TituloVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import { useListaOuTabela } from './VisualNovoUso';
+import { FaixaNaoLido } from './AdminPecas';
 
 export type PadroesDePerfil = { abas: Record<string, string[]>; rh: Record<string, boolean>; fixos: string[] };
-type Usuario = Livre;
+type Usuario = Database['public']['Tables']['auth_usuarios']['Row'];
+const GRUPOS_DA_LISTA = [{ id: 'ativos', rotulo: 'Ativos' }, { id: 'inativos', rotulo: 'Inativos' }];
 
 // só conta as abas que a tela de permissões mostra (24/11/2026): ids guardados fora do catálogo, como comissoes_tecnicos, não entram na conta
 const contarAbas = (abas: string[]) => IDS_DAS_ABAS.filter(id => abas.includes(id)).length;
@@ -86,7 +94,7 @@ const CAMPOS_DE_PERMISSAO = [
 ];
 const permissoesDoForm = (f: Record<string, Livre>): Record<string, Livre> => Object.fromEntries(CAMPOS_DE_PERMISSAO.map(c => [c, f[c]]));
 
-const eu = (): Usuario => { try { return JSON.parse(localStorage.getItem('user') || '{}') || {}; } catch { return {}; } };
+const eu = (): Partial<Usuario> => { try { return JSON.parse(localStorage.getItem('user') || '{}') || {}; } catch { return {}; } };
 
 // o gestor escolhido para `pessoaId` fecharia um laço? (o gestor dele, ou o gestor do gestor, e assim por diante, chega de volta nela)
 export function fechariaLacoDeGestor(pessoaId: string, novoGestorId: string | null, usuarios: Usuario[]): boolean {
@@ -105,7 +113,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
-  const [modelos, setModelos] = useState<Usuario[]>([]);   // os perfis criados no Admin (nome, telas e extras de cada um)
+  const [modelos, setModelos] = useState<Pick<Database['public']['Tables']['admin_perfis_sistema']['Row'], 'nome' | 'abas_permitidas' | 'pode_autorizar_rh' | 'extras'>[]>([]);   // os perfis criados no Admin (nome, telas e extras de cada um)
   const [erroModelos, setErroModelos] = useState('');
   const [visao, setVisao] = useState('lista');   // 24/11/2026: 'lista' (editar), 'matriz' (quem tem o quê, só leitura) ou 'historico'
   const [histPessoa, setHistPessoa] = useState('');   // 24/11/2026: pessoa do botão "Histórico" da linha
@@ -114,6 +122,9 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
   // Etapa 16c (10/10/2026): definir a senha de OUTRA pessoa exige a senha de quem está definindo (um Admin) — conferida no servidor, que guarda só o resumo da nova.
   const [senhaAdmin, setSenhaAdmin] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [busca, setBusca] = useState('');
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+  const [ver, botoesDeVer] = useListaOuTabela('admin', 'usuarios');   // R4: Lista com a ficha ao lado, ou Tabela
   const trava = useRef(false);   // vale desde o primeiro clique (o estado só chega no desenho seguinte)
   const pedido = useRef(0);
 
@@ -131,7 +142,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
   useEffect(() => { ler(); }, [ler]);
 
   // perfis disponíveis = padrão + qualquer extra criado no banco
-  const perfisDisponiveis: string[] = [...padroes.fixos, ...modelos.map((p: Usuario) => p.nome).filter((n: string) => !padroes.fixos.includes(n))];
+  const perfisDisponiveis: string[] = [...padroes.fixos, ...modelos.map(p => p.nome).filter(n => !padroes.fixos.includes(n))];
   const travado = !!erro || !lido || ocupado;
   const set = (patch: Record<string, unknown>) => setForm(f => ({ ...f, ...patch }));
 
@@ -151,7 +162,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
 
   const aplicarPerfil = (nomePerfil: string) => {
     if (erroModelos) { mostrarAviso('Não foi possível ler os modelos de perfil, então não dá para aplicar um (aplicaria o padrão do código no lugar do modelo cadastrado). Tente de novo.', 'erro'); return; }
-    const pDB = modelos.find((p: Usuario) => p.nome === nomePerfil);
+    const pDB = modelos.find(p => p.nome === nomePerfil);
     const abas: string[] = pDB ? (pDB.abas_permitidas || ['dashboard']) : (padroes.abas[nomePerfil] || ['dashboard']);
     const autoRH: boolean = pDB ? (pDB.pode_autorizar_rh || false) : (padroes.rh[nomePerfil] || false);
     // 24/11/2026: o modelo também liga as permissões extras que guarda (só liga: nunca tira as que a pessoa já tem)
@@ -179,7 +190,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
   const definirSenha = async (usuarioId: string, nova: string): Promise<string> => {
     const logado = eu();
     let r: Livre;
-    try { r = await supabase.rpc('auth_admin_definir_senha', { p_admin_id: logado?.id, p_admin_senha: senhaAdmin, p_usuario_id: usuarioId, p_nova: nova }); } catch (e: unknown) { r = { error: e }; }
+    try { r = await supabase.rpc('auth_admin_definir_senha', { p_admin_id: logado?.id as string, p_admin_senha: senhaAdmin, p_usuario_id: usuarioId, p_nova: nova }); } catch (e: unknown) { r = { error: e }; }
     if (r.error) return explicarErroDoBanco(r.error);
     if (!r.data?.ok) {
       return r.data?.erro === 'sem_permissao' ? 'Sua senha de Admin não confere (ou você não é Admin).' : r.data?.erro === 'senha_curta' ? 'A senha precisa ter no mínimo 4 caracteres.' : `o servidor recusou (${r.data?.erro || 'erro'}).`;
@@ -222,7 +233,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
     if (novo) {
       // confere a senha do Admin ANTES de criar, para não deixar um usuário criado sem senha por causa de um erro de digitação
       let c: Livre;
-      try { c = await supabase.rpc('auth_confirmar_senha', { p_usuario_id: eu()?.id, p_senha: senhaAdmin }); } catch (e: unknown) { c = { error: e }; }
+      try { c = await supabase.rpc('auth_confirmar_senha', { p_usuario_id: eu()?.id as string, p_senha: senhaAdmin }); } catch (e: unknown) { c = { error: e }; }
       if (c.error) { mostrarAviso('Não foi possível conferir a sua senha de Admin: ' + explicarErroDoBanco(c.error), 'erro'); return false; }
       if (c.data !== true) { mostrarAviso('Sua senha de Admin não confere.', 'erro'); return false; }
       // a senha nunca vai para a tabela de usuários (16d: a coluna deixou de existir): o usuário nasce sem senha e ela é definida pela função do servidor, que guarda só o resumo
@@ -315,6 +326,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
       mostrarAviso(`"${u.nome}" tem histórico no sistema (registros de auditoria, responsabilidades ou pessoas que ela gerencia) e não pode ser excluída. Deixe-a inativa: ela deixa de entrar e o histórico se mantém.`, 'erro'); return;
     }
     if (r.error || (r.data || []).length === 0) { mostrarAviso(`Não foi possível excluir "${u.nome}": ${r.error ? explicarErroDoBanco(r.error) : 'o banco não aplicou a exclusão (você não tem permissão ou o usuário já não existe)'}.`, 'erro'); return; }
+    setEscolhido(null);   // a ficha dela não fica aberta
     mostrarAviso(`Usuário "${u.nome}" excluído.`, 'ok');
   });
 
@@ -348,143 +360,171 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
   const novo = modal?.mode === 'novo';
   const renomeando = !novo && !!modal?.u && String(form.nome || '').trim() !== String(modal.u.nome || '').trim();
 
+  const visiveis = usuarios.filter(u => combinaBusca([u.nome, u.email, u.perfil, u.whatsapp], busca));
+  // lista vazia vale todas (a regra do menu e do banco); antes aqui aparecia "0 abas"
+  const abasDe = (u: Usuario): string[] => (Array.isArray(u.abas_permitidas) && u.abas_permitidas.length > 0 ? u.abas_permitidas : TODAS_AS_ABAS);
+  const textoDasAbas = (u: Usuario) => { const n = contarAbas(abasDe(u)); return n >= IDS_DAS_ABAS.length ? 'Todas as abas' : n + ' abas'; };
+  const seletorDePerfil = (u: Usuario) => (
+    <select className="acn-input acn-usr-perfil" data-acn-nao-suja="" aria-label={`Perfil de ${u.nome}`} value={u.perfil || ''} disabled={travado} onChange={e => alterarPerfil(u, e.target.value)}>
+      {!u.perfil && <option value="">—</option>}
+      {[...perfisDisponiveis, ...(u.perfil && !perfisDisponiveis.includes(u.perfil) ? [u.perfil] : [])].map(p => <option key={p} value={p}>{p}</option>)}
+    </select>
+  );
+  const acoesDe = (u: Usuario, naFicha = false) => (<>
+    <Botao pequeno={!naFicha} variante={naFicha ? 'primario' : 'secundario'} icone={mdiPencilOutline} disabled={travado} onClick={() => abrirEditar(u)}>Editar</Botao>
+    <Botao pequeno={!naFicha} icone={mdiEyeOutline} disabled={travado} title="Acessar o sistema com a sessão deste usuário, pra testar as permissões dele" onClick={() => verComoUsuario(u)}>Ver como</Botao>
+    <MenuAcoes rotulo={`Mais ações de ${u.nome}`} itens={[
+      { rotulo: 'Histórico de permissões', icone: mdiHistory, titulo: 'Ver quem mudou as permissões desta pessoa', onClick: () => { setHistPessoa(String(u.id)); setVisao('historico'); } },
+      { rotulo: u.ativo ? 'Desativar' : 'Reativar', icone: u.ativo ? mdiAccountCancelOutline : mdiAccountCheckOutline, desativado: travado, onClick: () => alternarAtivo(u) },
+      { rotulo: 'Excluir', icone: mdiTrashCanOutline, perigo: true, oculto: !!u.ativo, desativado: travado, onClick: () => excluirUsuario(u) },
+    ]} />
+  </>);
+  const seloAtivo = (u: Usuario) => <SeloVn tom={u.ativo ? 'bom' : 'neutro'}>{u.ativo ? 'Ativo' : 'Inativo'}</SeloVn>;
+
+  const ficha = (u: Usuario) => {
+    const abas = abasDe(u), extras = resumoDosExtras(u), gestor = u.gestor_id ? usuarios.find(x => x.id === u.gestor_id) : null;
+    return (<>
+      <TituloVn selos={seloAtivo(u)} sub={u.email}>{u.nome}</TituloVn>
+      <AcoesVn>{acoesDe(u, true)}</AcoesVn>
+      <DadosVn dados={[
+        { rotulo: 'Perfil', valor: seletorDePerfil(u) },
+        { rotulo: 'WhatsApp', valor: u.whatsapp || 'não informado' },
+        { rotulo: 'Gestor', valor: u.gestor_id ? (gestor?.nome || 'cadastro não encontrado') : 'nenhum' },
+      ]} />
+      <ParteVn titulo={`Telas que pode abrir · ${textoDasAbas(u)}`}>
+        {u.perfil === 'Admin' && <p className="acn-ajuda">O Admin abre todas as telas, mesmo as que não estão marcadas aqui.</p>}
+        <div className="acn-pcp-caixa">
+          {GRUPOS_DE_ABAS.map(g => {
+            const tem = g.abas.filter(a => abas.includes(a.id));
+            return <LinhaVn key={g.titulo} nome={g.titulo}>{tem.length === 0 ? <span className="acn-adm-nada">nenhuma</span> : tem.map(a => a.rotulo).join(', ')}</LinhaVn>;
+          })}
+        </div>
+      </ParteVn>
+      <ParteVn titulo="Permissões extras">
+        {extras.length ? <div className="acn-perm-lista">{extras.map(t => <Tag key={t}>{t}</Tag>)}</div> : <p className="acn-ajuda">Nenhuma além das telas.</p>}
+      </ParteVn>
+    </>);
+  };
+  const vazio = usuarios.length === 0 ? <div className="acn-empty">Nenhum usuário cadastrado.</div> : visiveis.length === 0 ? <div className="acn-empty">Ninguém com esta busca.</div> : null;
+
   return (
-    <div className="sec-card acn-usr">
-      <div className="sec-hdr no-collapse"><span>Usuários do Sistema{lido && !erro ? ` (${usuarios.length})` : ''}</span></div>
-      <div className="sec-body">
+    <section className="acn-adm-cheio acn-usr" data-ficha={escolhido !== null && visao === 'lista' && ver === 'lista' && !erro && !erroModelos ? '' : undefined}>
+      <header className="acn-adm-topo">
+        <TituloVn selos={lido && !erro ? <Selo familia="neutro" ponto={false}>{usuarios.length}</Selo> : undefined}
+          acoes={visao === 'lista' ? <Botao variante="primario" icone={mdiPlus} disabled={travado} onClick={abrirNovo}>Novo usuário</Botao> : undefined}>Usuários do Sistema</TituloVn>
+        <div className="acn-adm-barra">
+          <Chips rotulo="O que ver" ativo={visao} onChange={setVisao} itens={[{ id: 'lista', rotulo: 'Pessoas' }, { id: 'matriz', rotulo: 'Matriz: quem tem o quê' }, { id: 'historico', rotulo: 'Histórico de permissões' }]} />
+          {visao === 'lista' && <><BuscaVn valor={busca} onChange={setBusca} dica="Nome, e-mail ou perfil" /><div className="acn-adm-barra-dir">{botoesDeVer}</div></>}
+        </div>
         {erro && (
-          <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>
+          <FaixaNaoLido onTentar={ler}>
             Não foi possível ler os usuários ({erro}). Isso não quer dizer que não haja nenhum cadastrado. Enquanto não forem lidos, não dá para criar, editar nem mudar ninguém, e a matriz e o histórico ficam sem dados.
-          </Faixa>
+          </FaixaNaoLido>
         )}
         {!erro && erroModelos && (
           <Faixa tom="atencao" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>
             Não foi possível ler os perfis criados no Admin ({erroModelos}). Por enquanto só aparecem os perfis fixos e "Aplicar permissões do perfil" fica desligado, para não aplicar o modelo errado.
           </Faixa>
         )}
-        <div className="acn-usr-barra">
-          <Chips rotulo="Visão" ativo={visao} onChange={setVisao} itens={[{ id: 'lista', rotulo: 'Lista' }, { id: 'matriz', rotulo: 'Matriz: quem tem o quê' }, { id: 'historico', rotulo: 'Histórico de permissões' }]} />
-          {visao === 'lista' && <Botao variante="primario" pequeno icone={mdiPlus} disabled={travado} onClick={abrirNovo}>Novo usuário</Botao>}
-        </div>
+      </header>
 
-        {!lido ? <div className="acn-empty">Carregando…</div> : erro ? null : (
-          <>
-            {visao === 'matriz' && <MatrizDePermissoes usuarios={usuarios} />}
-            {visao === 'historico' && <HistoricoDePermissoes usuarios={usuarios} pessoaInicial={histPessoa} aoLimparPessoa={() => setHistPessoa('')} />}
-            {visao === 'lista' && (usuarios.length === 0 ? <div className="acn-empty">Nenhum usuário cadastrado.</div> : (
-              <div className="acn-rolagem">
-                <table className="acn-tabela">
-                  <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>WhatsApp</th><th>Abas</th><th>Status</th><th>Ações</th></tr></thead>
-                  <tbody>
-                    {usuarios.map((u: Usuario) => {
-                      const abas: string[] = Array.isArray(u.abas_permitidas) ? u.abas_permitidas : TODAS_AS_ABAS;
-                      const ativo = !!u.ativo;
-                      return (
-                        <tr key={u.id} className={ativo ? '' : 'acn-usr-inativa'}>
-                          <td className="acn-forte">{u.nome}</td>
-                          <td className="acn-usr-email">{u.email}</td>
-                          <td>
-                            <select className="acn-input acn-usr-perfil" aria-label={`Perfil de ${u.nome}`} value={u.perfil || ''} disabled={travado} onChange={e => alterarPerfil(u, e.target.value)}>
-                              {!u.perfil && <option value="">—</option>}
-                              {[...perfisDisponiveis, ...(u.perfil && !perfisDisponiveis.includes(u.perfil) ? [u.perfil] : [])].map((p: string) => <option key={p} value={p}>{p}</option>)}
-                            </select>
-                          </td>
-                          <td className={u.whatsapp ? 'acn-usr-whats' : 'acn-usr-whats-sem'}>{u.whatsapp ? `✓ ${u.whatsapp}` : '—'}</td>
-                          <td>
-                            <div className="acn-perm-lista">
-                              <span className="acn-perm-lista-abas">{contarAbas(abas) >= IDS_DAS_ABAS.length ? 'Todas as abas' : contarAbas(abas) + ' abas'}</span>
-                              {resumoDosExtras(u).map((t: string) => <Tag key={t}>{t}</Tag>)}
-                            </div>
-                          </td>
-                          <td><Selo familia={ativo ? 'ok' : 'neutro'} ponto={false}>{ativo ? 'Ativo' : 'Inativo'}</Selo></td>
-                          <td>
-                            <div className="acn-usr-acoes">
-                              <Botao pequeno icone={mdiPencilOutline} disabled={travado} onClick={() => abrirEditar(u)}>Editar</Botao>
-                              <Botao pequeno icone={mdiEyeOutline} disabled={travado} title="Acessar o sistema com a sessão deste usuário, pra testar as permissões dele" onClick={() => verComoUsuario(u)}>Ver como</Botao>
-                              <MenuAcoes rotulo={`Mais ações de ${u.nome}`} itens={[
-                                { rotulo: 'Histórico de permissões', icone: mdiHistory, titulo: 'Ver quem mudou as permissões desta pessoa', onClick: () => { setHistPessoa(String(u.id)); setVisao('historico'); } },
-                                { rotulo: ativo ? 'Desativar' : 'Reativar', icone: ativo ? mdiAccountCancelOutline : mdiAccountCheckOutline, desativado: travado, onClick: () => alternarAtivo(u) },
-                                { rotulo: 'Excluir', icone: mdiTrashCanOutline, perigo: true, oculto: ativo, desativado: travado, onClick: () => excluirUsuario(u) },
-                              ]} />
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ))}
-          </>
+      {!lido ? <div className="acn-empty">Carregando…</div> : erro ? null : (<>
+        {visao === 'matriz' && <div className="acn-adm-rola"><MatrizDePermissoes usuarios={usuarios} /></div>}
+        {visao === 'historico' && <div className="acn-adm-rola"><HistoricoDePermissoes usuarios={usuarios} pessoaInicial={histPessoa} aoLimparPessoa={() => setHistPessoa('')} /></div>}
+        {visao === 'lista' && ver === 'lista' && (
+          <ListaDetalhe<Usuario> itens={visiveis} chave={u => u.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de pessoas"
+            grupos={GRUPOS_DA_LISTA} grupoDe={u => (u.ativo ? 'ativos' : 'inativos')} aviso={vazio ?? undefined} detalhe={ficha}
+            semEscolha="Escolha uma pessoa da lista para ver o perfil, as telas e as permissões dela."
+            linha={u => <ItemVn codigo={u.nome} titulo={u.perfil || 'sem perfil'} sub={`${u.email} · ${textoDasAbas(u)}`} />} />
         )}
-      </div>
+        {visao === 'lista' && ver === 'tabela' && (
+          <div className="acn-adm-rola">{vazio ?? (
+            <div className="acn-rolagem">
+              <table className="acn-tabela">
+                <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>WhatsApp</th><th>Abas</th><th>Status</th><th>Ações</th></tr></thead>
+                <tbody>
+                  {visiveis.map(u => (
+                    <tr key={u.id} className={u.ativo ? '' : 'acn-usr-inativa'}>
+                      <td className="acn-forte">{u.nome}</td>
+                      <td className="acn-usr-email">{u.email}</td>
+                      <td>{seletorDePerfil(u)}</td>
+                      <td className={u.whatsapp ? 'acn-usr-whats' : 'acn-usr-whats-sem'}>{u.whatsapp || '—'}</td>
+                      <td>
+                        <div className="acn-perm-lista">
+                          <span className="acn-perm-lista-abas">{textoDasAbas(u)}</span>
+                          {resumoDosExtras(u).map(t => <Tag key={t}>{t}</Tag>)}
+                        </div>
+                      </td>
+                      <td>{seloAtivo(u)}</td>
+                      <td><div className="acn-usr-acoes">{acoesDe(u)}</div></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}</div>
+        )}
+      </>)}
 
       {modal && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-usr-jan" role="dialog" aria-modal="true" aria-label={novo ? 'Novo usuário' : `Editar o usuário ${modal.u?.nome}`}>
-            <div className="acn-modal-cab">
-              <span className="modal-title">{novo ? 'Novo usuário' : `Editar usuário — ${modal.u?.nome}`}</span>
-              <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" disabled={ocupado} onClick={fechar} />
+        <JanelaVn tamanho="grande" className="acn-usr-jan" titulo={novo ? 'Novo usuário' : 'Editar usuário'} sub={novo ? undefined : modal.u?.nome} nome={novo ? 'Novo usuário' : `Editar o usuário ${modal.u?.nome}`}
+          onFechar={() => { if (!ocupado) fechar(); }}
+          rodape={<>
+            <Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : novo ? 'Criar usuário' : 'Salvar'}</Botao>
+            <Botao disabled={ocupado} onClick={fechar}>Cancelar</Botao>
+          </>}>
+          <div className="acn-usr-campos">
+            <div className="form-group acn-usr-cheio">
+              <label className="acn-label" htmlFor="acn-usr-nome">{novo ? 'Nome completo *' : 'Nome *'}</label>
+              <input id="acn-usr-nome" className="acn-input" value={form.nome} autoFocus onChange={e => set({ nome: e.target.value.toUpperCase() })} />
+              {/* U5 do plano "pessoa por ID" (24/11/2026): renomear é seguro, o nome novo acompanha todos os registros pelo ID da pessoa */}
+              {!novo && (
+                <Faixa tom={renomeando ? 'atencao' : 'info'}>
+                  {renomeando
+                    ? <>Ao salvar, <b>{modal.u?.nome}</b> passa a ser <b>{String(form.nome || '').trim()}</b> em todos os registros (responsável, criado por, menções, histórico…): a pessoa é a mesma, pelo ID. Você verá quantos acompanharam.</>
+                    : <>Pode renomear sem medo: o nome novo acompanha todos os registros da pessoa pelo ID, inclusive os antigos. Dois usuários não podem ter o mesmo nome.</>}
+                </Faixa>
+              )}
             </div>
-            <div className="acn-modal-corpo">
-              <div className="acn-form-cheio acn-usr-campos">
-                <div className="form-group acn-usr-cheio">
-                  <label className="acn-label" htmlFor="acn-usr-nome">{novo ? 'Nome completo *' : 'Nome *'}</label>
-                  <input id="acn-usr-nome" className="acn-input" value={form.nome} autoFocus onChange={e => set({ nome: e.target.value.toUpperCase() })} />
-                  {/* U5 do plano "pessoa por ID" (24/11/2026): renomear é seguro, o nome novo acompanha todos os registros pelo ID da pessoa */}
-                  {!novo && (
-                    <Faixa tom={renomeando ? 'atencao' : 'info'}>
-                      {renomeando
-                        ? <>Ao salvar, <b>{modal.u?.nome}</b> passa a ser <b>{String(form.nome || '').trim()}</b> em todos os registros (responsável, criado por, menções, histórico…): a pessoa é a mesma, pelo ID. Você verá quantos acompanharam.</>
-                        : <>Pode renomear sem medo: o nome novo acompanha todos os registros da pessoa pelo ID, inclusive os antigos. Dois usuários não podem ter o mesmo nome.</>}
-                    </Faixa>
-                  )}
-                </div>
-                <div className="form-group acn-usr-cheio">
-                  <label className="acn-label" htmlFor="acn-usr-email">{novo ? 'E-mail (login) *' : 'E-mail *'}</label>
-                  <input id="acn-usr-email" className="acn-input" type="email" value={form.email} onChange={e => set({ email: e.target.value })} />
-                </div>
-                <div className="form-group">
-                  <label className="acn-label" htmlFor="acn-usr-whats">WhatsApp (DDD + número)</label>
-                  <CampoTelefone whatsapp placeholder="(11) 98765-4321" valor={form.whatsapp} onChange={(v: string) => set({ whatsapp: v })} id="acn-usr-whats" />
-                </div>
-                <div className="form-group">
-                  <label className="acn-label" htmlFor="acn-usr-perfil">Perfil</label>
-                  <select id="acn-usr-perfil" className="acn-input" value={form.perfil} onChange={e => set({ perfil: e.target.value })}>
-                    {[...perfisDisponiveis, ...(form.perfil && !perfisDisponiveis.includes(form.perfil) ? [form.perfil] : [])].map((p: string) => <option key={p} value={p}>{p}</option>)}
-                  </select>
-                  <Botao pequeno icone={mdiLightningBolt} disabled={!!erroModelos || ocupado} title="Preenche as abas e permissões conforme o perfil selecionado" onClick={() => aplicarPerfil(form.perfil)}>Aplicar permissões do perfil</Botao>
-                </div>
-                {!novo && (
-                  <div className="form-group acn-usr-cheio">
-                    <label className="acn-label" htmlFor="acn-usr-gestor">Gestor</label>
-                    <select id="acn-usr-gestor" className="acn-input" value={form.gestor_id || ''} onChange={e => set({ gestor_id: e.target.value || null })}>
-                      <option value="">— Nenhum —</option>
-                      {usuarios.filter((x: Usuario) => x.id !== modal.u?.id).map((x: Usuario) => <option key={x.id} value={x.id}>{x.nome}{x.ativo === false ? ' (inativo)' : ''}</option>)}
-                    </select>
-                  </div>
-                )}
-                <div className="form-group acn-usr-cheio">
-                  <label className="acn-label" htmlFor="acn-usr-senha">{novo ? 'Senha *' : 'Nova senha (deixe em branco para manter)'}</label>
-                  <input id="acn-usr-senha" className="acn-input" type="password" autoComplete="new-password" placeholder="Mínimo 4 caracteres" value={form.senha} onChange={e => set({ senha: e.target.value })} />
-                </div>
-                {(novo || String(form.senha || '').length > 0) && (
-                  <div className="form-group acn-usr-cheio">
-                    <label className="acn-label" htmlFor="acn-usr-senhaadmin">{novo ? 'Sua senha de Admin * (para confirmar)' : 'Sua senha de Admin (para confirmar a nova senha)'}</label>
-                    <input id="acn-usr-senhaadmin" className="acn-input" type="password" autoComplete="current-password" value={senhaAdmin} onChange={e => setSenhaAdmin(e.target.value)} />
-                  </div>
-                )}
+            <div className="form-group acn-usr-cheio">
+              <label className="acn-label" htmlFor="acn-usr-email">{novo ? 'E-mail (login) *' : 'E-mail *'}</label>
+              <input id="acn-usr-email" className="acn-input" type="email" value={form.email} onChange={e => set({ email: e.target.value })} />
+            </div>
+            <div className="form-group">
+              <label className="acn-label" htmlFor="acn-usr-whats">WhatsApp (DDD + número)</label>
+              <CampoTelefone whatsapp placeholder="(11) 98765-4321" valor={form.whatsapp} onChange={(v: string) => set({ whatsapp: v })} id="acn-usr-whats" />
+            </div>
+            <div className="form-group">
+              <label className="acn-label" htmlFor="acn-usr-perfil">Perfil</label>
+              <select id="acn-usr-perfil" className="acn-input" value={form.perfil} onChange={e => set({ perfil: e.target.value })}>
+                {[...perfisDisponiveis, ...(form.perfil && !perfisDisponiveis.includes(form.perfil) ? [form.perfil] : [])].map((p: string) => <option key={p} value={p}>{p}</option>)}
+              </select>
+              <Botao pequeno data-acn-altera="" icone={mdiLightningBolt} disabled={!!erroModelos || ocupado} title="Preenche as abas e permissões conforme o perfil selecionado" onClick={() => aplicarPerfil(form.perfil)}>Aplicar permissões do perfil</Botao>
+            </div>
+            {!novo && (
+              <div className="form-group acn-usr-cheio">
+                <label className="acn-label" htmlFor="acn-usr-gestor">Gestor</label>
+                <select id="acn-usr-gestor" className="acn-input" value={form.gestor_id || ''} onChange={e => set({ gestor_id: e.target.value || null })}>
+                  <option value="">— Nenhum —</option>
+                  {usuarios.filter(x => x.id !== modal.u?.id).map(x => <option key={x.id} value={x.id}>{x.nome}{x.ativo === false ? ' (inativo)' : ''}</option>)}
+                </select>
               </div>
-              {/* Abas e permissões extras agrupadas como o menu (24/11/2026, pedido do usuário) */}
-              <PermissoesDoUsuario valor={form} onChange={(patch: Record<string, Livre>) => set(patch)} />
+            )}
+            <div className="form-group acn-usr-cheio">
+              <label className="acn-label" htmlFor="acn-usr-senha">{novo ? 'Senha *' : 'Nova senha (deixe em branco para manter)'}</label>
+              <input id="acn-usr-senha" className="acn-input" type="password" autoComplete="new-password" placeholder="Mínimo 4 caracteres" value={form.senha} onChange={e => set({ senha: e.target.value })} />
             </div>
-            <div className="acn-modal-rodape">
-              <Botao variante="secundario" disabled={ocupado} onClick={fechar}>Cancelar</Botao>
-              <Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : novo ? 'Criar usuário' : 'Salvar'}</Botao>
-            </div>
+            {(novo || String(form.senha || '').length > 0) && (
+              <div className="form-group acn-usr-cheio">
+                <label className="acn-label" htmlFor="acn-usr-senhaadmin">{novo ? 'Sua senha de Admin * (para confirmar)' : 'Sua senha de Admin (para confirmar a nova senha)'}</label>
+                <input id="acn-usr-senhaadmin" className="acn-input" type="password" autoComplete="current-password" value={senhaAdmin} onChange={e => setSenhaAdmin(e.target.value)} />
+              </div>
+            )}
           </div>
-        </div>
+          {/* Abas e permissões extras agrupadas como o menu (24/11/2026, pedido do usuário) */}
+          <PermissoesDoUsuario valor={form} onChange={patch => set(patch)} />
+        </JanelaVn>
       )}
-    </div>
+    </section>
   );
 }

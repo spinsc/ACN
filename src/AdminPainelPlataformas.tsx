@@ -23,13 +23,18 @@
 //  • duas leituras seguidas podiam terminar na ordem errada: só vale a última pedida.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { mdiClose, mdiPencilOutline, mdiPlus, mdiTrashCanOutline } from '@mdi/js';
+import { mdiPencilOutline, mdiPlus, mdiTrashCanOutline } from '@mdi/js';
 import { bancoFormacao as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { normalizarBusca } from './SearchUtils';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Faixa, Selo } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';   // visual novo (etapa 27, 27/12/2026)
+import { FaixaNaoLido, PainelDoAdmin } from './AdminPecas';
 import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.formacao';
+
+type Plataforma = Database['public']['Tables']['plataformas_licitacao']['Row'];
 
 const TABELA = 'plataformas_licitacao';
 const formVazio = () => ({ nome: '', desconto_pct: '0', retencao_pct: '0' });
@@ -62,11 +67,11 @@ function fraseUso(n: number | null, o_que: string) {
 }
 
 export function PainelPlataformas() {
-  const [plataformas, setPlataformas] = useState<Livre[]>([]);
+  const [plataformas, setPlataformas] = useState<Plataforma[]>([]);
   const [uso, setUso] = useState<Record<string, number> | null>(null);
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
-  const [modal, setModal] = useState<Livre | null>(null);   // { mode: 'nova' | 'editar', p? }
+  const [modal, setModal] = useState<{ mode: 'nova'; p?: undefined } | { mode: 'editar'; p: Plataforma } | null>(null);
   const [form, setForm] = useState<Livre>(formVazio());
   const [ocupado, setOcupado] = useState(false);
   const trava = useRef(false);   // vale desde o primeiro clique (o estado só chega no desenho seguinte)
@@ -85,7 +90,7 @@ export function PainelPlataformas() {
 
   const travado = !!erro || !lido || ocupado;
   const abrirNova = () => { setForm(formVazio()); setModal({ mode: 'nova' }); };
-  const abrirEditar = (p: Livre) => { setForm({ nome: p.nome, desconto_pct: String(p.desconto_pct ?? 0), retencao_pct: String(p.retencao_pct ?? 0) }); setModal({ mode: 'editar', p }); };
+  const abrirEditar = (p: Plataforma) => { setForm({ nome: p.nome, desconto_pct: String(p.desconto_pct ?? 0), retencao_pct: String(p.retencao_pct ?? 0) }); setModal({ mode: 'editar', p }); };
   const fechar = () => { setModal(null); setForm(formVazio()); };
 
   // roda uma gravação com a trava ligada desde o primeiro clique e relê a lista no fim, aconteça o que acontecer
@@ -127,7 +132,7 @@ export function PainelPlataformas() {
     fechar();
   });
 
-  const excluir = (p: Livre) => comTrava(async () => {
+  const excluir = (p: Plataforma) => comTrava(async () => {
     const n = await usoDe(p.id);
     if (!await confirmar(`Excluir a plataforma "${p.nome}"?\n\n${fraseUso(n, 'elas passam a abrir SEM a plataforma (sem desconto nem retenção) e salvar uma delas apaga a ligação.')}\nNão dá para desfazer.`)) return;
     const { error, data } = await supabase.from(TABELA).delete().eq('id', p.id).select('id');
@@ -135,7 +140,7 @@ export function PainelPlataformas() {
     mostrarAviso(`Plataforma "${p.nome}" excluída.`, 'ok');
   });
 
-  const alternarAtivo = (p: Livre) => comTrava(async () => {
+  const alternarAtivo = (p: Plataforma) => comTrava(async () => {
     const desativando = p.ativo !== false;
     if (desativando) {
       const n = await usoDe(p.id);
@@ -149,23 +154,17 @@ export function PainelPlataformas() {
   const set = (patch: Livre) => setForm((f: Livre) => ({ ...f, ...patch }));
 
   return (
-    <div className="sec-card acn-plat">
-      <div className="sec-hdr no-collapse"><span>🏪 Plataformas de Licitação{lido && !erro ? ` (${plataformas.length})` : ''}</span></div>
-      <div className="sec-body">
-        <Faixa tom="info">
-          Plataformas homologadas pelos órgãos públicos para gestão de contratação (NEO, QFrotas, Prime...). O desconto e a retenção são aplicados automaticamente na Formação de Preços quando a plataforma é selecionada. Mudar, desativar ou excluir uma plataforma vale para <strong>todas as formações que a usam</strong>: a coluna "Formações" diz quantas são.
-        </Faixa>
+    <PainelDoAdmin className="acn-plat" titulo="Plataformas de Licitação" contagem={lido && !erro ? plataformas.length : null}
+      acoes={<Botao variante="primario" icone={mdiPlus} disabled={travado} onClick={abrirNova}>Nova Plataforma</Botao>}
+      sub={<>Plataformas homologadas pelos órgãos públicos para gestão de contratação (NEO, QFrotas, Prime...). O desconto e a retenção são aplicados automaticamente na Formação de Preços quando a plataforma é selecionada. Mudar, desativar ou excluir uma plataforma vale para <strong>todas as formações que a usam</strong>: a coluna "Formações" diz quantas são.</>}>
         {erro && (
-          <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>
+          <FaixaNaoLido onTentar={ler}>
             Não foi possível ler as plataformas ({erro}). Isso não quer dizer que não haja nenhuma cadastrada. Enquanto não forem lidas, não dá para criar, editar, ativar nem excluir.
-          </Faixa>
+          </FaixaNaoLido>
         )}
         {lido && !erro && uso === null && (
           <Faixa tom="atencao">Não foi possível contar em quantas formações de preço cada plataforma é usada. A coluna "Formações" fica em branco e as perguntas ao mudar, desativar ou excluir avisam que não deu para conferir.</Faixa>
         )}
-        <div className="acn-plat-barra">
-          <Botao variante="primario" pequeno icone={mdiPlus} disabled={travado} onClick={abrirNova}>Nova Plataforma</Botao>
-        </div>
 
         {!lido ? <div className="acn-empty">Carregando…</div> : erro ? null : plataformas.length === 0 ? (
           <div className="acn-empty">Nenhuma plataforma cadastrada. Clique em <strong>Nova Plataforma</strong> para começar.</div>
@@ -204,38 +203,29 @@ export function PainelPlataformas() {
             </table>
           </div>
         )}
-      </div>
 
       {modal && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-plat-jan" role="dialog" aria-modal="true" aria-label={modal.mode === 'nova' ? 'Nova plataforma' : `Editar plataforma ${modal.p.nome}`}>
-            <div className="acn-modal-cab">
-              <span className="modal-title">{modal.mode === 'nova' ? 'Nova plataforma' : `Editar plataforma — ${modal.p.nome}`}</span>
-              <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" disabled={ocupado} onClick={fechar} />
+        <JanelaVn tamanho="media" className="acn-plat-jan" nome={modal.mode === 'nova' ? 'Nova plataforma' : `Editar plataforma ${modal.p.nome}`} titulo={modal.mode === 'nova' ? 'Nova plataforma' : `Editar plataforma — ${modal.p.nome}`} onFechar={() => { if (!ocupado) fechar(); }}
+          rodape={<>
+            <Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : 'Salvar plataforma'}</Botao>
+            <Botao variante="secundario" disabled={ocupado} onClick={fechar}>Cancelar</Botao>
+          </>}>
+          <div className="acn-form-cheio acn-plat-campos">
+            <div className="form-group acn-plat-nome">
+              <label className="acn-label" htmlFor="acn-plat-nome">Nome da Plataforma *</label>
+              <input id="acn-plat-nome" className="acn-input" placeholder="Ex: NEO, QFrotas, Prime" value={form.nome} autoFocus onChange={e => set({ nome: e.target.value })} />
             </div>
-            <div className="acn-modal-corpo">
-              <div className="acn-form-cheio acn-plat-campos">
-                <div className="form-group acn-plat-nome">
-                  <label className="acn-label" htmlFor="acn-plat-nome">Nome da Plataforma *</label>
-                  <input id="acn-plat-nome" className="acn-input" placeholder="Ex: NEO, QFrotas, Prime" value={form.nome} autoFocus onChange={e => set({ nome: e.target.value })} />
-                </div>
-                <div className="form-group">
-                  <label className="acn-label" htmlFor="acn-plat-desc">Desconto (%)</label>
-                  <input id="acn-plat-desc" className="acn-input" type="number" min={0} max={100} step={0.01} value={form.desconto_pct} onChange={e => set({ desconto_pct: e.target.value })} />
-                </div>
-                <div className="form-group">
-                  <label className="acn-label" htmlFor="acn-plat-ret">Retenção (%)</label>
-                  <input id="acn-plat-ret" className="acn-input" type="number" min={0} max={100} step={0.01} value={form.retencao_pct} onChange={e => set({ retencao_pct: e.target.value })} />
-                </div>
-              </div>
+            <div className="form-group">
+              <label className="acn-label" htmlFor="acn-plat-desc">Desconto (%)</label>
+              <input id="acn-plat-desc" className="acn-input" type="number" min={0} max={100} step={0.01} value={form.desconto_pct} onChange={e => set({ desconto_pct: e.target.value })} />
             </div>
-            <div className="acn-modal-rodape">
-              <Botao variante="secundario" disabled={ocupado} onClick={fechar}>Cancelar</Botao>
-              <Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : 'Salvar plataforma'}</Botao>
+            <div className="form-group">
+              <label className="acn-label" htmlFor="acn-plat-ret">Retenção (%)</label>
+              <input id="acn-plat-ret" className="acn-input" type="number" min={0} max={100} step={0.01} value={form.retencao_pct} onChange={e => set({ retencao_pct: e.target.value })} />
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
-    </div>
+    </PainelDoAdmin>
   );
 }

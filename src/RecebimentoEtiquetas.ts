@@ -6,6 +6,7 @@
 // A janela de impressão abre antes de qualquer espera (senão o navegador a bloqueia), o mesmo jeito da lista de conferência.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { DestinoDaCompra } from './RecebimentoDestino';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { rotuloDaNf } from './RecebimentoNf';
 
 export const ETIQUETAS_POR_FOLHA = 8;
@@ -55,16 +56,16 @@ export function htmlDasEtiquetas(etiquetas: Etiqueta[]): string {
   for (let i = 0; i < etiquetas.length; i += ETIQUETAS_POR_FOLHA) folhas.push(etiquetas.slice(i, i + ETIQUETAS_POR_FOLHA));
   const titulo = etiquetas.length === 1 ? `Etiqueta — ${etiquetas[0].pedido}` : `${etiquetas.length} etiquetas do recebimento`;
   return `<html><head><meta charset="utf-8"><title>${esc(titulo)}</title>
-    <style>
+    <style>${CSS_DO_PAPEL}
       @page { size: A4; margin: 8mm; }
-      body { font-family: Arial, sans-serif; margin: 0; color: #000; }
+      body { margin: 0; }
       .folha { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, 69mm); width: 194mm; }
       .folha.quebra { page-break-after: always; }
-      .etq { border: 1px dashed #64748b; padding: 4mm 5mm; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; gap: 1.2mm; }
-      .rot { font-size: 9px; letter-spacing: 1px; color: #475569; }
+      .etq { border: 1px dashed #52606b; padding: 4mm 5mm; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; gap: 1.2mm; }
+      .rot { font-size: 10px; font-weight: bold; letter-spacing: 1px; color: #0b3f50; }
       .setor { font-size: 22px; font-weight: bold; line-height: 1.1; overflow-wrap: anywhere; }
       .det { font-size: 11px; overflow-wrap: anywhere; }
-      .item { font-size: 13px; margin-top: 1mm; overflow-wrap: anywhere; max-height: 16mm; overflow: hidden; }
+      .item { font-size: 13px; line-height: 1.15; margin-top: 1mm; overflow-wrap: anywhere; max-height: 16mm; overflow: hidden; }
       .lin { font-size: 11px; overflow-wrap: anywhere; }
     </style></head>
     <body>${folhas.map((f, i) => `<section class="folha${i < folhas.length - 1 ? ' quebra' : ''}">${f.map(etiquetaHtml).join('')}</section>`).join('')}

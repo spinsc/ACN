@@ -6,6 +6,7 @@
 // Mesma técnica da impressão do orçamento: abre uma janela com o HTML e chama o imprimir do navegador.
 // ─────────────────────────────────────────────────────────────────────────────
 import { calcularViagem, fmtKm, fmtReais, textoDoRoteiro, dataComDiaDaSemana } from './ViagemCalculo';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 import { montarRoteiro } from './ViagemRoteiro';
 import { nomeCurto } from './ViagemRota';
 import { rotuloDoStatus, statusDaViagem } from './ViagemFluxo';
@@ -20,7 +21,7 @@ const linha = (rotulo: string, valor: string) => (valor ? `<tr><th>${rotulo}</th
 export function htmlDaFicha(v: Livre, veiculos: Livre[] = []): string {
   const r = calcularViagem(v);
   // 05/11/2026 (pedido do usuário): os veículos a atender, das OS e das OPs da viagem; chassi e placa que o cadastro não tem saem como linha em branco, para o técnico escrever à mão
-  const emBranco = '<span style="display:inline-block;min-width:120px;height:16px;border-bottom:1px solid #111"></span>';
+  const emBranco = '<span style="display:inline-block;min-width:120px;height:16px;border-bottom:1px solid #14222b"></span>';
   const linhasVeiculos = (Array.isArray(veiculos) ? veiculos : []).map((x) => `<tr><td>${esc(x.origem)}</td><td>${esc(x.cliente)}</td><td>${esc(x.veiculo) || '—'}</td><td>${x.placa ? esc(placa(x.placa)) : emBranco}</td><td>${x.chassi ? esc(x.chassi) : emBranco}</td></tr>`).join('');
   const roteiro = montarRoteiro(v);
   const equipe = (Array.isArray(v?.equipe) ? v.equipe : []).map((m: Livre) => esc(m.nome)).join(', ');
@@ -34,13 +35,13 @@ export function htmlDaFicha(v: Livre, veiculos: Livre[] = []): string {
   const saida = v?.data_saida ? esc(dataComDiaDaSemana(v.data_saida)) + (v?.custos?.hora_saida ? ` às ${esc(v.custos.hora_saida)}` : '') : '';
   const kmSaida = v?.km_saida != null && v.km_saida !== '' ? `${Number(v.km_saida).toLocaleString('pt-BR')} km` : '';
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ficha da viagem</title>
-    <style>
-      body{font-family:Arial,sans-serif;font-size:12.5px;color:#111;margin:22px}
-      h1{font-size:19px;margin:0 0 2px}h2{font-size:13px;margin:16px 0 5px;padding-bottom:3px;border-bottom:2px solid #1f7a3a;text-transform:uppercase;letter-spacing:.04em}
-      .sub{color:#555;margin-bottom:6px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:4px 7px;text-align:left;vertical-align:top}
-      th{background:#f1f5f9;width:28%}td.d{text-align:right;width:20%}.dia{margin-bottom:6px}
-      .pe{margin-top:22px}.pe td{height:34px}.assina{margin-top:30px;display:flex;gap:40px}.assina div{flex:1;border-top:1px solid #111;padding-top:3px;font-size:11px}
-      @media print{body{margin:12mm}h2{break-after:avoid}table,.dia{break-inside:avoid}}
+    <style>${CSS_DO_PAPEL}
+      body{font-size:12.5px;margin:22px}
+      h2{font-size:13px;color:#0b3f50;margin:16px 0 5px;padding-bottom:3px;border-bottom-width:2px;text-transform:uppercase;letter-spacing:.04em}
+      .sub{color:#52606b;margin-bottom:6px}th,td{border:1px solid #c5ced5;padding:4px 7px;vertical-align:top}
+      th{font-size:12px;width:28%}td.d{text-align:right;width:20%}.dia{margin-bottom:6px}
+      .pe{margin-top:22px}.pe td{height:34px}.assina{margin-top:30px;display:flex;gap:40px}.assina div{flex:1;border-top:1px solid #14222b;padding-top:3px;font-size:11px}
+      @media print{body{margin:12mm}table,.dia{break-inside:avoid}}
     </style></head><body>
     <h1>${esc(v?.titulo || 'Viagem')}</h1>
     <div class="sub">Ficha da equipe · etapa: ${esc(rotuloDoStatus(statusDaViagem(v)))}${ligacoes ? ' · ligada a ' + ligacoes : ''}</div>

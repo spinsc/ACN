@@ -1,0 +1,43 @@
+/* VISUAL NOVO — Demandas gerais, Minhas solicitações e Manuais (etapa 26, 27/12/2026). A barra, as faixas e as caixas usam `acn-pcp-*` e `acn-cad-*`. */
+.acn-sol-marcas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.acn-vn .acn-sol-ajuda { max-width: 900px; margin: 0 0 14px; font-size: 14px; }
+.acn-vn .acn-sol-conta { align-self: center; font-size: 15px; color: var(--acn-vn-tinta); }
+.acn-vn.acn-sol .acn-pcp-inicio p { margin: 0 0 10px; }
+html body .acn-vn.acn-sol .acn-selo { height: auto; padding-block: 3px; line-height: 1.25; white-space: normal; }
+
+/* a ficha da solicitação */
+.acn-sol-ficha { margin-top: 14px; }
+.acn-sol-ficha > .acn-selo { margin-bottom: 4px; }
+.acn-sol-ficha .acn-faixa { margin: 8px 0; }
+.acn-sol-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px 20px; }
+.acn-sol-campo { min-width: 0; }
+.acn-sol-campo[data-largo], .acn-sol-largo { grid-column: 1 / -1; min-width: 0; }
+.acn-sol-campo > span { display: block; margin-bottom: 2px; font-size: 12px; color: var(--acn-vn-apagado); }
+.acn-sol-campo > div { font-size: 14px; color: var(--acn-vn-tinta); overflow-wrap: anywhere; }
+.acn-sol-ficha a { color: var(--acn-vn-link); }
+.acn-sol-texto { white-space: pre-wrap; overflow-wrap: anywhere; }
+.acn-vn ul.acn-sol-itens { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.acn-sol-itens > li { min-width: 0; overflow-wrap: anywhere; }
+.acn-vn ul.acn-sol-andamentos { display: grid; gap: 10px; max-height: 340px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.acn-sol-andamentos > li { min-width: 0; overflow-wrap: anywhere; color: var(--acn-vn-tinta); }
+.acn-sol-andamentos small { font-size: 12px; color: var(--acn-vn-apagado); }
+.acn-sol-anexar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px; border: 2px dashed var(--acn-vn-borda); border-radius: 8px; }
+.acn-sol-itens + .acn-sol-anexar, .acn-sol-ficha .acn-arq-grupo + .acn-sol-anexar { margin-top: 10px; }
+.acn-sol-anexar.arrastando { border-color: var(--acn-vn-link); background: var(--acn-vn-escolhido); }
+.acn-sol-anexar .acn-faixa { flex: 1 1 100%; margin: 0; }
+.acn-sol-anexar > label { cursor: pointer; }
+html body .acn-vn textarea.acn-sol-obs:not(#acn) { width: 100%; box-sizing: border-box; resize: vertical; }
+
+/* manuais */
+.acn-sol-manuais { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 14px; align-items: start; }
+.acn-sol-manuais > .acn-vn-cartao { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+html body .acn-vn .acn-sol-manuais h2:not(#acn) { margin: 0 !important; font-size: 18px !important; font-weight: 700; line-height: 1.25; color: var(--acn-vn-tinta); }
+.acn-vn .acn-sol-manuais p { margin: 0; font-size: 14px; line-height: 1.45; }
+.acn-sol-manuais details { width: 100%; }
+.acn-sol-manuais summary { display: flex; align-items: center; min-height: 32px; font-weight: 700; color: var(--acn-vn-link); cursor: pointer; }
+.acn-sol-manuais summary::before { content: '›'; margin-right: 8px; font-size: 20px; }
+.acn-sol-manuais details[open] > summary::before { transform: rotate(90deg); }
+.acn-vn .acn-sol-manuais ul { display: grid; gap: 6px; margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+.acn-sol-manuais .acn-b { margin-top: auto; }
+.acn-sol-manual { flex: 1 1 auto; min-height: 0; width: 100%; border: 0; background: var(--acn-vn-fundo); }
+@media (pointer: coarse) { .acn-sol-manuais summary { min-height: 40px; } }

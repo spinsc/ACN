@@ -10,6 +10,7 @@
 // e por Relatórios) e a busca de Relatórios, que oferece o lote inteiro quando o número digitado casa com várias unidades.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
+import { CABECA_DO_PDF, COR_DO_PDF } from './VisualNovoImpresso';
 import { mdiArrowLeft, mdiDownload } from '@mdi/js';
 import { bancoOp as supabase } from './banco';
 import { pendenciasEmAberto, type Dossie as DossieLido } from './OpVinculos';
@@ -141,14 +142,14 @@ export async function montarPdfDossieLote(dados: LoteLido, { comHistorico = true
   const o = r.primeira;
   let y = 16;
   const novaPagina = (precisa = 12) => { if (y + precisa > 285) { doc.addPage(); y = 16; } };
-  const titulo = (t: string, cor = [15, 118, 110]) => {
+  const titulo = (t: string, cor = COR_DO_PDF.marca) => {
     novaPagina(14); doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5);
     doc.setTextColor(cor[0], cor[1], cor[2]); doc.text(t, 14, y); doc.setTextColor(0, 0, 0); y += 5;
   };
   const tabela = (head: string[], body: string[][], extra = {}) => {
     if (!body.length) return;
     autoTable(doc, { head: [head], body, startY: y, theme: 'grid',
-      headStyles: { fillColor: [30, 41, 59], fontSize: 7, textColor: 255 }, bodyStyles: { fontSize: 7, cellPadding: 1.4 },
+      headStyles: { ...CABECA_DO_PDF, fontSize: 7 }, bodyStyles: { fontSize: 7, cellPadding: 1.4 },
       margin: { left: 14, right: 14 }, ...extra });
     y = doc.lastAutoTable.finalY + 5;
   };
@@ -156,12 +157,13 @@ export async function montarPdfDossieLote(dados: LoteLido, { comHistorico = true
   doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
   doc.text('DOSSIÊ DO LOTE', 105, y, { align: 'center' }); y += 7;
   doc.setFontSize(12); doc.text(`${r.base} — ${r.n} unidade(s)`, 105, y, { align: 'center' }); y += 6;
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(100);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...COR_DO_PDF.apagado);
   doc.text(`Emitido em ${new Date().toLocaleString('pt-BR')}`, 105, y, { align: 'center' }); doc.setTextColor(0); y += 8;
   // 12e77: papel impresso não pode afirmar "nenhuma pendência" quando a leitura falhou: o aviso vai no alto, em vermelho
   if (r.falhas.length) {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);   // a letra antes da quebra: medida com a letra anterior, a linha passava da margem
     const aviso = doc.splitTextToSize(`ATENÇÃO — NÃO FOI POSSÍVEL LER: ${fraseDasFalhas(r.falhas, r.n)}. ${AVISO_INCOMPLETO}`, 182);
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(185, 28, 28);
+    doc.setTextColor(...COR_DO_PDF.ruim);
     doc.text(aviso, 14, y); doc.setTextColor(0); y += aviso.length * 4 + 4;
   }
 
@@ -184,7 +186,7 @@ export async function montarPdfDossieLote(dados: LoteLido, { comHistorico = true
     r.textos.forEach(tx => tx.grupos.forEach(g => {
       const leg = legendaDasUnidades(g, r.n);
       const linhas = doc.splitTextToSize(`${tx.rotulo}${leg ? ` (${leg})` : ''}: ${g.texto}`, 180);
-      novaPagina(linhas.length * 4 + 3); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(tx.atencao ? 180 : 0, tx.atencao ? 30 : 0, 0);
+      novaPagina(linhas.length * 4 + 3); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...(tx.atencao ? COR_DO_PDF.ruim : COR_DO_PDF.tinta));
       doc.text(linhas, 14, y); doc.setTextColor(0, 0, 0); y += linhas.length * 3.6 + 2;
     }));
     y += 2;
@@ -202,7 +204,7 @@ export async function montarPdfDossieLote(dados: LoteLido, { comHistorico = true
     r.unidades.map((u) => ['/' + u.sufixo, ...(r.fluxos.misto ? [u.fluxo] : []), u.modelo || '—', u.chassi || (r.fluxos.misto && u.envio ? 'envio' : '—'), u.placa || (r.fluxos.misto && u.envio ? 'envio' : '—'), u.situacao, u.onde, u.desde, u.pendencias ? String(u.pendencias) : '—']));
 
   if (r.pendencias.length) {
-    titulo(`PENDÊNCIAS EM ABERTO (${r.pendencias.length})`, [180, 83, 9]);
+    titulo(`PENDÊNCIAS EM ABERTO (${r.pendencias.length})`, COR_DO_PDF.atencao);
     tabela(['Unid.', 'Setor', 'O quê', 'Situação', 'Responsável', 'Aberto em'],
       r.pendencias.map(p => [textoUnidades(p.unidades!, r.n), p.setor || p.grupo, p.titulo, p.status || '—', p.responsavel || '—', fmtD(p.data)]));
   }
@@ -219,7 +221,7 @@ export async function montarPdfDossieLote(dados: LoteLido, { comHistorico = true
     dados.dossies.forEach((d) => {
       if (!d.logs.length) return;
       doc.addPage(); y = 16;
-      titulo(`HISTÓRICO — ${d.op.opl} (${d.logs.length} evento(s))`, [51, 65, 85]);
+      titulo(`HISTÓRICO — ${d.op.opl} (${d.logs.length} evento(s))`);
       tabela(['Quando', 'Setor', 'Usuário', 'Evento'], d.logs.map((l) => [fmtDH(l.data_hora), l.setor || '—', l.usuario_nome || '—', l.evento || '']),
         { columnStyles: { 0: { cellWidth: 28 }, 1: { cellWidth: 22 }, 2: { cellWidth: 28 } } });
     });
@@ -227,7 +229,7 @@ export async function montarPdfDossieLote(dados: LoteLido, { comHistorico = true
 
   const paginas = doc.getNumberOfPages();
   for (let p = 1; p <= paginas; p++) {
-    doc.setPage(p); doc.setFontSize(7); doc.setTextColor(150);
+    doc.setPage(p); doc.setFontSize(7); doc.setTextColor(...COR_DO_PDF.apagado);
     doc.text(`Dossiê do lote ${r.base} — página ${p} de ${paginas}`, 105, 292, { align: 'center' });
   }
   return doc;

@@ -93,7 +93,7 @@ async function lote() {
 }
 
 const listaDoCrm = async (p, numero) => {
-  await p.goto(BASE + '?n=' + Math.random().toString(36).slice(2) + '#/crm/opls', { waitUntil: 'domcontentloaded' }); await esperarSistema(p);
+  await p.goto(BASE + '?n=' + Math.random().toString(36).slice(2) + '#/crm/opls?ver=tabela', { waitUntil: 'domcontentloaded' }); await esperarSistema(p);
   await p.waitForFunction(n => document.body.innerText.includes(n), { timeout: 60000 }, numero); await espera(1200);
 };
 const naLinha = async (p, numero, seletor, ms = 700) => {

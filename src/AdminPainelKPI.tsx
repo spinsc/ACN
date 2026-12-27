@@ -17,6 +17,7 @@ import { bancoCompras as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { lerPaginado } from './LerPaginado';
 import { Botao, Faixa, Selo, type Familia } from './Interface';
+import { FaixaNaoLido, PainelDoAdmin } from './AdminPecas';   // visual novo (etapa 27, 27/12/2026)
 import { medianaDosKits, desdeDoIndicadorDoAlmox } from './AlmoxFila';
 import { TRECHOS_DO_PCP } from './MedicaoDoPcp';
 import { lerIndicadorDoPcp } from './MedicaoDoPcpDados';
@@ -95,21 +96,13 @@ export function PainelKPI() {
   const naoLido = (nome: string) => NOMES_DO_PCP.includes(nome) ? !!falhas.pcp : nome === 'ALMOXARIFADO' ? !!falhas.kits : OPL_CAMPOS.includes(nome) ? !!falhas.ops : !!falhas.demandas;
 
   return (
-    <div className="sec-card acn-kpi-metas">
-      <div className="sec-hdr no-collapse">
-        <span>Metas de Lead Time por Setor</span>
-        <Botao pequeno onClick={ler}>Recalcular</Botao>
-      </div>
-      <div className="sec-body">
-        <Faixa tom="info">
-          As metas e as tolerâncias são fixas no sistema, as mesmas do Dashboard: não dá para mudá-las por esta tela (para mudar, é preciso pedir à TI). O realizado é a média das horas das OPs e das demandas já concluídas de cada setor; no Almoxarifado e no PCP é a mediana (metade das OPs fica em até) das horas úteis dos últimos 30 dias; o PCP tem dois trechos, sem o tempo no Almoxarifado nem a pausa do Comercial.
-        </Faixa>
+    <PainelDoAdmin className="acn-kpi-metas" titulo="Metas de Lead Time por Setor" acoes={<Botao onClick={ler}>Recalcular</Botao>}
+      sub={<>As metas e as tolerâncias são fixas no sistema, as mesmas do Dashboard: não dá para mudá-las por esta tela (para mudar, é preciso pedir à TI). O realizado é a média das horas das OPs e das demandas já concluídas de cada setor; no Almoxarifado e no PCP é a mediana (metade das OPs fica em até) das horas úteis dos últimos 30 dias; o PCP tem dois trechos, sem o tempo no Almoxarifado nem a pausa do Comercial.</>}>
         {motivo && (
-          <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>
+          <FaixaNaoLido onTentar={ler}>
             Não foi possível ler {motivo}. Os setores que dependem dessa leitura aparecem como "Não lido": isso não quer dizer que eles não tenham medições.
-          </Faixa>
+          </FaixaNaoLido>
         )}
-      </div>
       {!lido ? <div className="acn-empty">Carregando…</div> : (
         <div className="acn-rolagem">
           <table className="acn-tabela">
@@ -144,6 +137,6 @@ export function PainelKPI() {
           </table>
         </div>
       )}
-    </div>
+    </PainelDoAdmin>
   );
 }

@@ -1,4 +1,5 @@
 import type { Livre } from './LivreTipos';
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 // ─────────────────────────────────────────────────────────────────────────────
 // ORDEM IMPRESSA PARA QUEM SOLICITOU (pedido do usuário em 29/10/2026)
 //
@@ -48,22 +49,18 @@ export function htmlDaOrdem(item: Livre, solicitante = '', agora: Date = new Dat
   const linhasItens = itens.map((x: Livre, i: number) => `
         <tr><td class="c">${i + 1}</td><td>${esc(x.nome)}${x.descricao ? `<div class="desc">${esc(x.descricao)}</div>` : ''}</td><td class="q">${esc(x.quantidade || 1)}</td></tr>`).join('');
   return `<html><head><meta charset="utf-8"><title>${esc(titulo)} — ${esc(item?.numero || item?.titulo)}</title>
-    <style>
-      body { font-family: Arial, sans-serif; font-size: 12px; padding: 28px; color: #000; }
-      h2 { color: #1a3a52; border-bottom: 2px solid #1a3a52; padding-bottom: 6px; margin: 0 0 12px; }
-      table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
-      table.info th { background: #1a3a52; color: #fff; padding: 6px 10px; text-align: left; font-size: 11px; width: 28%; }
-      table.info td { padding: 6px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11px; }
-      table.itens th { background: #1a3a52; color: #fff; padding: 6px 8px; text-align: left; font-size: 11px; }
-      table.itens td { padding: 7px 8px; border-bottom: 1px solid #cbd5e1; vertical-align: top; }
+    <style>${CSS_DO_PAPEL}
+      body { padding: 28px; }
+      table { margin-bottom: 14px; }
+      table.info th { padding: 6px 10px; width: 28%; border-bottom: 1px solid #c5ced5; }
+      table.info td { padding: 6px 10px; font-size: 11px; }
       .c { width: 34px; text-align: center; } .q { width: 70px; text-align: right; font-weight: bold; }
-      .desc { color: #475569; font-size: 10px; margin-top: 2px; }
-      h3 { font-size: 12px; color: #475569; margin: 14px 0 4px; }
-      .texto { white-space: pre-wrap; border: 1px solid #e2e8f0; padding: 8px 10px; min-height: 40px; }
+      h3 { margin: 14px 0 4px; }
+      .texto { white-space: pre-wrap; border: 1px solid #c5ced5; border-radius: 6px; padding: 8px 10px; min-height: 40px; }
       .assin { display: flex; gap: 40px; margin-top: 48px; }
-      .assin div { flex: 1; border-top: 1px solid #000; padding-top: 4px; font-size: 10px; text-align: center; }
-      .rodape { margin-top: 20px; font-size: 10px; color: #6b7280; }
+      .assin div { flex: 1; border-top: 1px solid #14222b; padding-top: 4px; font-size: 10px; text-align: center; }
       tr { page-break-inside: avoid; }
+      .rodape { margin-top: 20px; }
     </style></head>
     <body>
       <h2>${esc(titulo)}</h2>

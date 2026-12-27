@@ -8,6 +8,7 @@
 // Regras puras (sem banco nem tela): o teste as carrega direto no Node.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { CSS_DO_PAPEL } from './VisualNovoImpresso';
 export type SituacaoDoRecebido = 'confere' | 'divergencia' | 'parcial' | 'avulso';
 
 export type Recebido = {
@@ -113,17 +114,13 @@ export function htmlDosRecebidos(lista: Recebido[], dia: string, agora: Date = n
         <td>${esc(ROTULO_DA_SITUACAO[x.situacao])}</td><td>${esc(x.quem)}</td><td class="c"><span class="caixa"></span></td>
       </tr>`).join('');
   return `<html><head><meta charset="utf-8"><title>Recebidos em ${esc(diaBr(dia))}</title>
-    <style>
-      body { font-family: Arial, sans-serif; font-size: 12px; padding: 20px; color: #000; }
-      h2 { color: #1a3a52; border-bottom: 2px solid #1a3a52; padding-bottom: 6px; margin: 0 0 8px; font-size: 16px; }
+    <style>${CSS_DO_PAPEL}
+      body { padding: 20px; }
       .res { margin-bottom: 10px; }
-      table { width: 100%; border-collapse: collapse; }
-      th { background: #1a3a52; color: #fff; padding: 6px 7px; text-align: left; font-size: 11px; }
-      td { padding: 7px; border-bottom: 1px solid #94a3b8; vertical-align: top; }
-      .f { color: #475569; font-size: 10px; } .nf { font-family: monospace; white-space: nowrap; } .c { text-align: center; width: 40px; }
-      .caixa { display: inline-block; width: 14px; height: 14px; border: 1.5px solid #000; }
-      .rodape { margin-top: 14px; font-size: 10px; color: #6b7280; }
+      .nf, td:nth-child(2) { white-space: nowrap; } .c { text-align: center; width: 40px; }
+      .caixa { width: 14px; height: 14px; }
       tr { page-break-inside: avoid; }
+      .rodape { margin-top: 14px; }
     </style></head>
     <body>
       <h2>Recebidos em ${esc(diaBr(dia))}</h2>

@@ -13,8 +13,7 @@ import { bancoGeral as supabase } from './banco';
 import { FLUXOS } from './FluxoEntrega';
 import { ehAdminOuGerente } from './utils/permissoes';
 import { Chips } from './Interface';
-import Icone from './Icone';
-import { mdiTrafficLight } from '@mdi/js';
+import { PainelDoAdmin } from './AdminPecas';   // visual novo (etapa 27, 27/12/2026)
 import type { UsuarioLogado } from './UsuarioLogado';
 
 const MODOS = [
@@ -47,16 +46,12 @@ export default function FluxoConfigTela({ currentUser }: { currentUser: UsuarioL
 
   // 12e51 (09/10/2026): só aparência — os três botões de cada tipo de venda viraram o seletor do guia (Chips); quem pode mudar e o que é gravado não mudaram
   return (
-    <div className="sec-card acn-fct">
-      <div className="sec-hdr">
-        <span className="acn-fct-tit"><Icone path={mdiTrafficLight} size={16} />Veículo por tipo de venda</span>
-      </div>
-      <div className="sec-body">
-        <div className="acn-ajuda acn-fct-intro">
+    <PainelDoAdmin className="acn-fct" titulo="Veículo por tipo de venda"
+      sub={<>
           Define, para cada tipo de venda, se o formulário da OP pergunta o veículo do catálogo.
           Quando o veículo está ligado, o campo de <b>modelo em texto livre some</b> — são a mesma
           informação, e dois campos pedindo o mesmo só confundem quem preenche.
-        </div>
+      </>}>
 
         {FLUXOS.map(f => (
           <div key={f.valor} className="acn-fct-linha">
@@ -67,7 +62,6 @@ export default function FluxoConfigTela({ currentUser }: { currentUser: UsuarioL
               itens={MODOS.map(m => ({ id: m.valor, rotulo: m.rotulo, titulo: m.ajuda }))} />
           </div>
         ))}
-      </div>
-    </div>
+    </PainelDoAdmin>
   );
 }

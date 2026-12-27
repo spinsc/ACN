@@ -104,8 +104,12 @@
     "titulo": "Manual das Viagens",
     "descricao": "Passo a passo completo das Viagens, com fotos: o quadro, como montar o roteiro e o orçamento, a aprovação, o que cada setor preenche em Provisionamento (com a liberação da verba pelo Financeiro e a fila de Pendências), o aviso de saída próxima e de conflito, a ficha da equipe, a volta, o custo real com comprovantes, a Agenda, o relatório de Custos, o Simulador de orçamento e a Frota com manutenção.",
     "ordem": 2,
-    "atualizadoEm": "2026-12-25",
+    "atualizadoEm": "2026-12-27",
     "mudancas": [
+      {
+        "data": "2026-12-27",
+        "texto": "A ficha da equipe e o orçamento impressos ganharam o desenho novo do sistema, com o mesmo conteúdo. Foto da ficha refeita."
+      },
       {
         "data": "2026-12-25",
         "texto": "A tela de Viagens ganhou o visual novo. A Lista agora mostra a viagem escolhida ao lado, com o próximo passo; a lista de antes, com todas as colunas, chama-se Tabela (#/viagens/tabela). Na janela da viagem, o orçamento e o histórico ficam à direita, à vista enquanto o resto rola. A Agenda ganhou a legenda das cores. Nenhum botão saiu. Fotos refeitas."
@@ -191,8 +195,12 @@
     "titulo": "Manual dos Serviços de terceiros",
     "descricao": "Passo a passo completo dos Serviços de terceiros (película, plotagem, pintura, lavagem, funilaria, mecânica, corte e dobra e pintura eletrostática), com fotos: pedir o serviço de qualquer tela, o Quadro, a Agenda, a Lista e a Tabela, agendar, dar como realizado, o pedido de pagamento ao Financeiro, a saída da Vistoria de pátio, a ordem de serviço em lote da pintura eletrostática, o contrato impresso, o relatório do mês por prestador (com planilha e folha para imprimir), os cadastros de prestadores e tipos, quem recebe cada aviso, quem pode o quê e as dúvidas comuns.",
     "ordem": 3,
-    "atualizadoEm": "2026-12-25",
+    "atualizadoEm": "2026-12-27",
     "mudancas": [
+      {
+        "data": "2026-12-27",
+        "texto": "O contrato, a ordem de serviço e o relatório do mês impressos ganharam o desenho novo do sistema. O texto, os campos e as assinaturas são os mesmos. Fotos das duas folhas refeitas."
+      },
       {
         "data": "2026-12-25",
         "texto": "A tela ganhou o visual novo. Quadro, Agenda, Lista e Tabela agora ficam dentro da aba Serviços. A Lista antiga passou a se chamar Tabela, e a Lista nova mostra o serviço inteiro ao lado, com os botões do próximo passo. Ordens, prestadores e tipos também têm Lista e Tabela, e os filtros menos usados ficam em Mais filtros. Nenhum botão nem regra saiu. Fotos refeitas."
