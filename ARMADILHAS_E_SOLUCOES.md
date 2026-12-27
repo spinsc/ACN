@@ -2,6 +2,22 @@
 
 Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
 
+### [27/12/2026] "Sem OP" que tinha OP: o número se escreve de muitos jeitos
+
+**Sintoma:** uma lista entregue ao usuário dizia que quase 30 cards não tinham OP; quase todos tinham. Depois apareceram vendas contadas em dois cards (e uma em duas OPs).
+
+**Causa Raiz:** o número da OP é texto livre (`A1453.2607`, `OPL A1452.2607`, `PV A 1482`, `1403.2026`) e muitos cards não têm o PV no campo, só escrito no título. A busca por formato fixo não achava, e ninguém cruzava nota e valor repetidos.
+
+**Regra de Prevenção:** casar pelo primeiro grupo de dígitos do número da OP **e** pelo número escrito no título do card; antes de dizer "sem OP" ou de gravar, procurar a mesma nota e o mesmo valor em outra OP ou outro card. A lista entregue diz como foi cruzada.
+
+### [26/12/2026] O campo estava na janela e o salvar não o levava
+
+**Sintoma:** em "Editar a OP", o número da NFS-e e a "Empresa da nota de serviço" digitados nunca eram gravados, sem erro nenhum.
+
+**Causa Raiz:** a gravação monta o registro campo a campo (`oplPayload`, no `CrmTab`), numa lista separada da que desenha a janela (`CAMPOS_OPL_COMERCIAL`): o campo entrou numa e não na outra.
+
+**Regra de Prevenção:** todo campo da janela entra no registro gravado; o teste `campos_da_edicao_comercial.test.ts` lê os dois arquivos e falha se faltar. Janela nova com gravação campo a campo ganha o mesmo tipo de teste.
+
 ### [24/12/2026] Escolha que some ao salvar: a tela guardava o registro da lista, não o código
 
 **Sintoma:** formação de preços de plataforma desativada abria como "Sem Plataforma" e o Salvar apagava a ligação, sem aviso. O mesmo com a lista que falhou ou ainda não tinha chegado, e o rascunho do navegador trazia o vazio de volta depois do conserto.
