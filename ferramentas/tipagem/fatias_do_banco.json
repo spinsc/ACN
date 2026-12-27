@@ -959,7 +959,9 @@
       "locacao_contrato_gravar",
       "locacao_movimento_gravar",
       "locacao_conserto_gravar",
-      "locacao_radio_historico"
+      "locacao_radio_historico",
+      "locacao_financeiro_ler",
+      "locacao_cobranca_conferir"
     ]
   }
 }

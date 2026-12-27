@@ -1,6 +1,6 @@
 # Plano — Locação de rádios
 
-**Situação:** proposto em 26/12/2026 e aprovado no mesmo dia ("Pode começar"). **Fatia L1 construída, aplicada no banco e publicada em 26/12 com o OK do Matheus** (ensaio completo no banco real, 49 de 49, tudo desfeito); falta o uso real. **Fatia L2 (troca, conserto, perda e histórico) aplicada no banco e publicada em 26/12 com o OK do Matheus** (ensaio completo no banco real, 41 de 41, tudo desfeito); falta o uso real. L3 e L4 não começaram.
+**Situação:** proposto em 26/12/2026 e aprovado no mesmo dia ("Pode começar"). **Fatia L1 construída, aplicada no banco e publicada em 26/12 com o OK do Matheus** (ensaio completo no banco real, 49 de 49, tudo desfeito); falta o uso real. **Fatia L2 (troca, conserto, perda e histórico) aplicada no banco e publicada em 26/12 com o OK do Matheus** (ensaio completo no banco real, 41 de 41, tudo desfeito); falta o uso real. **Fatia L3 (cobrança mensal nas Contas a receber) aplicada no banco e publicada em 27/12 com o OK do Matheus** (ensaio completo no banco real, 34 de 34, tudo desfeito); primeira rodada em 01/01/2027; falta o uso real. L4 não começou.
 
 ## 1. O que é
 
@@ -97,6 +97,18 @@ Decisões do Matheus na janela: a OS da troca **nasce sozinha** (o Telecom não 
 - **Cancelar o envio:** só antes de o Laboratório começar (OS "Aprovado"): cancela a OS e põe o recado na demanda; depois, o SAC cancela.
 - **Perda:** no contrato (o rádio para de ser cobrado no dia) ou da prateleira; **Achado** devolve o rádio; a volta por perda se desfaz como as outras.
 - **Banco:** tabela `locacao_consertos`; funções `locacao_conserto_gravar` e `locacao_radio_historico`; `locacao_movimento_gravar` ganhou `troca`, `perda` e os defeitos na volta; `locacao_radio_gravar` ganhou `perder` e `achado`. Erros LR070 a LR079.
+
+## 9d. L3, como ficou (27/12/2026)
+
+Decisões do Matheus na janela: a cobrança nasce **sozinha no dia 1**; o preço novo vale **a partir da data informada**; o mês de contrato sem preço é cobrado **depois que o preço for informado** (os meses que faltaram).
+
+- **Rotina:** `locacao-cobrar`, dia 1 às 6h de Brasília (`select cron.unschedule('locacao-cobrar')` desliga). Lança cada mês passado, a partir de "cobrar a partir de", ainda não cobrado; não repete (uma cobrança por contrato e mês).
+- **Conta:** o dia da saída conta e o da volta não; por rádio = valor × dias-rádio ÷ dias do mês; fechado = valor do mês, proporcional no começo, no fim e depois do fim previsto (só enquanto há rádio fora); um arredondamento, no total.
+- **A conta a receber:** origem "locacao", empresa do contrato, sem nota, lançada no dia da rotina, vencimento no dia do contrato (no mês em que sai; se já passou, no seguinte); o prazo do cliente não mexe nele. Entre ACN e DETECH fica marcada.
+- **Mudou depois:** movimento, preço ou contrato mudados depois não alteram a conta: fica "Conferir" (no contrato, na lista e na ficha do Financeiro), com quanto daria hoje; o Financeiro corrige o valor, cancela ou diz que está certa. Conta cancelada não é cobrada de novo.
+- **Telas:** Telecom › Locação mostra as cobranças do contrato, o próximo preço e o contrato no endereço; Contas a receber mostra a conta feita (preço, dias, cada rádio) e o que ficou sem preço (vermelho).
+- **Banco:** `supabase/sql/locacao_l3.sql` (`_teste`): tabela `locacao_cobrancas`, coluna `vale_desde` no histórico de preços, funções `locacao_calcular`, `locacao_cobrar`, `locacao_financeiro_ler` e `locacao_cobranca_conferir`.
+- **Limite:** o faturamento da locação **não entra** no "Por empresa" (ele conta OPs e OS com nota).
 
 ## 10. Fora deste plano
 

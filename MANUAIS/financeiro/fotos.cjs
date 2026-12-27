@@ -191,9 +191,10 @@ const simular = (url, req) => {
     }
     if (/rpc\/financeiro_receber_ler/.test(url)) {
       const c = corpo(req);
-      if (c.p_ids && c.p_ids.length) return certo({ hoje: HOJE, inicio: '2026-12-01', prazos: REC_PRAZOS, medias: [], sem_xml: { total: 0, linhas: [] }, titulos: RECEBER.filter(t => c.p_ids.includes(t.id)).map(t => ({ ...t, historico: REC_HIST, baixas: t.recebido ? REC_BAIXAS : [] })) });
-      return certo({ hoje: HOJE, inicio: '2026-12-01', titulos: RECEBER, prazos: REC_PRAZOS, medias: REC_MEDIAS, sem_xml: REC_SEM_XML });
+      if (c.p_ids && c.p_ids.length) return certo({ hoje: HOJE, inicio: '2026-12-01', prazos: REC_PRAZOS, medias: [], sem_xml: { total: 0, linhas: [] }, titulos: [CONTA_LOC, ...RECEBER].filter(t => c.p_ids.includes(t.id)).map(t => ({ ...t, historico: REC_HIST, baixas: t.recebido ? REC_BAIXAS : [] })) });
+      return certo({ hoje: HOJE, inicio: '2026-12-01', titulos: COM_LOCACAO ? [CONTA_LOC, ...RECEBER.slice(0, 3)] : RECEBER, prazos: REC_PRAZOS, medias: REC_MEDIAS, sem_xml: COM_LOCACAO ? { total: 0, linhas: [] } : REC_SEM_XML });
     }
+    if (/rpc\/locacao_financeiro_ler/.test(url)) return certo(COM_LOCACAO ? { cobrancas: [COBRANCA_LOC], pendencias: SEM_PRECO_LOC } : { cobrancas: [], pendencias: [] });
     if (/rpc\/financeiro_fluxo_ler/.test(url)) return certo(FLUXO);
     if (/rpc\/financeiro_folha_prevista/.test(url)) return certo({ pode: false });
     if (/rpc\/financeiro_bordero_ler/.test(url)) {
@@ -278,6 +279,18 @@ const REC_BAIXAS = [{ id: 'bx1', dia: '2026-12-09', conta_id: 'C-ACN1', recebido
 const REC_PRAZOS = [{ documento: '11222333000181', cliente_nome: 'PREFEITURA DE EXEMPLO', prazo_dias: 30, sobrepoe_nota: true, orgao_publico: true }, { documento: '22333444000172', cliente_nome: 'ÓRGÃO ESTADUAL MODELO', prazo_dias: 45, sobrepoe_nota: true, orgao_publico: true }, { documento: '55666777000188', cliente_nome: 'SECRETARIA DE SAÚDE DE EXEMPLO', prazo_dias: 30, sobrepoe_nota: true, orgao_publico: true }];
 const REC_MEDIAS = [{ documento: '11222333000181', cliente_nome: 'PREFEITURA DE EXEMPLO', contas: 6, dias_emissao: 52, dias_aceite: 38 }, { documento: '44555666000154', cliente_nome: 'TRANSPORTES EXEMPLO LTDA', contas: 3, dias_emissao: 29, dias_aceite: null }];
 const REC_SEM_XML = { total: 3, linhas: [{ empresa: 'ACN', numero: 1612, servico: false, dia: '2026-12-10', ops: 'A0000.2612/01' }] };
+
+// ── Locação de rádios nas contas a receber (L3, 27/12/2026), dados de exemplo ──
+let COM_LOCACAO = false;
+const CONTA_LOC = { id: 'rec-loc', numero: 'TR-00090', empresa: 'ACN', origem: 'locacao', chave: null, parcela_n: 1, parcela_numero: null, parcelas_total: null, cliente_id: null,
+  cliente_nome: 'SHOPPING DE DEMONSTRAÇÃO', cliente_doc: '88999000000111', entre_empresas: false, nota_numero: null, nota_serie: null, nota_de_servico: false, emissao_dia: '2026-12-01', descricao: 'Locação de rádios LC-0001 · 11/2026',
+  vencimento: '2026-12-20', vencimento_a_confirmar: false, valor: 300, valor_a_confirmar: false, situacao: 'aberto', antes_do_inicio: false, onde: 'carteira', conta_id: null, antecipado_em: null,
+  antecipacao_taxa: null, antecipacao_liquido: null, nota_cancelada_com_recebimento: false, cancelado_motivo: null, cancelado_origem: null, recebido: 0, retido: 0, desconto: 0, juros: 0,
+  atualizado_em: '2026-12-01T09:00:00+00:00', historico: null, baixas: null, orgao: false, aceite_dia: null, liquidacao_dia: null, bordero_id: null, bordero: null, bordero_situacao: null };
+const COBRANCA_LOC = { id: 'k1', receber_id: 'rec-loc', contrato_id: '00000000-0000-4000-8000-000000000001', contrato: 'LC-0001', competencia: '2026-11-01', valor: 300, valor_de_hoje: 263.33, conferir: true,
+  detalhe: { dias_no_mes: 30, precos: [{ valor: 100, modo: 'por_radio', de: '2026-11-01', ate: '2026-11-30', unidades: 90 }],
+    radios: [1, 2, 3].map(n => ({ serie: 'RD-' + (1000 + n), modelo: 'Rádio portátil de exemplo', dias: 30, de: '2026-11-01', ate: '2026-11-30' })) } };
+const SEM_PRECO_LOC = [{ contrato_id: '00000000-0000-4000-8000-000000000003', contrato: 'LC-0003', cliente_nome: 'EVENTOS DE DEMONSTRAÇÃO', empresa: 'DETECH', preco_modo: 'por_radio', inicio: '2026-11-01', sem_preco: ['11/2026'], a_gerar: [] }];
 
 // ── Fluxo de caixa (R4, 24/12/2026), dados de exemplo ──
 const opF = (o) => ({ id: o.opl, status_geral: 'Em Produção', fluxo_entrega: null, tipo_projeto: null, data_prevista_entrega: null, data_emissao_nf: null, empresa: 'ACN', cliente_doc: '', entre_empresas: false, valor_total: 0, valor_mao_de_obra: null, frete_cobrado: null, notas: [], ...o });
@@ -415,6 +428,15 @@ const LISTA_DOS_TITULOS = '.acn-cap-aba .acn-vn-item';
       // notas de serviço esperando
       await ir(page, '#/financeiro/contas-a-pagar?visao=servicos');
       await page.waitForSelector('.acn-cap-aba .acn-vn-item', { timeout: 30000 }); await espera(800); await page.evaluate(() => document.querySelector('.acn-vn-item-abrir').click()); await espera(700); await salvar(page, '35-notas-de-servico');
+    }
+
+    if (quer('locacao')) {
+      COM_LOCACAO = true;
+      await ir(page, '#/financeiro/contas-a-receber');
+      await page.waitForSelector(LISTA_DOS_TITULOS, { timeout: 30000 }); await espera(800);
+      await page.setViewport({ width: 1366, height: 1100 }); await espera(400);
+      await abrirTitulo(page, 'Locação de rádios'); await salvar(page, '39-conta-de-locacao'); await page.setViewport({ width: 1366, height: 900 });
+      COM_LOCACAO = false;
     }
 
     if (quer('receber')) {

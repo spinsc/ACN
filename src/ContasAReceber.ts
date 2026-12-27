@@ -1,9 +1,11 @@
 // As regras PURAS das contas a receber (R1, 24/12/2026; banco em supabase/sql/financeiro_receber_r1.sql). Sem acesso ao banco: os testes rodam direto no Node.
 // Uma conta nasce do XML da nota emitida (parcela ou a nota inteira) ou é lançada à mão. Vencimento vazio = o cliente ainda não tem prazo. A baixa pode ser parcial, com imposto retido,
 // desconto e juros: falta receber = valor + juros − (recebido + retido + desconto).
+// Locação de rádios (L3, 26/12/2026, supabase/sql/locacao_l3.sql): a rotina do dia 1 lança a conta do mês com a origem "locacao" (sem nota).
 // R2 (24/12/2026, supabase/sql/financeiro_receber_r2.sql): o órgão público. Etapas nota emitida → aceite → liquidação → pagamento; com o aceite o vencimento passa a contar dele.
 import { centavos, dataBR, erroDoComprovante, formatarReais } from './ContasAPagar';
 import { passaNoFiltroDeEmpresa, TODAS_AS_EMPRESAS, type FiltroDeEmpresa } from './Empresas';
+import type { CobrancaDaLocacao } from './Locacao';
 
 export type Onde = 'carteira' | 'cobranca' | 'antecipado';
 export type Situacao = 'aberto' | 'recebido' | 'cancelado';
@@ -16,7 +18,7 @@ export type Baixa = {
 export type Evento = { em: string; por: string; texto: string };
 
 export type ContaReceber = {
-  id: string; numero: string; empresa: string; origem: 'nota_parcela' | 'nota_sem_parcela' | 'manual';
+  id: string; numero: string; empresa: string; origem: 'nota_parcela' | 'nota_sem_parcela' | 'manual' | 'locacao';
   chave: string | null; parcela_n: number; parcela_numero: string | null; parcelas_total: number | null;
   cliente_id: string | null; cliente_nome: string; cliente_doc: string | null; entre_empresas: boolean;
   nota_numero: number | null; nota_serie: number | null; nota_de_servico: boolean; emissao_dia: string | null; descricao: string | null;
@@ -35,6 +37,8 @@ export type ContaReceber = {
   xml_guardado?: boolean;
   /** Veio da carga do Focco (24/12/2026): quando o XML da nota chegar, a conta do XML a substitui. */
   do_focco?: boolean;
+  /** Conta de locação: o que foi cobrado e se o registro mudou depois (a tela junta à leitura das contas). */
+  locacao?: CobrancaDaLocacao | null;
 };
 export type PrazoDoCliente = { documento: string; cliente_nome: string | null; prazo_dias: number; sobrepoe_nota: boolean; orgao_publico: boolean };
 /** Quantos dias o cliente levou, em média, nas contas já recebidas. */
@@ -138,7 +142,8 @@ export function etapasNoOrgao(t: Pick<ContaReceber, 'emissao_dia' | 'aceite_dia'
 
 export const temParcial = (t: ContaReceber): boolean => aberta(t) && (t.recebido > 0 || t.retido > 0 || t.desconto > 0);
 
-export function textoDaNota(t: Pick<ContaReceber, 'origem' | 'nota_numero' | 'nota_de_servico' | 'parcelas_total' | 'parcela_n'> & Partial<Pick<ContaReceber, 'do_focco' | 'parcela_numero'>>): string {
+export function textoDaNota(t: Pick<ContaReceber, 'origem' | 'nota_numero' | 'nota_de_servico' | 'parcelas_total' | 'parcela_n'> & Partial<Pick<ContaReceber, 'do_focco' | 'parcela_numero' | 'descricao'>>): string {
+  if (t.origem === 'locacao') return t.descricao || 'Locação de rádios';
   const nota = t.nota_numero != null ? `${t.nota_de_servico ? 'NFS-e' : 'NF'} ${t.nota_numero}` : 'Sem nota';
   if (t.origem === 'nota_parcela' && (t.parcelas_total || 0) > 1) return `${nota} · ${t.parcela_n} de ${t.parcelas_total}`;
   if (t.do_focco) return `${nota}${t.parcela_numero ? ` · parc. ${t.parcela_numero}` : ''} · veio do Focco`;
