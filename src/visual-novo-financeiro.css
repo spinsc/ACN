@@ -146,7 +146,7 @@ html body .acn-vn .acn-cdf-centro.acn-input:not(#acn) { min-height: 40px; }
   .acn-cap-visoes { flex-wrap: nowrap; overflow-x: auto; gap: 8px; padding-bottom: 4px; }
   .acn-cap-visoes .acn-chips { width: auto !important; max-width: none !important; flex: 0 0 auto; overflow: visible !important; }
   .acn-cap-aba .acn-cap-acoes { flex: 0 0 auto; flex-wrap: nowrap; margin: 0; }
-  html body .acn-finv .acn-cap-aba .acn-vn-barra > .acn-vn-barra-dir:not(#acn) { flex: 0 0 auto; margin-left: auto; padding: 0; }
+  html body .acn-finv .acn-cap-aba .acn-vn-barra > .acn-vn-barra-dir:not(#acn) { flex: 0 0 auto; max-width: 100%; margin-left: auto; padding: 0; }
   .acn-cap-periodo { flex: 1 1 40%; }
   html body .acn-vn .acn-cap-periodo .acn-input:not(#acn) { flex: 1 1 0; width: 0; }
 }

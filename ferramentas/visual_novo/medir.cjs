@@ -20,6 +20,7 @@ module.exports.medir = (p, raizes) => p.evaluate(sel => {
     if ((r.right > innerWidth + 1 || r.left < -1) && !rolaDeLado(e)) ruins.push(`fora da tela «${nome}»`);
     if (e.matches('button, .acn-vn-selo, .acn-selo') && e.scrollWidth > e.clientWidth + 2) ruins.push(`texto cortado «${nome}»`);
   }
+  const area = document.querySelector('.acn-main'); if (area && area.scrollWidth > area.clientWidth + 1) ruins.push('a área da tela rola para o lado: ' + area.scrollWidth);
   if (document.documentElement.scrollWidth > innerWidth + 1) ruins.push('a página rola para o lado: ' + document.documentElement.scrollWidth);
   return [...new Set(ruins)];
 }, raizes);
