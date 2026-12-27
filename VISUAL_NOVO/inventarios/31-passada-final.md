@@ -1,0 +1,29 @@
+# Inventário 31 — Passada final, primeira fatia: perguntas, avisos e as janelas que sobraram
+
+Feito sobre `origin/main` 4d6ab62e (27/12/2026). Só o que ainda estava no visual antigo: 11 janelas e as peças do `Feedback.tsx`.
+
+**Arquivos:** `Feedback.tsx`, `CancelamentoVendaTela.tsx`, `ChegadaDoLoteTela.tsx`, `DataPrometidaTela.tsx`, `OpsExcluidas.tsx`, `ComprasLigadas.tsx`, `ClienteUtils.tsx`, `SolicitacaoCompra.tsx`, `VeiculoCadastro.tsx`; estilos em `design.css` (avisos e perguntas) e `visual-novo.css`.
+
+**Onde aparecem:** as perguntas e os avisos, em todas as telas; as janelas, no Comercial, na janela da OP, no Dossiê, no SAC, na Garantia, na Licitação, na Nova OP, na Locação e no Admin.
+
+| Função | Antes | Condição | Destino |
+|---|---|---|---|
+| Aviso: tom, ícone, título e resto, fechar, Fechar todos com 2 ou mais, erro só sai fechando | `Feedback.tsx` FeedbackRaiz | a mesma | mesmo lugar, só a aparência |
+| Confirmar: Cancelar, Confirmar ou "Sim, continuar", Esc, clique fora, foco no botão | JanelaPedido | `p.perigo` muda cor e texto | mesmo lugar |
+| Pedir texto: campo, Enter confirma, texto selecionado | JanelaPedido | `p.tipo === 'texto'` | mesmo lugar |
+| Escolher entre vários caminhos: Voltar sem gravar e as opções | JanelaDeEscolha | a mesma | mesmo lugar |
+| Sair com algo por salvar: Continuar, Fechar sem salvar, Salvar e fechar (desligado se falta algo) | JanelaSaida | `podeSalvar`, `salvarDesligado`, `parte` | mesmo lugar |
+| Cancelamentos esperando resposta: faixa, Responder, um cartão por OP, Cancelar a OP, Não cancelar, X | `CancelamentoVendaTela.tsx` | botões desligados com `ocupado` | `JanelaVn` |
+| Quais carros chegaram: lista com caixinhas, Marcar todas (2 ou mais), falhas, Registrar, Fechar | `ChegadaDoLoteTela.tsx` | Registrar pede ao menos um; os dois desligados enquanto grava | `JanelaVn`, com X |
+| Data prometida: data ou dias, motivo, erro, Gravar, Cancelar | `DataPrometidaTela.tsx` | dias só com `permiteDias(opl)` | `JanelaVn`, com X |
+| OP excluída: quem, quando, motivo, o que foi desligado, dados, itens, histórico, leitura recusada, Fechar | `OpsExcluidas.tsx` | a mesma | `JanelaVn`, com X |
+| Compras da OS: o quadro das compras e pedir compra | `ComprasLigadas.tsx` | pedir só com a OS viva | `JanelaVn` |
+| Cadastrar cliente: PF ou PJ, nome, documento, telefone, e-mail, empresa, Criar e selecionar | `ClienteUtils.tsx` | empresa vinculada só na PF, fantasia só na PJ | `JanelaVn`, com X |
+| Buscar cliente: busca, tabela, Selecionar, Criar novo, Fechar | `ClienteUtils.tsx` | Criar novo só com `permitirCriar && onCriar` | `JanelaVn`, com X |
+| Salvar ou atualizar o cliente no cadastro (`ClienteSalvarModal`) | `ClienteUtils.tsx` | nenhuma tela a abre | fica como está, sem uso |
+| Solicitar compra: lote inteiro com a prévia, os campos, erro, Enviar, Cancelar | `SolicitacaoCompra.tsx` | lote só com `unidadesDoLote > 1`; desligados enquanto envia | `JanelaVn`, com X |
+| Cadastrar ou editar veículo: tipo, FIPE (marca, modelo, versão, anos), à mão, nome, anos, observações, trocar o Modelo das OPs, Salvar, Cancelar | `VeiculoCadastro.tsx` | `editando`, `manual` | `JanelaVn`, com X |
+
+Clique fora: todas passam pela regra geral (`JanelaFecharFora.ts`): fecha se nada mudou, pergunta se mudou.
+
+**Sem uso e deixados como estão:** `ClienteSalvarModal`, `KanbanColuna.tsx`, `App.css`, `Themecontext.tsx`, `useUnread.tsx`, `TerceirosFormularios.ts` e a `Janela` antiga de `FiscalCadastrosTela.tsx`: nenhuma tela os abre. Apagar é decisão do usuário.
