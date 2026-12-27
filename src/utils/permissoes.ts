@@ -244,6 +244,8 @@ const temAlgumaAba = (usuarioAtual: UsuarioParcial, ids: string[]): boolean => {
 };
 /** Abrir um pedido de frete pela janela da OP (24/12/2026): só quem tem a aba Logística; para os outros a faixa mostra a situação sem virar atalho. */
 export const podeAbrirFrete = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['logistica']);
+/** Roteiro de montagem (R1, 27/12/2026, decisão do Matheus): quem escreve é a aba Engenharia e o Admin (o banco confere em roteiro_ator). */
+export const podeEscreverRoteiro = (usuarioAtual: UsuarioParcial): boolean => usuarioAtual?.perfil === 'Admin' || temAlgumaAba(usuarioAtual, ['engenharia']);
 /** L3 (26/12/2026): quem abre o contrato a partir da cobrança (a locação é uma aba do Telecom). */
 export const podeAbrirLocacao = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['telecom']);
 export const podeLerEntradaDeNotas = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras', 'logistica']);

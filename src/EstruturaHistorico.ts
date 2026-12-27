@@ -14,7 +14,7 @@ export type MudancaDaEstrutura = {
 };
 
 const ASSUNTOS: Record<string, string> = {
-  veiculo_item_materiais: 'Material do item', veiculo_regras: 'Regra do veículo', item_perguntas: 'Pergunta', item_pergunta_opcoes: 'Resposta', op_configuracao_respostas: 'Resposta na OP',
+  veiculo_item_materiais: 'Material do item', veiculo_regras: 'Regra do veículo', item_perguntas: 'Pergunta', item_pergunta_opcoes: 'Resposta', op_configuracao_respostas: 'Resposta na OP', roteiro_etapas: 'Roteiro de montagem',
   veiculo: 'Estrutura do veículo', veiculos: 'Estrutura do veículo', cadastro_itens: 'Item',
 };
 const CAMPOS: Record<string, string> = {

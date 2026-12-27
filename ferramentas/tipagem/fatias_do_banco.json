@@ -534,10 +534,10 @@
       "demandas_setoriais",
       "engenharia_desenvolvimento",
       "logs_movimentacao_opl",
-      "oples",
+      "oples", "roteiro_etapas",
       "sac_ordens_servico"
     ],
-    "funcoes": [],
+    "funcoes": ["roteiro_gravar"],
     "jsonComoAny": true
   },
   "viagens": {

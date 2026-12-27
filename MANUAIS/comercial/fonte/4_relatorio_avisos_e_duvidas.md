@@ -41,7 +41,7 @@ Os avisos chegam na caixa de **Menções** e no botão **Avisos**, no alto da te
 
 **Não consigo trocar o item nem o veículo.** O kit já foi fechado: use **Pedir mudança**.
 
-**O card não vai para Faturado.** Alguma OP dele ainda não está faturada, ou não há OP ligada.
+**O card não vai para Faturado.** Ele sai sozinho de **Empenhado** quando a entrega da última OP é confirmada. Se continua lá, alguma OP ainda não tem a entrega confirmada, ou não há OP ligada.
 
 **A Nova OP diz que um item não tem código.** Use **Pedir cadastro do item**: os administradores são avisados.
 

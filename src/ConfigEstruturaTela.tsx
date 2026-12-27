@@ -51,6 +51,7 @@ import { levarMudancas, devolverMudancas, quantasNaFila, ESPERA_DO_AVISO_MS } fr
 import { avisarEngenhariaDaEstrutura } from './EstruturaAvisoDados';
 import type { PerguntaE, RegraE, MaterialE, ItemE } from './EstruturaDominio';
 import EstruturaHistoricoTela from './EstruturaHistoricoTela';   // 24/12/2026: quem mudou o quê na estrutura
+import RoteiroMontagemTela from './RoteiroMontagemTela';   // 27/12/2026: roteiro de montagem por carro e item (R1)
 
 function useItens() {
   const [itens, setItens] = useState<ItemE[]>([]);
@@ -194,6 +195,8 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
   }, []);
   // 25/12/2026 (visual novo): os quatro quadros empilhados viraram partes; todas ficam montadas, então trocar de parte não perde o que está digitado
   const [parte, setParte] = useState(veiculoInicial && !itemInicial ? 'regras' : 'item');   // o aviso "o PCP mudou a estrutura" traz só o veículo: abre nas regras dele
+  const [abriuRoteiro, setAbriuRoteiro] = useState(false);   // o roteiro só lê quando a parte é aberta; depois fica montado, para não perder o que está digitado
+  useEffect(() => { if (parte === 'roteiro') setAbriuRoteiro(true); }, [parte]);
   const abrirItem = (id: string) => { setParte('item'); setItemId(id); setTimeout(() => document.getElementById('acn-cet-item')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); };
   useEffect(() => { recPerguntasOp(); recPerguntasTodas(); recUso(); }, []);
   // aberta pelo atalho da Engenharia (veículo já escolhido): o seletor só sabe o id, então o nome vem de uma leitura — é ele que aparece em "Regras de …" e na cópia de regras
@@ -250,6 +253,7 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
       { id: 'op', rotulo: 'Perguntas da OP', contagem: falhaOp ? null : perguntasOp.length },
       { id: 'regras', rotulo: 'Regras do veículo', contagem: veiculoId && !falhaRegras ? regras.length : null },
       { id: 'cobertura', rotulo: 'Cobertura e simulador' },
+      { id: 'roteiro', rotulo: 'Roteiro de montagem' },
     ]} />
     {/* a leitura que falhou numa parte escondida é dita aqui; dentro da própria parte, a mensagem de sempre */}
     {falhaOp && parte !== 'op' && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setParte('op')}>Ver</Botao>}>Não foi possível ler as perguntas da OP ({falhaOp}).</Faixa>}
@@ -306,6 +310,9 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
       pode={pode} currentUser={currentUser} aoMudar={aposMudarRegras} pedidoDeRegra={pedidoDeRegra} matPorItem={matPorItem} aoAbrirItem={abrirItem} />
     </section>
 
+    <section className="acn-vn-cartao" hidden={parte !== 'roteiro'} data-parte="roteiro">
+      {abriuRoteiro && <RoteiroMontagemTela veiculoId={veiculoId} veiculoNome={veiculo.nome} itens={itens} itemInicial={itemId} currentUser={currentUser} />}
+    </section>
     <section className="acn-vn-cartao" hidden={parte !== 'cobertura'} data-parte="cobertura">
         {!veiculoId && <div className="acn-ajuda">Escolha o veículo no alto da tela.</div>}
         {veiculoId && (

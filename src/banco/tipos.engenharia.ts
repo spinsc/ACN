@@ -1361,6 +1361,80 @@ export type Database = {
           },
         ]
       }
+      roteiro_etapas: {
+        Row: {
+          atualizado_em: string
+          atualizado_por_id: string | null
+          criado_em: string
+          criado_por_id: string | null
+          foto: string | null
+          id: string
+          item_id: string
+          materiais: any
+          ordem: number
+          removida_em: string | null
+          removida_por_id: string | null
+          tempo_min: number | null
+          texto: string
+          veiculo_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          atualizado_por_id?: string | null
+          criado_em?: string
+          criado_por_id?: string | null
+          foto?: string | null
+          id?: string
+          item_id: string
+          materiais?: any
+          ordem: number
+          removida_em?: string | null
+          removida_por_id?: string | null
+          tempo_min?: number | null
+          texto: string
+          veiculo_id: string
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por_id?: string | null
+          criado_em?: string
+          criado_por_id?: string | null
+          foto?: string | null
+          id?: string
+          item_id?: string
+          materiais?: any
+          ordem?: number
+          removida_em?: string | null
+          removida_por_id?: string | null
+          tempo_min?: number | null
+          texto?: string
+          veiculo_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roteiro_etapas_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "cadastro_itens"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "roteiro_etapas_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_disponivel"
+            referencedColumns: ["item_id"]
+          },
+          {
+            foreignKeyName: "roteiro_etapas_veiculo_id_fkey"
+            columns: ["veiculo_id"]
+            isOneToOne: false
+            referencedRelation: "veiculos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sac_ordens_servico: {
         Row: {
           acessorios: any
@@ -1821,6 +1895,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      roteiro_gravar: { Args: { p: Json }; Returns: Json }
     }
     Enums: {
       [_ in never]: never
