@@ -164,9 +164,11 @@ export function ModalFuncionario({ func, onClose, onSaved, currentUser, departam
         <div className="acn-form-cheio acn-rh-form">
 
           {/* TIPO DE VÍNCULO */}
-          <div className="acn-quadro" style={campoDestaque('tipo_colaborador')}>
-            {lbl('Tipo de Vínculo')}
-            {toggle([['Funcionário','Funcionário'],['Terceiro','Terceiro']], 'tipo_colaborador')}
+          <div className="acn-quadro">
+            <div style={campoDestaque('tipo_colaborador')}>
+              {lbl('Tipo de Vínculo')}
+              {toggle([['Funcionário','Funcionário'],['Terceiro','Terceiro']], 'tipo_colaborador')}
+            </div>
           </div>
 
           {/* DADOS PESSOAIS */}

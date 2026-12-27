@@ -30,8 +30,8 @@ html body .acn-vn td select.acn-sel-status:not(#acn) { min-height: 34px; font-si
 .acn-rh-remuneracao[open] > summary::before { content: '▾'; }
 
 /* as janelas */
-.acn-rh-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; align-items: start; }
-.acn-vn .acn-rh-form > .acn-quadro { min-width: 0; margin: 0; padding: 14px 16px; gap: 12px; border-color: var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
+.acn-rh-form { columns: 2 420px; column-gap: 14px; }   /* os quadros têm alturas muito diferentes: em colunas não sobra vazio */
+.acn-vn .acn-rh-form > .acn-quadro { break-inside: avoid; min-width: 0; margin: 0 0 14px; padding: 14px 16px; gap: 12px; border-color: var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
 .acn-vn .acn-rh-form > .acn-quadro > * { min-width: 0; }
 .acn-vn .acn-rh-form .acn-quadro-titulo { font-size: 13px; color: var(--acn-vn-tinta); }
 .acn-rh-campos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -46,7 +46,7 @@ html body .acn-vn .acn-rh-form .acn-rh-pct-campo:not(#acn) { width: 96px; }
 /* o ponto */
 .acn-rh-mes { margin-top: 16px; }
 html body .acn-vn .acn-rh-mes > h3:not(#acn) { margin: 0 0 10px; padding: 0; font-size: 15px; font-weight: 700; color: var(--acn-vn-tinta); }
-.acn-rh-mes > .acn-chips { margin-bottom: 12px; }
+.acn-rh-meses > .acn-chips { margin-bottom: 12px; }
 html body .acn-vn.acn-rh table.acn-tabela :is(td, th).num:not(#acn) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .acn-vn .acn-ponto-negativo { color: var(--acn-vn-ruim); font-weight: 700; }
 .acn-vn .acn-ponto-hoje { font-size: 12px; text-transform: none; }
@@ -95,13 +95,38 @@ html body .acn-vn .acn-rhrel-campo .acn-input:not(#acn) { width: 100%; min-heigh
   html body .acn-vn td select.acn-sel-status:not(#acn), html body .acn-vn button.acn-ponto-cel:not(#acn) { min-height: 40px; }
   html body .acn-vn button.acn-ponto-cel:not(#acn) { height: 40px; }
   .acn-vn .acn-ponto-rodadas > summary { min-height: 40px; }
-  .acn-rh td .acn-link { display: inline-flex; align-items: center; min-height: 40px; }
+  .acn-rh td .acn-link-b { display: inline-flex; align-items: center; min-height: 40px; }
 }
 @media (max-width: 639.98px) {
   .acn-vn .acn-dpr-linha { flex-wrap: wrap; }
-  .acn-rh-mes > .acn-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px !important; }
-  .acn-rh-mes > .acn-chips > button { flex: 0 0 auto; }
+  .acn-rh-meses > .acn-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px !important; }
+  .acn-rh-meses > .acn-chips > button { flex: 0 0 auto; }
   .acn-rh .acn-vn-barra > .acn-vn-barra-dir { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; min-width: 0; margin: 0; padding-bottom: 4px; }
   .acn-rh .acn-vn-barra-dir > * { flex: 0 0 auto; }
   .acn-rh .acn-vn-barra-dir .acn-vn-visao { order: -1; }
 }
+/* acertos vistos nas fotos: o peso das regras gerais de tabela */
+.acn-rh .acn-vn-barra > .acn-ajuda { margin: 0; }
+.acn-rh .acn-pcp-bloco > h2 > :is(.acn-rh-filtros-bloco, select:first-of-type) { margin-left: auto; }
+.acn-vn .acn-ponto-rodadas > summary::before { content: '▸'; margin-right: 6px; }
+.acn-vn .acn-ponto-rodadas[open] > summary::before { content: '▾'; }
+html body .acn-vn table.acn-tabela td.acn-rh-selos:not(#acn) { display: table-cell; }
+.acn-vn td.acn-rh-selos > .acn-selo { margin: 2px 4px 2px 0; }
+html body .acn-vn.acn-rh table.acn-tabela td.acn-ponto-negativo:not(#acn) { color: var(--acn-vn-ruim) !important; font-weight: 700; }
+html body .acn-vn .acn-rh-mes table.acn-tabela:not(.acn-tab-cartoes) > :is(thead, tbody) > tr > :is(th, td):not(#acn):not(#acn2) { padding-inline: 9px !important; }
+html body .acn-vn table.acn-ponto-grade :is(th, td):not(.acn-ponto-grade-nome):not(#acn) { padding: 2px !important; text-align: center !important; }
+html body .acn-vn table.acn-ponto-grade .acn-ponto-grade-nome:not(#acn) { min-width: 170px; padding: 4px 10px !important; }
+.acn-vn table.acn-ponto-grade .acn-ponto-grade-nome button { white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.acn-rh .acn-rhrel-acoes > .acn-ajuda { margin: 0; }
+/* letra de 12 px, altura de clique e contraste (R14) */
+html body .acn-vn table.acn-ponto-grade :is(th, th span):not(#acn) { font-size: 12px !important; }
+.acn-rh td .acn-link-b, .acn-rh .acn-ponto-grade-nome .acn-link-b { display: inline-flex; align-items: center; min-height: 32px; }
+body.dark .acn-rh td .acn-selo[data-acn-familia=info]:not(#acn) { background: var(--acn-vn-escolhido) !important; color: var(--acn-vn-link) !important; }
+@media (pointer: coarse) { .acn-rh td .acn-link-b, .acn-rh .acn-ponto-grade-nome .acn-link-b { min-height: 40px; } }
+@media (max-width: 639.98px) {
+  /* os filtros de cima da lista numa linha só, e o botão principal antes dos outros */
+  .acn-rh .acn-vn-ferramentas .acn-chips { flex-wrap: nowrap; width: 100%; overflow-x: auto; padding-bottom: 4px !important; }
+  .acn-rh .acn-vn-ferramentas .acn-chips > button { flex: 0 0 auto; }
+  .acn-rh .acn-vn-barra-dir > .acn-b-primario { order: -2; }
+}
+.acn-vn .acn-selmulti-tag { font-size: 12px; }

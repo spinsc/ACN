@@ -293,6 +293,7 @@ export default function PontoTab({ currentUser }: { currentUser: UsuarioLogado }
   const [pessoaAberta, setAberta] = useState<Livre | null>(null); // { id, nome }: na Tabela, a equipe abre o mês de uma pessoa no lugar dela
   const [ver, troca] = useListaOuTabela('ponto');
   const [escolhido, setEscolhido] = useState<string | null>(null);
+  useEffect(() => { setEscolhido(null); }, [visao]);
   const daEquipe = visao !== '' && visao !== 'meu';
   const naLista = daEquipe && ver === 'lista';
   const aberta = naLista ? null : pessoaAberta;
@@ -357,12 +358,12 @@ export default function PontoTab({ currentUser }: { currentUser: UsuarioLogado }
   );
   const lista: NaLista = {
     ligada: naLista, escolhido, escolher: id => { if (id && visao === 'hoje') setMes(primeiroDiaDoMes(hoje)); setEscolhido(id); }, rodadas: ultimas,
-    mesDaPessoa: (id, comMes) => <section className="acn-rh-mes"><h3>Ponto de {rotuloDoMes(mes)}</h3>{comMes && botoesDeMes}<PontoDaPessoa rhId={id} mes={mes} versao={versao} /></section>,
+    mesDaPessoa: (id, comMes) => <section className="acn-rh-mes"><h3>Ponto de {rotuloDoMes(mes)}</h3>{comMes && botoesDeMes && <div className="acn-rh-meses" data-acn-nao-suja="">{botoesDeMes}</div>}<PontoDaPessoa rhId={id} mes={mes} versao={versao} /></section>,
   };
 
   return (
     <AbaFis className="acn-rh acn-ponto-tela" rola={!naLista} aberta={naLista && !!escolhido}
-      visoes={<VisoesFis ativo={visao} onChange={(v) => { setVisao(v); setAberta(null); setEscolhido(null); }} itens={opcoes} rotulo="Parte do ponto" />}
+      visoes={<VisoesFis ativo={visao} onChange={(v) => { setVisao(v); setAberta(null); }} itens={opcoes} rotulo="Parte do ponto" />}
       barra={
         <BarraVn direita={<>
           {daEquipe && troca}

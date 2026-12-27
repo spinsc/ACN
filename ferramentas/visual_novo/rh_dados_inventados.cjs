@@ -51,11 +51,12 @@ const OPS = () => [op(1), op(2, { responsavel_comercial: null }), op(3, { respon
 const OSS = [{ id: id(351), numero_os: 'OS-9001/2026', cliente_nome: 'Cliente da OS', status: 'Em Execucao', tecnico_responsavel: 'Bento Inventado', data_inicio_manutencao: dia(-3), data_conclusao_manutencao: null, tipo_avaliacao: 'Remota', veiculo_modelo: 'Carro Inventado', tecnico_producao_id: id(2), valor_total: 500, valor_mao_de_obra: 200, data_faturamento: dia(-1) }];
 const RESP = [{ id: 'rp1', referencia_id: id(301), tecnico_id: id(1), tecnico_nome: 'Ana Inventada', papel: 'responsavel', criado_em: agora() }, { id: 'rp2', referencia_id: id(301), tecnico_id: id(2), tecnico_nome: 'Bento Inventado', papel: 'apoio', criado_em: agora() }, { id: 'rp3', referencia_id: id(351), tecnico_id: id(2), tecnico_nome: 'Bento Inventado', papel: 'responsavel', criado_em: agora() }];
 
-function criar({ verTodos = true, ehRh = true, meu = null } = {}) {
+function criar({ verTodos = true, ehRh = true, meu = false } = {}) {
   const b = { pessoas: PESSOAS(), deptos: DEPTOS(), cargos: CARGOS(), depVinc: [{ funcionario_id: id(1), departamento_id: 'd1' }, { funcionario_id: id(2), departamento_id: 'd1' }, { funcionario_id: id(5), departamento_id: 'd2' }], carVinc: [{ funcionario_id: id(1), cargo_id: 'c1' }], lancs: LANCS(), auts: AUTS(), dias: DIAS(), totais: TOTAIS(), rodadas: RODADAS(),
     ops: OPS(), fechamentos: [], falha: {}, gravacoes: [], leituras: [] };
   const eq = (url, c) => { const m = decodeURIComponent(url).match(new RegExp('[?&]' + c + '=eq\\.([^&]+)')); return m && m[1]; };
   b.ler = url => {
+    if (/rpc\/ponto_meu_rh_id/.test(url)) return certo(meu);
     const t = (url.match(/\/rest\/v1\/(\w+)\?/) || [])[1]; if (!t) return null; b.leituras.push(t);
     if (b.falha[t]) return { status: 500, body: { code: 'XX000', message: 'falhou de propósito' } };
     const u = decodeURIComponent(url);
@@ -68,12 +69,12 @@ function criar({ verTodos = true, ehRh = true, meu = null } = {}) {
     if (t === 'ponto_totais') { const m = eq(url, 'mes'), q = eq(url, 'rh_id'); return certo(b.totais.filter(x => (!m || x.mes === m) && (!q || x.rh_id === q))); }
     if (t === 'ponto_dias') { const q = eq(url, 'rh_id'), d = eq(url, 'dia'), de = (u.match(/dia=gte\.([\d-]+)/) || [])[1], ate = (u.match(/dia=lte\.([\d-]+)/) || [])[1]; return certo(b.dias.filter(x => (!q || x.rh_id === q) && (!d || x.dia === d) && (!de || x.dia >= de) && (!ate || x.dia <= ate)).sort((x, y) => x.dia.localeCompare(y.dia))); }
     if (t === 'ponto_rodadas') return certo(b.rodadas); if (t === 'auth_usuarios' && /ativo=eq\.true/.test(u) && !/(email|auth_id|[?&]id)=eq/.test(u)) return certo(USUARIOS);
-    if (t === 'oples_valores') return certo(b.ops.map(o => ({ opl_id: o.id, id: o.id, valor_total: o.valor_total, valor_mao_de_obra: o.valor_mao_de_obra, valor_mao_de_obra_serralheria: null })));
+    if (t === 'oples_valores') return certo(b.ops.map(o => ({ op_id: o.id, valor_total: o.valor_total, valor_mao_de_obra: o.valor_mao_de_obra, valor_mao_de_obra_serralheria: null })));
     if (t === 'oples') return certo(b.ops); if (t === 'sac_ordens_servico') return certo(OSS); if (t === 'responsaveis_producao') return certo(RESP);
     return null;
   };
   b.gravar = (url, metodo, corpo) => {
-    if (/rpc\/ponto_pode_ver_todos/.test(url)) return certo(verTodos); if (/rpc\/pode_ver_rh/.test(url)) return certo(ehRh); if (/rpc\/ponto_meu_rh_id/.test(url)) return certo(meu);
+    if (/rpc\/ponto_pode_ver_todos/.test(url)) return certo(verTodos); if (/rpc\/pode_ver_rh/.test(url)) return certo(ehRh);
     const nome = (url.match(/\/rpc\/(\w+)/) || url.match(/\/functions\/v1\/([\w-]+)/) || url.match(/\/v1\/(\w+)/) || [])[1] || '', p = corpo && /^[[{]/.test(corpo) ? JSON.parse(corpo) : {};
     if (/audit_log|entity_views|logs_|ver_como|token|auth/.test(nome)) return { status: 200, body: [] };
     b.gravacoes.push({ nome, metodo, p, url: decodeURIComponent(url) });

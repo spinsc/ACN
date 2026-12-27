@@ -613,6 +613,7 @@ export default function RelogioPonto({ funcionarios, desligados, currentUser, on
 
   const [ver, troca] = useListaOuTabela('rh', 'ponto');
   const [escolhido, setEscolhido] = useState<string | null>(null);
+  useEffect(() => { setEscolhido(null); }, [visao]);   // também pelo Voltar e por um link: a pessoa aberta era da outra parte
   const temLista = ['hoje', 'tratar', 'extras', 'vinculos'].includes(visao);
   const naLista = temLista && ver === 'lista';
   const aberta = naLista ? null : pessoaAberta;   // na Lista a pessoa abre ao lado; na Tabela e no Mês, no lugar da tabela
@@ -656,7 +657,7 @@ export default function RelogioPonto({ funcionarios, desligados, currentUser, on
   const listaDeMeses = [...new Set([mesAtual, ...meses])].sort().reverse().slice(0, 4);
   const mostraMes = (visao === 'tratar' || visao === 'mes' || visao === 'extras') || !!aberta;
   const abrir = (p: ItemE) => { if (p) setAberta({ id: p.id, nome: nome(p), ficha: p }); };
-  const mudarVisao = (v: string) => { setVisao(v); setAberta(null); setEscolhido(null); };
+  const mudarVisao = (v: string) => { setVisao(v); setAberta(null); };
   const mudarMes = (m: string) => { setMes(m); if (visao === 'tratar') setEscolhido(null); };   // a ocorrência é de um dia do mês de antes
   const botoesDeMes = listaDeMeses.length > 1 && <Chips ativo={mes} onChange={mudarMes} rotulo="Mês" itens={listaDeMeses.map(m => ({ id: m, rotulo: rotuloDoMes(m) }))} />;
   const itens = [
@@ -685,7 +686,7 @@ export default function RelogioPonto({ funcionarios, desligados, currentUser, on
     mesDaPessoa: (p, comMes) => (
       <section className="acn-rh-mes">
         <h3>Ponto de {rotuloDoMes(mes)}</h3>
-        {comMes && botoesDeMes}
+        {comMes && botoesDeMes && <div className="acn-rh-meses" data-acn-nao-suja="">{botoesDeMes}</div>}
         <PontoDaPessoa rhId={p.id} mes={mes} versao={versao} />
       </section>
     ),
