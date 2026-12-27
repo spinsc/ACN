@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manual do PCP</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<style>
+:root{
+  --bg:#f3f4f6; --painel:#ffffff; --fg:#14222b; --suave:#52606b; --linha:#d8e0e5;
+  --cor:#0f5f78; --cor-forte:#0b4c61; --cor-clara:#e7f2f5; --na-cor:#ffffff;
+  --dica-bg:#e7f2f5; --dica-bd:#0f5f78; --atencao-bg:#fbe3e2; --atencao-bd:#b3221f; --nota-bg:#fff4d6; --nota-bd:#c98a0c;
+  --codigo:#e8edf0; --sombra:0 1px 2px rgba(10,24,30,.08);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c1121; --painel:#1e293b; --fg:#f1f5f9; --suave:#9fb0c3; --linha:#334155;
+  --cor:#7ecbe2; --cor-forte:#a9deee; --cor-clara:#17364a; --na-cor:#0c1121;
+  --dica-bg:#17364a; --dica-bd:#7ecbe2; --atencao-bg:#4a1c1f; --atencao-bd:#d9544d; --nota-bg:#3a2d12; --nota-bd:#c98a0c;
+  --codigo:#334155; --sombra:none;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1121; --painel:#1e293b; --fg:#f1f5f9; --suave:#9fb0c3; --linha:#334155;
+  --cor:#7ecbe2; --cor-forte:#a9deee; --cor-clara:#17364a; --na-cor:#0c1121;
+  --dica-bg:#17364a; --dica-bd:#7ecbe2; --atencao-bg:#4a1c1f; --atencao-bd:#d9544d; --nota-bg:#3a2d12; --nota-bd:#c98a0c;
+  --codigo:#334155; --sombra:none;
+  color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;margin:0;
+  padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.pagina{display:grid;grid-template-columns:minmax(0,1fr);gap:32px;max-width:1180px;margin:0 auto;padding-block:24px 64px}
+@media(min-width:960px){.pagina{grid-template-columns:270px minmax(0,1fr);gap:48px}}
+nav.sum{min-width:0}
+@media(min-width:960px){nav.sum{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;padding-right:8px}}
+nav.sum h2{font:700 13px/1.2 "IBM Plex Sans","Segoe UI",sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--suave);margin:0 0 10px}
+nav.sum ul{list-style:none;margin:0;padding:0}
+nav.sum li.parte-sum{margin:0 0 8px}
+nav.sum li.parte-sum>a{display:block;font-weight:700;color:var(--fg);padding:6px 0;text-decoration:none}
+nav.sum li.parte-sum>a span{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--cor)}
+nav.sum li.parte-sum>ul{border-left:2px solid var(--linha);margin-left:2px}
+nav.sum li li a{display:block;font-size:14px;line-height:1.35;color:var(--suave);text-decoration:none;padding:5px 0 5px 12px}
+@media(pointer:coarse){nav.sum li li a{padding-block:10px}}
+nav.sum li li a:hover,nav.sum a.atual{color:var(--cor)}
+nav.sum a.atual{font-weight:700}
+@media(max-width:959px){
+  nav.sum details>summary{cursor:pointer;font-weight:700;padding:10px 14px;background:var(--painel);border:1px solid var(--linha);border-radius:10px}
+  nav.sum .conteudo{padding:12px 4px 0}
+}
+@media(min-width:960px){nav.sum details>summary{display:none}}
+main{min-width:0}
+.capa{padding:28px 0 8px}
+.capa .selo{display:inline-block;font:700 12px/1 "IBM Plex Sans","Segoe UI",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--cor-forte);background:var(--cor-clara);padding:6px 10px;border-radius:6px}
+.capa h1.titulo{font:700 clamp(28px,4.6vw,40px)/1.15 "IBM Plex Sans","Segoe UI",sans-serif;margin:14px 0 10px;padding:0;border:0;text-wrap:balance;letter-spacing:-.02em}
+.capa p{color:var(--suave);max-width:60ch;margin:0}
+.embutido .imprimir{display:none}
+.tema{float:right;margin-left:8px;min-height:40px;background:var(--painel);color:var(--cor);border:2px solid var(--cor);border-radius:8px;padding:0 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+h1,h2,h3,h4{font-family:"IBM Plex Sans","Segoe UI",sans-serif;line-height:1.2;text-wrap:balance}
+main h1{font-size:clamp(24px,3.6vw,32px);font-weight:700;margin:60px 0 18px;padding-top:24px;border-top:4px solid var(--cor);letter-spacing:-.015em}
+main h1 .parte{display:block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--cor);font-weight:700;margin-bottom:6px}
+main h2{font-size:clamp(20px,2.8vw,25px);font-weight:700;margin:52px 0 12px}
+main h3{font-size:20px;font-weight:700;margin:34px 0 8px;color:var(--cor-forte)}
+main h4{font-size:17px;margin:24px 0 6px}
+p{margin:0 0 14px;max-width:72ch}
+a{color:var(--cor);text-underline-offset:2px}
+code{background:var(--codigo);padding:1px 6px;border-radius:5px;font-size:.92em}
+hr{border:0;border-top:1px solid var(--linha);margin:36px 0}
+figure{margin:18px 0 22px;max-width:100%}
+figure img,li>img,p>img{display:block;max-width:100%;height:auto;border:1px solid var(--linha);border-radius:10px;box-shadow:var(--sombra);background:#fff;cursor:zoom-in}
+li>img{margin:10px 0 6px}
+figcaption{font-size:14px;color:var(--suave);margin-top:6px}
+ol.passos,ul.lista{margin:0 0 16px;padding:0;max-width:78ch}
+ul.lista{list-style:none}
+ul.lista>li{position:relative;padding-left:22px;margin:6px 0}
+ul.lista>li::before{content:"";position:absolute;left:4px;top:.7em;width:7px;height:7px;border-radius:50%;background:var(--cor)}
+ol.passos{list-style:none;counter-reset:p}
+ol.passos>li{counter-increment:p;position:relative;padding:2px 0 10px 46px;margin:0}
+ol.passos>li::before{content:counter(p);position:absolute;left:0;top:1px;width:32px;height:32px;border-radius:50%;background:var(--cor);color:var(--na-cor);font:700 15px/32px "IBM Plex Sans","Segoe UI",sans-serif;text-align:center}
+ol.passos ul.lista{margin:6px 0 4px}
+ol.fluxo{list-style:none;counter-reset:f;display:flex;flex-wrap:wrap;gap:8px 0;margin:14px 0 20px;padding:0}
+ol.fluxo li{counter-increment:f;display:flex;align-items:center;background:var(--painel);border:1px solid var(--linha);border-radius:8px;padding:6px 11px;font-size:14.5px;line-height:1.3;box-shadow:var(--sombra);min-width:0}
+ol.fluxo li:not(:last-child)::after{content:"→";color:var(--cor);font-weight:700;margin:0 0 0 11px;position:absolute;transform:translateX(calc(100% + 0px));display:none}
+ol.fluxo li{margin-right:22px;position:relative}
+ol.fluxo li:not(:last-child)::before{content:"›";position:absolute;right:-17px;top:50%;transform:translateY(-52%);color:var(--cor);font-weight:800;font-size:22px}
+.caixa{margin:16px 0 20px;padding:12px 16px 12px 16px;border-left:5px solid var(--nota-bd);background:var(--nota-bg);border-radius:0 10px 10px 0;max-width:78ch}
+.caixa.dica{border-color:var(--dica-bd);background:var(--dica-bg)}
+.caixa.atencao{border-color:var(--atencao-bd);background:var(--atencao-bg)}
+.caixa strong:first-child{display:inline-block;margin-right:2px}
+.tabela{overflow-x:auto;margin:14px 0 22px;border:1px solid var(--linha);border-radius:10px;background:var(--painel)}
+table{border-collapse:collapse;width:100%;font-size:15.5px;line-height:1.45}
+th{text-align:left;background:var(--cor-clara);color:var(--cor-forte);font:700 13px/1.2 "IBM Plex Sans","Segoe UI",sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:10px 14px;white-space:nowrap}
+td{padding:10px 14px;border-top:1px solid var(--linha);vertical-align:top;min-width:120px}
+tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--cor-clara) 28%,transparent)}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;padding:16px;z-index:50;cursor:zoom-out}
+.zoom.on{display:flex}
+.zoom img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
+@media print{
+  :root,:root:not([data-theme="light"]),:root[data-theme="dark"]{--bg:#fff; --painel:#ffffff; --fg:#14222b; --suave:#52606b; --linha:#d8e0e5;--cor:#0f5f78; --cor-forte:#0b4c61; --cor-clara:#e7f2f5; --na-cor:#ffffff;--dica-bg:#e7f2f5; --dica-bd:#0f5f78; --atencao-bg:#fbe3e2; --atencao-bd:#b3221f; --nota-bg:#fff4d6; --nota-bd:#c98a0c;--codigo:#e8edf0; --sombra:none;color-scheme:light}
+  body{font-size:11.5pt;padding:0}
+  .pagina{display:block;padding:0}
+  nav.sum,.tema{display:none}
+  main h1{break-before:page;margin-top:0}
+  main h2,main h3{break-after:avoid}
+  figure,li,.caixa,tr{break-inside:avoid}
+  img{max-height:20cm;box-shadow:none!important}
+  .capa{break-after:page;padding-top:30%}
+}
+@media(max-width:600px){body{font-size:16px}ol.passos>li{padding-left:42px}td{min-width:96px}}
+</style></head><body>
+<div class="pagina">
+<nav class="sum"><details open><summary>Sumário</summary><div class="conteudo"><h2>Sumário</h2><ul><li class="parte-sum"><a href="#a-tela-pcp"><span>Parte 1</span>A tela PCP</a><ul><li><a href="#para-que-serve">Para que serve</a></li><li><a href="#a-triagem">A triagem</a></li><li><a href="#os-selos-na-linha-da-op">Os selos na linha da OP</a></li><li><a href="#o-menu-da-op">O menu ⋯ da OP</a></li><li><a href="#lotes">Lotes</a></li></ul></li><li class="parte-sum"><a href="#montar-a-lista-de-material"><span>Parte 2</span>Montar a lista de material</a><ul><li><a href="#passo-a-passo">Passo a passo</a></li><li><a href="#perguntas-sobre-o-carro">Perguntas sobre o carro</a></li><li><a href="#colar-uma-lista-pronta">Colar uma lista pronta</a></li><li><a href="#outras-ajudas">Outras ajudas</a></li></ul></li><li class="parte-sum"><a href="#liberar"><span>Parte 3</span>Liberar</a><ul><li><a href="#liberar-o-kiting">Liberar o kiting</a></li><li><a href="#liberar-a-produção">Liberar a produção</a></li><li><a href="#envio-direto">Envio direto</a></li></ul></li><li class="parte-sum"><a href="#o-que-volta-e-o-que-espera"><span>Parte 4</span>O que volta e o que espera</a><ul><li><a href="#o-que-voltou">O que voltou</a></li><li><a href="#falta-e-pendências">Falta e pendências</a></li><li><a href="#motivo-da-espera">Motivo da espera</a></li><li><a href="#devolver-ao-comercial">Devolver ao Comercial</a></li><li><a href="#puxar-de-volta">Puxar de volta</a></li><li><a href="#acompanhando">Acompanhando</a></li></ul></li><li class="parte-sum"><a href="#reposição-serralheria-e-engenharia"><span>Parte 5</span>Reposição, Serralheria e Engenharia</a><ul><li><a href="#reposição-de-estoque">Reposição de estoque</a></li><li><a href="#liberação-parcial-para-a-serralheria">Liberação parcial para a Serralheria</a></li><li><a href="#pedir-desenvolvimento-à-engenharia">Pedir desenvolvimento à Engenharia</a></li><li><a href="#para-medir-a-lista">Para medir a lista</a></li></ul></li><li class="parte-sum"><a href="#regras-e-dúvidas"><span>Parte 6</span>Regras e dúvidas</a><ul><li><a href="#regras-que-não-mudam">Regras que não mudam</a></li><li><a href="#dúvidas">Dúvidas</a></li></ul></li><li class="parte-sum"><a href="#historico-do-manual"><span>Fim</span>Histórico deste manual</a></li></ul></div></details></nav>
+<main>
+<header class="capa">
+  <button class="tema" type="button">Claro / escuro</button>
+  <button class="tema imprimir" type="button">Imprimir / salvar em PDF</button>
+  <span class="selo">ACN Sinal Verde · PCP</span>
+  <h1 class="titulo">Manual do PCP</h1>
+  <p>Passo a passo da tela PCP, com fotos: a triagem por prazo, montar a lista de material, liberar o kiting e a produção, o que volta, falta e pendências, reposição, Serralheria e pedido de desenvolvimento. Atualizado em 27/12/2026.</p>
+</header><h1 id="a-tela-pcp"><span class="parte">Parte 1</span>A tela PCP</h1>
+<h2 id="para-que-serve">Para que serve</h2>
+<p>É onde o PCP recebe a OP do Comercial, <strong>monta a lista de material</strong> e <strong>manda a OP andar</strong>: para o Almoxarifado, para a produção ou para a embalagem.</p>
+<ol class="fluxo"><li>Comercial lança a OP</li><li>PCP monta a lista</li><li>Almoxarifado separa o kit</li><li>PCP libera a produção</li></ol>
+<p>A tela tem <strong>cinco abas</strong>. O número de cada uma é o que <strong>pede ação do PCP</strong>.</p>
+<div class="tabela"><table><thead><tr><th>Aba</th><th>Para que serve</th></tr></thead><tbody><tr><td data-rotulo="Aba"><strong>Triagem</strong></td><td data-rotulo="Para que serve">As OPs que estão com o PCP. É a que abre primeiro.</td></tr><tr><td data-rotulo="Aba"><strong>Falta e pendências</strong></td><td data-rotulo="Para que serve">O que o Almoxarifado apontou e o que ainda se fabrica ou compra.</td></tr><tr><td data-rotulo="Aba"><strong>Reposição e Serralheria</strong></td><td data-rotulo="Para que serve">Pedidos de reposição de estoque e a liberação parcial da Serralheria.</td></tr><tr><td data-rotulo="Aba"><strong>Envio direto</strong></td><td data-rotulo="Para que serve">OPs que não passam pela produção: vão para a embalagem.</td></tr><tr><td data-rotulo="Aba"><strong>Demandas</strong></td><td data-rotulo="Para que serve">O que outros setores pediram ao PCP.</td></tr></tbody></table></div>
+<figure><img src="img/01-tela-inicial.jpg" alt="A aba Triagem, com uma OP aberta ao lado" loading="lazy"><figcaption>A aba Triagem, com uma OP aberta ao lado</figcaption></figure>
+<h2 id="a-triagem">A triagem</h2>
+<p>A lista vem <strong>por prazo</strong>: a atrasada primeiro, a pausada pelo Comercial no fim. <strong>Mais antigas no PCP</strong> muda a ordem. A busca acha por OP, chassi, cliente, projeto ou <strong>carro</strong>; a tecla <strong>/</strong> leva o cursor até ela.</p>
+<p>Os botões filtram:</p>
+<div class="tabela"><table><thead><tr><th>Botão</th><th>O que mostra</th></tr></thead><tbody><tr><td data-rotulo="Botão"><strong>Pedem ação</strong></td><td data-rotulo="O que mostra">Tem um botão do PCP esperando.</td></tr><tr><td data-rotulo="Botão"><strong>Faltam configurar</strong></td><td data-rotulo="O que mostra">A lista de material ainda não foi salva.</td></tr><tr><td data-rotulo="Botão"><strong>Configuradas</strong></td><td data-rotulo="O que mostra">Lista pronta, falta liberar o kiting.</td></tr><tr><td data-rotulo="Botão"><strong>Liberadas no kiting</strong></td><td data-rotulo="O que mostra">O Almoxarifado está separando.</td></tr><tr><td data-rotulo="Botão"><strong>Prontas para a produção</strong></td><td data-rotulo="O que mostra">O kit fechou: falta você liberar.</td></tr><tr><td data-rotulo="Botão"><strong>O que voltou</strong></td><td data-rotulo="O que mostra">Tudo que voltou para o PCP olhar, com o motivo.</td></tr><tr><td data-rotulo="Botão"><strong>Aguardando o Comercial</strong></td><td data-rotulo="O que mostra">Devolvidas ao Comercial, ainda não voltaram.</td></tr><tr><td data-rotulo="Botão"><strong>Pausadas</strong></td><td data-rotulo="O que mostra">O Comercial pausou a venda.</td></tr><tr><td data-rotulo="Botão"><strong>Envio direto</strong></td><td data-rotulo="O que mostra">Só as de envio.</td></tr><tr><td data-rotulo="Botão"><strong>Acompanhando</strong></td><td data-rotulo="O que mostra">Já saíram do PCP e ainda não começaram.</td></tr></tbody></table></div>
+<p>Três jeitos de ver: <strong>Lista</strong> (a OP aberta ao lado), <strong>Tabela</strong> (as colunas de sempre) e <strong>Movimentações</strong> (o histórico).</p>
+<figure><img src="img/04-tabela.jpg" alt="A triagem em Tabela" loading="lazy"><figcaption>A triagem em Tabela</figcaption></figure>
+<h2 id="os-selos-na-linha-da-op">Os selos na linha da OP</h2>
+<div class="tabela"><table><thead><tr><th>Selo</th><th>O que quer dizer</th></tr></thead><tbody><tr><td data-rotulo="Selo"><strong>Atrasada / Vence hoje</strong></td><td data-rotulo="O que quer dizer">O prazo de entrega.</td></tr><tr><td data-rotulo="Selo"><strong>No PCP há N dias úteis</strong></td><td data-rotulo="O que quer dizer">Há quanto tempo a OP está aqui (âmbar passando de 24 horas úteis, vermelho de 48).</td></tr><tr><td data-rotulo="Selo"><strong>estrutura do carro</strong></td><td data-rotulo="O que quer dizer">O carro está sem estrutura ou falta resposta.</td></tr><tr><td data-rotulo="Selo"><strong>estoque não cobre</strong></td><td data-rotulo="O que quer dizer">O saldo livre não dá para a lista. É aviso.</td></tr><tr><td data-rotulo="Selo"><strong>terceiro sem pedido</strong></td><td data-rotulo="O que quer dizer">A OP foi marcada com serviço de terceiro e ninguém pediu.</td></tr><tr><td data-rotulo="Selo"><strong>devolvida N×</strong></td><td data-rotulo="O que quer dizer">Já voltou ao PCP antes.</td></tr><tr><td data-rotulo="Selo"><strong>BOM defasada</strong></td><td data-rotulo="O que quer dizer">A estrutura do carro mudou depois que a lista foi feita.</td></tr></tbody></table></div>
+<h2 id="o-menu-da-op">O menu ⋯ da OP</h2>
+<p>À vista ficam os botões principais (<strong>Configurar</strong> ou <strong>Rever BOM</strong>, <strong>Liberar kiting</strong>, <strong>Liberar produção</strong>). O resto está no <strong>⋯</strong>: <strong>Ver detalhes</strong>, <strong>Motivo da espera</strong>, <strong>Nova demanda para esta OP</strong>, <strong>Solicitar desenvolvimento</strong>, <strong>Liberação parcial p/ Serralheria</strong>, <strong>Puxar de volta para o PCP</strong> e <strong>Devolver</strong>.</p>
+<figure><img src="img/03-menu-da-op.jpg" alt="O menu ⋯ de uma OP" loading="lazy"><figcaption>O menu ⋯ de uma OP</figcaption></figure>
+<h2 id="lotes">Lotes</h2>
+<p>O lote aparece numa linha só. Aberto, mostra as unidades, diz se os itens são <strong>iguais ou diferentes</strong> e tem <strong>Configurar (N)</strong> e <strong>Liberar kiting (N)</strong> para todas de uma vez. No ⋯ do lote: devolver, motivo da espera, puxar de volta e <strong>Resumo do lote</strong>.</p>
+<figure><img src="img/05-lote.jpg" alt="Um lote de dez unidades" loading="lazy"><figcaption>Um lote de dez unidades</figcaption></figure>
+<h1 id="montar-a-lista-de-material"><span class="parte">Parte 2</span>Montar a lista de material</h1>
+<ol class="fluxo"><li>Conferir o que foi vendido</li><li>Responder as perguntas do carro</li><li>Completar a lista</li><li>Salvar</li></ol>
+<h2 id="passo-a-passo">Passo a passo</h2>
+<ol class="passos"><li>Na OP, clique em <strong>Configurar</strong> (ou <strong>Rever BOM</strong>).</li><li>Confira no lado direito o cliente, o carro, o prazo, os anexos e o que foi <strong>vendido</strong>. Ele fica parado enquanto a lista rola.</li><li>Se o painel pedir <strong>respostas sobre o carro</strong>, clique em <strong>Responder agora</strong>.</li><li>Clique em <strong>Jogar na BOM</strong> (ou <strong>Completar a BOM</strong>) para trazer o material que a estrutura do carro calculou. Clicar duas vezes não dobra.</li><li>Ajuste as linhas: trocar, somar, tirar ou <strong>+1 item</strong>.</li><li>Escreva, se precisar, as <strong>Observações para o Almoxarifado</strong> (lá aparecem em vermelho).</li><li><strong>Salvar configuração</strong>. Salvar <strong>não muda a etapa</strong> da OP.</li></ol>
+<figure><img src="img/06-configurar-op.jpg" alt="A janela Configurar OP, com a lista por item instalado" loading="lazy"><figcaption>A janela Configurar OP, com a lista por item instalado</figcaption></figure>
+<p>A lista mostra o material <strong>embaixo do item que ele instala</strong>. No teclado: <strong>Enter</strong> no código exato já escolhe o item; <strong>Enter</strong> na quantidade passa para a linha de baixo.</p>
+<aside class="caixa atencao"><strong>Atenção:</strong> o salvar é barrado quando a lista está <strong>vazia</strong>, há <strong>quantidade em branco ou zero</strong>, há <strong>item desativado</strong> ou o <strong>Conjunto Elétrico</strong> virou linha. O resto (material calculado fora da lista, por exemplo) é só aviso no pé da janela.</aside>
+<h2 id="perguntas-sobre-o-carro">Perguntas sobre o carro</h2>
+<p>As respostas escolhem o material. Quem responde é, normalmente, o vendedor; aqui é para o que ficou em aberto. <strong>Algum carro responde diferente?</strong> vale para o lote.</p>
+<figure><img src="img/08-perguntas-do-carro.jpg" alt="As perguntas sobre o carro" loading="lazy"><figcaption>As perguntas sobre o carro</figcaption></figure>
+<h2 id="colar-uma-lista-pronta">Colar uma lista pronta</h2>
+<p><strong>Colar lista (código e quantidade)</strong>: copie as duas colunas da planilha, clique em <strong>Conferir com o cadastro</strong> e escolha <strong>Somar à lista atual</strong> ou <strong>Substituir a lista</strong>. Linha sem quantidade fica de fora.</p>
+<figure><img src="img/07-colar-lista.jpg" alt="Colar lista de material" loading="lazy"><figcaption>Colar lista de material</figcaption></figure>
+<h2 id="outras-ajudas">Outras ajudas</h2>
+<ul class="lista"><li><strong>Copiar a lista de outra OP</strong>: para um carro que já foi feito.</li><li><strong>Sugerir pelo que foi vendido</strong>: acrescenta o que está na venda.</li><li><strong>Sem estrutura</strong> (no item vendido): o item não recebe material de instalação nem pergunta. Ex.: uma peça fixada com ventosa.</li><li><strong>Serial</strong> (na linha): o item passa a <strong>exigir número de série em todas as OPs</strong>.</li><li><strong>Limpar a BOM</strong>: esvazia a janela; só grava quando salvar.</li><li><strong>BOM defasada</strong>: se a estrutura mudou depois, <strong>Aplicar na BOM</strong> faz o &quot;sai este, entra aquele&quot;.</li></ul>
+<h1 id="liberar"><span class="parte">Parte 3</span>Liberar</h1>
+<h2 id="liberar-o-kiting">Liberar o kiting</h2>
+<p>Manda a OP para o Almoxarifado separar. <strong>Só depois de a lista estar salva.</strong></p>
+<p>A janela mostra <strong>o que o sistema vai pedir sozinho</strong> (compra ou fabricação, com &quot;OP parada&quot; quando for o caso). Para o que é <strong>fabricado aqui</strong>, marque só o que precisa ser fabricado: nada vem marcado.</p>
+<figure><img src="img/09-liberar-kiting.jpg" alt="A janela de liberar o kiting" loading="lazy"><figcaption>A janela de liberar o kiting</figcaption></figure>
+<p>No lote, se algumas unidades ainda não têm lista, o sistema pergunta se quer liberar só as prontas.</p>
+<h2 id="liberar-a-produção">Liberar a produção</h2>
+<p>Quando o Almoxarifado fecha o kit, a OP volta para o PCP com <strong>Liberar produção</strong>. Se o kit saiu faltando algo, o botão é <strong>Liberar com pendência</strong>. Com <strong>falta de material</strong> não dá para liberar.</p>
+<p>Antes de liberar, o sistema pode mostrar o que conferir (o carro não chegou, viagem sem aprovação, terceiro sem pedido, pendências abertas). <strong>Ele só avisa</strong>: a decisão é sua.</p>
+<figure><img src="img/18-liberar-producao.jpg" alt="A conferência antes de liberar a produção" loading="lazy"><figcaption>A conferência antes de liberar a produção</figcaption></figure>
+<h2 id="envio-direto">Envio direto</h2>
+<p>A OP de envio não passa pela produção. Depois do kit, <strong>Liberar embalagem</strong> manda o Almoxarifado embalar. Rádio em envio é do <strong>Telecom</strong>: a tela diz quem separa.</p>
+<figure><img src="img/17-envio-direto.jpg" alt="A aba Envio direto" loading="lazy"><figcaption>A aba Envio direto</figcaption></figure>
+<h1 id="o-que-volta-e-o-que-espera"><span class="parte">Parte 4</span>O que volta e o que espera</h1>
+<h2 id="o-que-voltou">O que voltou</h2>
+<p>O filtro <strong>O que voltou</strong> junta, com o motivo e há quantos dias úteis: OP <strong>devolvida</strong> ao PCP, <strong>falta de material</strong>, <strong>liberada com pendência</strong>, <strong>kit reaberto</strong> e o que o Almoxarifado <strong>espera do PCP</strong>.</p>
+<figure><img src="img/02-o-que-voltou.jpg" alt="O filtro O que voltou" loading="lazy"><figcaption>O filtro O que voltou</figcaption></figure>
+<h2 id="falta-e-pendências">Falta e pendências</h2>
+<p>Na aba <strong>Falta e pendências</strong>, a parte de cima é o que o Almoxarifado apontou. Resolvido o problema, clique em <strong>Pendência sanada</strong>: isso <strong>avisa o Almoxarifado</strong>, que confere e fecha o kit.</p>
+<figure><img src="img/14-falta-de-material.jpg" alt="Uma falta de material" loading="lazy"><figcaption>Uma falta de material</figcaption></figure>
+<p>A parte de baixo é o que ainda <strong>se fabrica ou compra</strong>. Cada pendência fecha em três etapas:</p>
+<ol class="fluxo"><li>O setor conclui</li><li>O Almoxarifado confirma o recebimento</li><li>O PCP libera para a produção</li></ol>
+<p>A tela diz <strong>de quem é a vez</strong> e, na compra, a previsão. O PCP clica em <strong>Liberar pendência para a produção</strong>. A produção não conclui a OP enquanto faltar alguma.</p>
+<figure><img src="img/15-pendencias.jpg" alt="As pendências de fabricação e compra" loading="lazy"><figcaption>As pendências de fabricação e compra</figcaption></figure>
+<h2 id="motivo-da-espera">Motivo da espera</h2>
+<p>Para dizer por que uma OP está parada no PCP: ⋯ &gt; <strong>Motivo da espera</strong> (carro, Comercial, Engenharia, material ou outro). Aparece na fila e no histórico.</p>
+<figure><img src="img/10-motivo-da-espera.jpg" alt="A janela do motivo da espera" loading="lazy"><figcaption>A janela do motivo da espera</figcaption></figure>
+<h2 id="devolver-ao-comercial">Devolver ao Comercial</h2>
+<p>Quando faltam dados para configurar: ⋯ &gt; <strong>Devolver ao Comercial</strong>, com <strong>categoria</strong> e <strong>motivo</strong>. A OP fica em <strong>Aguardando o Comercial</strong> e você é avisado quando voltar.</p>
+<figure><img src="img/11-devolver-ao-comercial.jpg" alt="A janela de devolver" loading="lazy"><figcaption>A janela de devolver</figcaption></figure>
+<figure><img src="img/12-aguardando-comercial.jpg" alt="Uma OP aguardando o Comercial" loading="lazy"><figcaption>Uma OP aguardando o Comercial</figcaption></figure>
+<h2 id="puxar-de-volta">Puxar de volta</h2>
+<p>Já liberou o kiting e precisa mexer na lista? ⋯ &gt; <strong>Puxar de volta para o PCP</strong>. Vale enquanto o Almoxarifado <strong>não começou</strong> o kit; se começou, vira um pedido a quem está separando.</p>
+<h2 id="acompanhando">Acompanhando</h2>
+<p>O que já saiu do PCP e ainda não começou, e o que foi direto ao Telecom sem passar por aqui. <strong>Nada aqui pede ação.</strong></p>
+<figure><img src="img/13-acompanhando.jpg" alt="O filtro Acompanhando" loading="lazy"><figcaption>O filtro Acompanhando</figcaption></figure>
+<h1 id="reposição-serralheria-e-engenharia"><span class="parte">Parte 5</span>Reposição, Serralheria e Engenharia</h1>
+<h2 id="reposição-de-estoque">Reposição de estoque</h2>
+<p>O Almoxarifado pede; o PCP <strong>libera</strong>. Ao liberar, vira <strong>ordem de fabricação</strong> ou <strong>pedido de compra</strong>, conforme o cadastro do item.</p>
+<figure><img src="img/16-reposicao.jpg" alt="A aba Reposição e Serralheria" loading="lazy"><figcaption>A aba Reposição e Serralheria</figcaption></figure>
+<h2 id="liberação-parcial-para-a-serralheria">Liberação parcial para a Serralheria</h2>
+<p>Para a parte metálica começar antes do resto: ⋯ &gt; <strong>Liberação parcial p/ Serralheria</strong>. Não interfere na liberação do kiting. Quando concluir, <strong>Sanar pendência</strong>.</p>
+<figure><img src="img/20-serralheria.jpg" alt="Liberação parcial para a Serralheria" loading="lazy"><figcaption>Liberação parcial para a Serralheria</figcaption></figure>
+<h2 id="pedir-desenvolvimento-à-engenharia">Pedir desenvolvimento à Engenharia</h2>
+<p>Para item que <strong>nunca foi adaptado</strong>: ⋯ &gt; <strong>Solicitar desenvolvimento</strong>. Diga o que é, <strong>para quando</strong> precisa e marque <strong>OP parada</strong> se for o caso. A OP segue: o item vira pendência e a produção só conclui quando a Engenharia entregar.</p>
+<figure><img src="img/19-pedido-de-desenvolvimento.jpg" alt="O pedido de desenvolvimento" loading="lazy"><figcaption>O pedido de desenvolvimento</figcaption></figure>
+<h2 id="para-medir-a-lista">Para medir a lista</h2>
+<p>Em <strong>Relatórios</strong>: <strong>BOM certa</strong> (de cada 100 OPs liberadas, quantas não voltaram por erro da lista, por veículo e por item), <strong>Devoluções</strong> (o que voltou, por veículo) e <strong>Carga do PCP</strong> (quanto chegou e saiu por semana).</p>
+<figure><img src="img/21-bom-certa.jpg" alt="O relatório BOM certa" loading="lazy"><figcaption>O relatório BOM certa</figcaption></figure>
+<h1 id="regras-e-dúvidas"><span class="parte">Parte 6</span>Regras e dúvidas</h1>
+<h2 id="regras-que-não-mudam">Regras que não mudam</h2>
+<ul class="lista"><li>O <strong>kiting só se libera depois</strong> de a lista de material estar salva.</li><li>O prazo e o carro são do <strong>Comercial</strong>: para corrigir, devolva a OP.</li><li>A <strong>pausa do Comercial</strong> trava a OP em todos os setores até retomar.</li></ul>
+<h2 id="dúvidas">Dúvidas</h2>
+<div class="tabela"><table><thead><tr><th>Dúvida</th><th>Resposta</th></tr></thead><tbody><tr><td data-rotulo="Dúvida">O botão de liberar avisa que falta configurar.</td><td data-rotulo="Resposta">A lista ainda não foi salva: <strong>Configurar</strong> e <strong>Salvar configuração</strong>.</td></tr><tr><td data-rotulo="Dúvida">&quot;Estoque não cobre&quot;, mas vou liberar mesmo assim.</td><td data-rotulo="Resposta">Pode. O sistema abre os pedidos ao liberar o kiting.</td></tr><tr><td data-rotulo="Dúvida">Liberei o kiting e a lista estava errada.</td><td data-rotulo="Resposta"><strong>Puxar de volta</strong>, se o Almoxarifado ainda não começou.</td></tr><tr><td data-rotulo="Dúvida">A OP não aparece na triagem.</td><td data-rotulo="Resposta">Pode ter sido pausada (filtro <strong>Pausadas</strong>), devolvida (<strong>Aguardando o Comercial</strong>) ou já ter saído (<strong>Acompanhando</strong>).</td></tr><tr><td data-rotulo="Dúvida">A tela avisa que outra pessoa mudou a OP.</td><td data-rotulo="Resposta">Alguém gravou antes. Confira e repita.</td></tr><tr><td data-rotulo="Dúvida">&quot;Não foi possível ler&quot; no alto.</td><td data-rotulo="Resposta">É falha de leitura, <strong>não</strong> quer dizer que está vazio. <strong>Tentar de novo</strong>.</td></tr></tbody></table></div><h1 id="historico-do-manual"><span class="parte">Fim</span>Histórico deste manual</h1><ul class="lista"><li><strong>27/12/2026</strong> — Manual criado, com 21 fotos de dados inventados: a triagem, a montagem da lista de material, as liberações, o que volta ao PCP e a reposição.</li></ul></main>
+</div>
+<script>
+(function(){
+  try{
+    var z=document.createElement('div');z.className='zoom';z.innerHTML='<img alt="">';document.body.appendChild(z);
+    document.addEventListener('click',function(e){
+      var t=e.target;
+      if(t.tagName==='IMG'&&t.closest('main')){z.firstChild.src=t.src;z.classList.add('on');}
+      else if(z.classList.contains('on')){z.classList.remove('on');}
+    });
+    document.addEventListener('keydown',function(e){if(e.key==='Escape')z.classList.remove('on');});
+    var links=[].slice.call(document.querySelectorAll('nav.sum a'));
+    var alvo=links.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));});
+    function marca(){
+      var atual=-1;
+      for(var i=0;i<alvo.length;i++){if(alvo[i]&&alvo[i].getBoundingClientRect().top<120)atual=i;}
+      links.forEach(function(a,i){a.classList.toggle('atual',i===atual);});
+    }
+    window.addEventListener('scroll',marca,{passive:true});marca();
+    var b=document.querySelector('.tema');
+    if(b)b.addEventListener('click',function(){
+      var r=document.documentElement;
+      var escuro=r.getAttribute('data-theme')==='dark'||(!r.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme: dark)').matches);
+      r.setAttribute('data-theme',escuro?'light':'dark');
+    });
+  
+  var im=document.querySelector('.imprimir');if(im)im.addEventListener('click',function(){window.print();});
+  if(window.top!==window.self){document.documentElement.classList.add('embutido');var sm=document.querySelector('nav.sum details');if(sm){if(innerWidth<960)sm.open=false;window.addEventListener('resize',function(){if(innerWidth>=960)sm.open=true;});}}}catch(e){}
+})();
+</script>
+</body></html>
