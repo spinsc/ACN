@@ -124,18 +124,20 @@ function ModalNova({ currentUser, onClose, onSaved }: { currentUser: UsuarioLoga
   const caixaRef = useRef<HTMLDivElement>(null);
   const formInicial = useRef(JSON.stringify(form));
   const digitouAlgo = () => JSON.stringify(form) !== formInicial.current || !!(contato.nome || contato.telefone || contato.email);
-  useJanelaDialogo(caixaRef, { aoPedirFechar: async () => {
-    if (digitouAlgo() && !await confirmar('Esta licitação ainda não foi criada e o que foi digitado se perde.\nFechar mesmo assim?')) return;
+  // 27/12/2026: o ✕ e o Cancelar passam pela mesma pergunta do Esc
+  const pedirParaFechar = async () => {
+    if (digitouAlgo() && !await confirmar('Esta licitação ainda não foi criada e o que foi digitado se perde.\nFechar mesmo assim?', true)) return;
     onClose();
-  } });
+  };
+  useJanelaDialogo(caixaRef, { aoPedirFechar: pedirParaFechar });
 
   return (
-    <JanelaVn className="acn-lic-nova" classeFundo="acn-lic-ov-nova" tamanho="media" nome="Nova Licitação" titulo="Nova licitação" onFechar={onClose} caixa={{ tabIndex: -1 }}
+    <JanelaVn className="acn-lic-nova" classeFundo="acn-lic-ov-nova" tamanho="media" nome="Nova Licitação" titulo="Nova licitação" onFechar={pedirParaFechar} caixa={{ tabIndex: -1 }}
       rodape={<>
         <Botao variante="primario" icone={mdiPlus} onClick={salvar} disabled={salvando}>
           {salvando ? 'Salvando...' : 'Criar Licitação'}
         </Botao>
-        <Botao onClick={onClose}>Cancelar</Botao>
+        <Botao onClick={pedirParaFechar}>Cancelar</Botao>
       </>}>
         {/* o diálogo (foco, Tab, Esc) é a caixa inteira da janela, não só o miolo */}
         <div className="acn-form-cheio acn-licv-form" ref={el => { caixaRef.current = el?.closest<HTMLDivElement>('.modal-box') ?? null; }}>

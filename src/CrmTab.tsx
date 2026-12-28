@@ -106,6 +106,7 @@ import { motivoQueNaoDesmembra, numerosDasUnidades, valoresDasUnidades, ajusteDa
 import { gravarCardNoEstagio, marcarCardMexido } from './GravarDoComercial';
 import { copiarOp } from './CopiarOpOs';
 import { escolher } from './Feedback';
+import { podeDescartarJanela } from './JanelaFecharFora';
 import type { CardCrm, Opl, EstagioCrm, VendaCrm, FormDoCard, FormDaVenda, CardOuVazio, PassagemDeCard, ItemDeConferencia, ProgressoDeConferencia, HistoricoCrm, DocumentoDeLicitacao, CampoDeTexto, Temperatura, OpDoCard } from './CrmTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -467,6 +468,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   // ── modal ABRIR (split-screen CRM) ──
   const [modalAbrir, setModalAbrir]         = useState<CardCrm | null>(null);
+  const mudancaNaoSalvaRef = useRef(false);   // o card minimizado tinha mudança por salvar?
+  const corpoCardNovoRef = useRef<HTMLSpanElement>(null);
   const [abrirTabDir, setAbrirTabDir]       = useState<string>('andamento');
   // Formação de Preços do card continua montada (escondida) depois de aberta —
   // trocar de aba desmontava e a edição ainda não salva (ex.: markup) sumia.
@@ -518,6 +521,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ── auditoria/colaboração (POC — infraestrutura global, ver AuditSystem.tsx) ──
   const { camposNaoLidos, naoLidos } = useUnreadChanges('crm_oportunidades', modalAbrir?.id, currentUser);
   const marcarComoLido = useMarkAsRead('crm_oportunidades', modalAbrir?.id, currentUser);
+  // 27/12/2026: o ✕ e o Cancelar do card novo perguntam antes de jogar fora o que foi digitado
+  const fecharCardNovo = async () => { if (await podeDescartarJanela(corpoCardNovoRef.current)) setModalOp(null); };
+
   const fecharModalAbrir = () => {
     marcarComoLido();
     if (modalAbrir?.id) marcarCardLidoLocal(modalAbrir.id); // some o destaque do card na hora, sem esperar reload
@@ -2661,14 +2667,15 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
       {/* ══════ MODAL CRIAR/EDITAR OP ══════ */}
       {modalOp !== null && (
-        <JanelaVn nome="Venda Direta" tamanho="media" className="acn-jop-form acn-crm-op" classeFundo="acn-crm-fundo-vn acn-crm-ov-op" onFechar={() => setModalOp(null)}
+        <JanelaVn nome="Venda Direta" tamanho="media" className="acn-jop-form acn-crm-op" classeFundo="acn-crm-fundo-vn acn-crm-ov-op" onFechar={fecharCardNovo}
           titulo={<>{modalOp?.id ? 'Editar Venda Direta' : formOp._copiaDe ? 'Copiar card' : 'Nova Venda Direta'}</>}
           rodape={<>
               <Botao variante="primario" onClick={salvarOportunidade} disabled={salvando}>
                 {salvando ? 'Salvando...' : 'Salvar'}
               </Botao>
-              <Botao onClick={() => setModalOp(null)}>Cancelar</Botao>
+              <Botao onClick={fecharCardNovo}>Cancelar</Botao>
           </>}>
+              <span ref={corpoCardNovoRef} hidden />
               {!modalOp?.id && formOp._copiaDe && (
                 <Faixa tom="info">Cópia de <strong>{formOp._copiaDe}</strong>. Nada é gravado até salvar. Número do PV, datas, arquivos, formação de preços, histórico, OPs e vendas não vêm junto.</Faixa>
               )}
@@ -3279,7 +3286,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           </div>
           <div className="acn-crm-ab-min-acoes">
             <Botao pequeno variante="primario" icone={mdiChevronUp} onClick={() => setAbrirMinimized(false)}>Restaurar</Botao>
-            <Botao pequeno variante="discreto" icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={fecharModalAbrir} />
+            <Botao pequeno variante="discreto" icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={async () => { if (mudancaNaoSalvaRef.current && !await confirmar('Há alterações neste card que ainda não foram salvas.\nFechar mesmo assim?', true)) return; fecharModalAbrir(); }} />
           </div>
         </div>
       )}
@@ -3294,7 +3301,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         currentUser, formOpFromOp, abrirAndamentoHist, abrirContainerRef, abrirDocs, abrirDragStartW, abrirDragStartX, abrirEstreita, abrirIsDragging, abrirLeftWidth,
         abrirModoSplit, abrirNotaImgRef, abrirNotaRef, abrirNotaSalvando, abrirNovoText, abrirSalvandoDoc, abrirTabDir, abrirUploadDesc, abrirUploadFile, abrirUploadRef,
         anotarMovimento, avisarParticipantesDoCard, camposNaoLidos, carregarNotaLivre, editandoAndId, editandoAndTexto, erroAbrir, erroNota, estagiosFunil,
-        fecharModalAbrir, fetchAbrirTabContent, formacaoMontadaId, formOp, getEst, inteiroOuNull, lancarOpDoCard, limpar, load, modalAbrir, naoLidos, oplsDoCard, ops,
+        fecharModalAbrir, mudancaNaoSalvaRef, fetchAbrirTabContent, formacaoMontadaId, formOp, getEst, inteiroOuNull, lancarOpDoCard, limpar, load, modalAbrir, naoLidos, oplsDoCard, ops,
         passarPelasPortas, salvando, salvarEdicaoAndCrm, setAbrirIsDragging, setAbrirMinimized, setAbrirModoSplit, setAbrirNotaSalvando, setAbrirNovoText,
         setAbrirSalvandoDoc, setAbrirTabDir, setAbrirUploadDesc, setAbrirUploadFile, setEditandoAndId, setEditandoAndTexto, setFormOp, setModalAbrir, setModalEditarTemp,
         setModalSolicitarAnalise, setOplDoCardAberta, setOps, setSalvando, setTempEditSel, umaVez,

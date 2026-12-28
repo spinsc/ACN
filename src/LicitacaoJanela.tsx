@@ -20,6 +20,7 @@ import { EnderecosEntrega, ContratoEntregas } from './LicitacaoEntregas';
 import RichTextInput, { htmlSeguro, limparHtml, pareceHtmlFormatado } from './RichTextInput';
 import { logChange, useUnreadChanges, useMarkAsRead } from './AuditSystem';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
+import { podeDescartarJanela } from './JanelaFecharFora';
 import { LinkDeArquivo, GrupoDeArquivos, BotaoBaixarArquivo } from './ArquivoPrivadoTela'; // 26/11/2026 (plano do bucket privado, B4)
 import { hidratarImagens, limparParaGravar, enviarImagemDeTexto, HtmlComImagens } from './ImagensDeTexto'; // 26/11/2026 (plano do bucket privado, B4b)
 import { CampoTelefone } from './CampoTelefone';
@@ -881,12 +882,14 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   const retratoDoForm = (f: Livre): string => JSON.stringify({ ...f, epp: undefined, temperatura: undefined });
   const formSalvoRef = useRef<string>('');
   if (!formSalvoRef.current) formSalvoRef.current = retratoDoForm(formEdit);
-  const pedirParaFechar = async () => {
-    if (retratoDoForm(formEdit) !== formSalvoRef.current
-      && !await confirmar('Há alterações neste formulário que ainda não foram salvas.\nFechar mesmo assim?')) return;
+  // 27/12/2026: o ✕ e o "Fechar" passam pela mesma pergunta do Esc (antes fechavam calados); o andamento ainda não registrado também conta
+  const temMudancaNaLicit = () => retratoDoForm(formEdit) !== formSalvoRef.current || !!novoText.trim() || novoAnexoFiles.length > 0;
+  const pedirParaFechar = async (alvo?: Element) => {
+    if (temMudancaNaLicit()) { if (!await confirmar('Há alterações neste formulário que ainda não foram salvas.\nFechar mesmo assim?', true)) return; }
+    else if (alvo && !await podeDescartarJanela(alvo)) return;
     fecharModal();
   };
-  useJanelaDialogo(containerRef, { ativo: !minimized, aoPedirFechar: pedirParaFechar });
+  useJanelaDialogo(containerRef, { ativo: !minimized, aoPedirFechar: () => pedirParaFechar() });
 
   // ── Áreas livres ──────────────────────────────────────────────────────────
   // Vindo da lista, a licitação chega sem areas_livres (pesado) — busca aqui.
@@ -1169,6 +1172,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
       logChange({ module: 'licitacoes', entityType: 'licitacoes', entityId: licit.id, changeType: 'UPDATE',
         oldRow: licit, newRow: { ...licit, ...novoRow }, user: currentUser });
       formSalvoRef.current = retratoDoForm(formEdit);   // o que está na tela agora é o que foi gravado
+      mostrarAviso('Alterações salvas.', 'ok');
       onRefresh();
     }
     setSalvandoForm(false);
@@ -1536,7 +1540,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
         </div>
         <div className="acn-lic-min-acoes">
           <Botao pequeno variante="primario" icone={mdiChevronUp} onClick={() => setMinimized(false)}>Restaurar</Botao>
-          <Botao pequeno variante="discreto" icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={onClose} />
+          <Botao pequeno variante="discreto" icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={async () => { if (temMudancaNaLicit() && !await confirmar('Há alterações neste formulário que ainda não foram salvas.\nFechar mesmo assim?', true)) return; onClose(); }} />
         </div>
       </div>
     );
@@ -1563,7 +1567,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
               <SeletorModoSplit modo={modoSplit} onModo={setModoSplit} estreita={janelaEstreita} />
               <Botao variante="discreto" pequeno icone={mdiLink} title="Copiar o link desta licitação para colar numa mensagem ou e-mail" aria-label="Copiar o link desta licitação" onClick={() => copiarLinkDoRegistroComAviso('licitacoes', 'licitacao', licit.id, 'da licitação')} />
               <Botao variante="discreto" pequeno icone={mdiWindowMinimize} title="Minimizar" aria-label="Minimizar" onClick={() => setMinimized(true)} />
-              <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={fecharModal} />
+              <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={e => { void pedirParaFechar(e.currentTarget); }} />
             </div>
           </div>
 
@@ -1571,7 +1575,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
           <ViagensLigadas tipo="licitacao" id={licit.id} />
 
           {/* Marcadores */}
-          <div className="acn-lic-marcadores">
+          <div className="acn-lic-marcadores" data-acn-nao-suja>
             <Botao pequeno variante={formEdit.epp ? 'primario' : 'secundario'} icone={formEdit.epp ? mdiCheck : undefined} aria-pressed={!!formEdit.epp}
               title="Empresas de pequeno porte (ME/EPP): licitação exclusiva ou com cota reservada" onClick={() => alternarEpp()}>
               EPP
@@ -1895,7 +1899,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                 <Botao icone={mdiPackageVariantClosed} className="acn-botao-cheio" onClick={() => { setTabDir('entregas'); if (modoSplit === 'esquerda') setModoSplit(janelaEstreita ? 'direita' : 'dividido'); }}>
                   Contrato e Entregas — registrar pedidos e gerar OPs
                 </Botao>
-                <Botao className="acn-botao-cheio" onClick={fecharModal}>
+                <Botao className="acn-botao-cheio" onClick={e => { void pedirParaFechar(e.currentTarget); }}>
                   Fechar
                 </Botao>
               </div>
@@ -2005,7 +2009,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                 <SeletorModoSplit modo={modoSplit} onModo={setModoSplit} estreita={janelaEstreita} />
                 <Botao variante="discreto" pequeno icone={mdiLink} title="Copiar o link desta licitação para colar numa mensagem ou e-mail" aria-label="Copiar o link desta licitação" onClick={() => copiarLinkDoRegistroComAviso('licitacoes', 'licitacao', licit.id, 'da licitação')} />
                 <Botao variante="discreto" pequeno icone={mdiWindowMinimize} title="Minimizar" aria-label="Minimizar" onClick={() => setMinimized(true)} />
-                <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={fecharModal} />
+                <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={e => { void pedirParaFechar(e.currentTarget); }} />
               </div>
             )}
           </div>

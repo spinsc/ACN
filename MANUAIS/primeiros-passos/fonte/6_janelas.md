@@ -12,6 +12,8 @@ Clicar **fora** fecha a janela. Se você digitou algo, o sistema pergunta antes.
 
 No celular a janela ocupa a tela toda: feche no **✕**.
 
+No card do Comercial e na licitação, o **✕** e o **Fechar** também perguntam antes, quando há algo não salvo. Depois de salvar, aparece **Alterações salvas** e a janela fecha direto.
+
 ## Arquivos
 
 - Em qualquer campo de anexo dá para **arrastar** o arquivo para cima dele.

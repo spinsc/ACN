@@ -21,6 +21,7 @@ import { arrumarMotivo, erroDaSaida } from './MotivosDePerda';
 import type { Database } from './banco/tipos.crm';
 import { numeroOuNulo } from './LerValor';
 import { soOQueMudou } from './SoOQueMudou';
+import { podeDescartarJanela } from './JanelaFecharFora';
 import { Faixa, Botao, Chips, Abas } from './Interface';
 import Icone from './Icone';
 import { baseOplDe } from './BaseDoLote';
@@ -116,6 +117,7 @@ export type ContextoDaJanelaDoCard = {
   erroNota: string;
   estagiosFunil: EstagioCrm[];
   fecharModalAbrir: () => void;
+  mudancaNaoSalvaRef: { current: boolean };
   fetchAbrirTabContent: (op: CardCrm, tab: string) => Promise<void>;
   formacaoMontadaId: string | null;
   formOp: FormDoCard;
@@ -157,7 +159,7 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
   const {
     currentUser, formOpFromOp, abrirAndamentoHist, abrirContainerRef, abrirDocs, abrirDragStartW, abrirDragStartX, abrirEstreita, abrirIsDragging, abrirLeftWidth,
     abrirModoSplit, abrirNotaImgRef, abrirNotaRef, abrirNotaSalvando, abrirNovoText, abrirSalvandoDoc, abrirTabDir, abrirUploadDesc, abrirUploadFile, abrirUploadRef,
-    anotarMovimento, avisarParticipantesDoCard, camposNaoLidos, carregarNotaLivre, editandoAndId, editandoAndTexto, erroAbrir, erroNota, estagiosFunil, fecharModalAbrir,
+    anotarMovimento, avisarParticipantesDoCard, camposNaoLidos, carregarNotaLivre, editandoAndId, editandoAndTexto, erroAbrir, erroNota, estagiosFunil, fecharModalAbrir, mudancaNaoSalvaRef,
     fetchAbrirTabContent, formacaoMontadaId, formOp, getEst, inteiroOuNull, lancarOpDoCard, limpar, load, modalAbrir, naoLidos, oplsDoCard, ops, passarPelasPortas,
     salvando, salvarEdicaoAndCrm, setAbrirIsDragging, setAbrirMinimized, setAbrirModoSplit, setAbrirNotaSalvando, setAbrirNovoText, setAbrirSalvandoDoc, setAbrirTabDir,
     setAbrirUploadDesc, setAbrirUploadFile, setEditandoAndId, setEditandoAndTexto, setFormOp, setModalAbrir, setModalEditarTemp, setModalSolicitarAnalise,
@@ -338,6 +340,66 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
     document.execCommand('insertHTML', false,
       `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color:#0369a1;text-decoration:underline;">${label}</a>`);
   };
+  // 23/12/2026: só vai ao banco o que a pessoa mudou nesta janela. Mandar tudo desfazia o que outra pessoa fez no card enquanto ela estava aberta.
+  const montarPayload = (formOp: ReturnType<typeof formOpFromOp>): Database['public']['Tables']['crm_oportunidades']['Update'] => ({
+    carros_previstos:  inteiroOuNull(formOp.carros_previstos),
+    titulo:            formOp.titulo?.trim() || null,
+    tipo_licitacao:    formOp.tipo_licitacao  || 'ordinaria',
+    numero_edital:     limpar(formOp.numero_edital),
+    orgao:             limpar(formOp.orgao),
+    data_sessao:       limpar(formOp.data_sessao),
+    hora_sessao:       limpar(formOp.hora_sessao) || null,
+    sub_status:        formOp.sub_status || 'andamento',
+    empresa_vencedora: limpar(formOp.empresa_vencedora) || null,
+    data_validade_ata: limpar(formOp.data_validade_ata),
+    data_prev_fechamento: limpar(formOp.data_prev_fechamento),
+    valor_registrado:  formOp.valor_registrado
+      ? numeroOuNulo(formOp.valor_registrado)
+      : null,
+    cliente_id:        limpar(formOp.cliente_id),
+    estagio_id:        limpar(formOp.estagio_id),
+    responsavel_id:    limpar(formOp.responsavel_id),
+    responsavel_nome:  limpar(formOp.responsavel_nome),
+    motivo_perda:      limpar(arrumarMotivo(formOp.motivo_perda)),
+    nome_contato:      limpar(formOp.nome_contato),
+    contato:           limpar(formOp.contato),
+    contato_email:     limpar(formOp.contato_email),
+    prox_contato:      limpar(formOp.prox_contato) || null,
+    hora_prox_contato: limpar(formOp.hora_prox_contato) || null,
+    participantes:     Array.isArray(formOp.participantes) ? formOp.participantes : [],
+    faturamento_empresa: formOp.faturamento_empresa || 'ACN',
+    // ── quadro Lead (Fase 2) ──
+    data_aceite_cliente:     limpar(formOp.data_aceite_cliente),
+    cliente_final:           limpar(formOp.cliente_final),
+    numero_proposta:         limpar(formOp.numero_proposta),
+    veiculo_modelo:          limpar(formOp.veiculo_modelo),
+    quantidade:              limpar(formOp.quantidade),
+    local_instalacao:        limpar(formOp.local_instalacao),
+    data_chegada_veiculo:    limpar(formOp.data_chegada_veiculo),
+    prazo_entrega_producao:  limpar(formOp.prazo_entrega_producao),
+    prazo_entrega_comercial: limpar(formOp.prazo_entrega_comercial),
+    ctrl_ordem_servico:         limpar(formOp.ctrl_ordem_servico),
+    ctrl_relatorio_fotografico: limpar(formOp.ctrl_relatorio_fotografico),
+    ctrl_nao_conformidades:     limpar(formOp.ctrl_nao_conformidades),
+    ctrl_desenhos:              limpar(formOp.ctrl_desenhos),
+    ctrl_melhorias:             limpar(formOp.ctrl_melhorias),
+    ctrl_pop:                   limpar(formOp.ctrl_pop),
+    ctrl_protocolo_viagem:      limpar(formOp.ctrl_protocolo_viagem),
+    ctrl_controle:              limpar(formOp.ctrl_controle),
+    ctrl_data_entrada:          limpar(formOp.ctrl_data_entrada),
+    ctrl_data_saida:            limpar(formOp.ctrl_data_saida),
+    ctrl_prazo_garantia:        limpar(formOp.ctrl_prazo_garantia) || '12 MESES',
+  });
+  // 27/12/2026: o ✕ e o "Fechar" jogavam fora, sem perguntar, o que foi mudado e não salvo. A conta é a mesma do Salvar (o que mudou), mais o andamento ainda não enviado.
+  const temMudancaNoCard = () => !!modalAbrir && (!!abrirNovoText.trim() || String(formOp.numero_pv || '').trim() !== String(modalAbrir.numero_pv || '').trim()
+    || Object.keys(soOQueMudou(montarPayload(formOp), montarPayload(formOpFromOp(modalAbrir)))).length > 0);
+  const fecharPerguntando = async (alvo: Element) => {
+    if (temMudancaNoCard()) { if (!await confirmar('Há alterações neste card que ainda não foram salvas.\nFechar mesmo assim?', true)) return; }
+    else if (!await podeDescartarJanela(alvo)) return;
+    fecharModalAbrir();
+  };
+  // a janela minimizada (no CrmTab) não tem os campos na tela: leva a resposta de agora
+  const minimizar = () => { mudancaNaoSalvaRef.current = temMudancaNoCard(); setAbrirMinimized(true); };
   const salvarAbrirForm = umaVez('salvar-abrir-form', async () => {
     if (!formOp.titulo?.trim() || !modalAbrir) return;
     // 26/10/2026: contato do cliente obrigatório (nome e telefone ou e-mail). Card que está sendo PERDIDO ou DESISTIDO salva sem contato.
@@ -391,56 +453,6 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
       }
     }
     setSalvando(true);
-    // 23/12/2026: só vai ao banco o que a pessoa mudou nesta janela. Mandar tudo desfazia o que outra pessoa fez no card enquanto ela estava aberta.
-    const montarPayload = (formOp: ReturnType<typeof formOpFromOp>): Database['public']['Tables']['crm_oportunidades']['Update'] => ({
-      carros_previstos:  inteiroOuNull(formOp.carros_previstos),
-      titulo:            formOp.titulo?.trim() || null,
-      tipo_licitacao:    formOp.tipo_licitacao  || 'ordinaria',
-      numero_edital:     limpar(formOp.numero_edital),
-      orgao:             limpar(formOp.orgao),
-      data_sessao:       limpar(formOp.data_sessao),
-      hora_sessao:       limpar(formOp.hora_sessao) || null,
-      sub_status:        formOp.sub_status || 'andamento',
-      empresa_vencedora: limpar(formOp.empresa_vencedora) || null,
-      data_validade_ata: limpar(formOp.data_validade_ata),
-      data_prev_fechamento: limpar(formOp.data_prev_fechamento),
-      valor_registrado:  formOp.valor_registrado
-        ? numeroOuNulo(formOp.valor_registrado)
-        : null,
-      cliente_id:        limpar(formOp.cliente_id),
-      estagio_id:        limpar(formOp.estagio_id),
-      responsavel_id:    limpar(formOp.responsavel_id),
-      responsavel_nome:  limpar(formOp.responsavel_nome),
-      motivo_perda:      limpar(arrumarMotivo(formOp.motivo_perda)),
-      nome_contato:      limpar(formOp.nome_contato),
-      contato:           limpar(formOp.contato),
-      contato_email:     limpar(formOp.contato_email),
-      prox_contato:      limpar(formOp.prox_contato) || null,
-      hora_prox_contato: limpar(formOp.hora_prox_contato) || null,
-      participantes:     Array.isArray(formOp.participantes) ? formOp.participantes : [],
-      faturamento_empresa: formOp.faturamento_empresa || 'ACN',
-      // ── quadro Lead (Fase 2) ──
-      data_aceite_cliente:     limpar(formOp.data_aceite_cliente),
-      cliente_final:           limpar(formOp.cliente_final),
-      numero_proposta:         limpar(formOp.numero_proposta),
-      veiculo_modelo:          limpar(formOp.veiculo_modelo),
-      quantidade:              limpar(formOp.quantidade),
-      local_instalacao:        limpar(formOp.local_instalacao),
-      data_chegada_veiculo:    limpar(formOp.data_chegada_veiculo),
-      prazo_entrega_producao:  limpar(formOp.prazo_entrega_producao),
-      prazo_entrega_comercial: limpar(formOp.prazo_entrega_comercial),
-      ctrl_ordem_servico:         limpar(formOp.ctrl_ordem_servico),
-      ctrl_relatorio_fotografico: limpar(formOp.ctrl_relatorio_fotografico),
-      ctrl_nao_conformidades:     limpar(formOp.ctrl_nao_conformidades),
-      ctrl_desenhos:              limpar(formOp.ctrl_desenhos),
-      ctrl_melhorias:             limpar(formOp.ctrl_melhorias),
-      ctrl_pop:                   limpar(formOp.ctrl_pop),
-      ctrl_protocolo_viagem:      limpar(formOp.ctrl_protocolo_viagem),
-      ctrl_controle:              limpar(formOp.ctrl_controle),
-      ctrl_data_entrada:          limpar(formOp.ctrl_data_entrada),
-      ctrl_data_saida:            limpar(formOp.ctrl_data_saida),
-      ctrl_prazo_garantia:        limpar(formOp.ctrl_prazo_garantia) || '12 MESES',
-    });
     const p = {
       ...soOQueMudou(montarPayload(formOp), montarPayload(formOpFromOp(modalAbrir))),
       ...(mexeuNoPv ? { numero_pv: numeroPvFinal } : {}),
@@ -461,6 +473,7 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
       formatters: { estagio_id: (v) => getEst(v)?.nome || '—' },
     });
     setModalAbrir(aberto => aberto ? ({ ...aberto, ...p }) as typeof aberto : aberto);   // o próximo salvar compara com o que acabou de ir
+    mostrarAviso('Alterações salvas.', 'ok');   // o aviso verde também diz à janela que não há mais nada por salvar (antes ela perguntava depois de salvar)
     await avisarParticipantesDoCard(modalAbrir.id, modalAbrir, formOp, formOp.titulo?.trim() || null);
     setSalvando(false);
     await load(true);
@@ -570,8 +583,8 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
             <div className="acn-crm-ab-acoes">
               <SeletorModoSplit modo={abrirModoSplit} onModo={setAbrirModoSplit} estreita={abrirEstreita} />
               <Botao variante="discreto" pequeno icone={mdiLink} aria-label="Copiar o link deste card" title="Copiar o link deste card para colar numa mensagem ou e-mail" onClick={() => copiarLinkDoRegistroComAviso('crm', 'card', modalAbrir.id, 'do card')} />
-              <Botao variante="discreto" pequeno icone={mdiMinus} aria-label="Minimizar" title="Minimizar" onClick={() => setAbrirMinimized(true)} />
-              <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" title="Fechar" onClick={fecharModalAbrir} />
+              <Botao variante="discreto" pequeno icone={mdiMinus} aria-label="Minimizar" title="Minimizar" onClick={minimizar} />
+              <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" title="Fechar" onClick={e => { void fecharPerguntando(e.currentTarget); }} />
             </div>
           </div>
 
@@ -748,10 +761,10 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
 
           {/* Footer */}
           <div className="acn-crm-ab-rodape">
-            <Botao variante="primario" icone={mdiContentSaveOutline} className="acn-crm-ab-salvar" onClick={salvarAbrirForm} disabled={salvando}>
+            <Botao variante="primario" icone={mdiContentSaveOutline} className="acn-crm-ab-salvar" data-acn-salvar onClick={salvarAbrirForm} disabled={salvando}>
               {salvando ? 'Salvando...' : 'Salvar Alterações'}
             </Botao>
-            <Botao onClick={fecharModalAbrir}>Fechar</Botao>
+            <Botao onClick={e => { void fecharPerguntando(e.currentTarget); }}>Fechar</Botao>
             <Botao icone={mdiWrenchOutline} onClick={() => lancarOpDoCard(modalAbrir)}>Nova OP / OS</Botao>
           </div>
         </div>
@@ -783,8 +796,8 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
                 <span title={modalAbrir.titulo} className="acn-crm-ab-abas-nome">{modalAbrir.titulo}</span>
                 <SeletorModoSplit modo={abrirModoSplit} onModo={setAbrirModoSplit} estreita={abrirEstreita} />
                 <Botao variante="discreto" pequeno icone={mdiLink} title="Copiar o link deste card para colar numa mensagem ou e-mail" aria-label="Copiar o link deste card" onClick={() => copiarLinkDoRegistroComAviso('crm', 'card', modalAbrir.id, 'do card')} />
-                <Botao variante="discreto" pequeno icone={mdiMinus} title="Minimizar" aria-label="Minimizar" onClick={() => setAbrirMinimized(true)} />
-                <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={fecharModalAbrir} />
+                <Botao variante="discreto" pequeno icone={mdiMinus} title="Minimizar" aria-label="Minimizar" onClick={minimizar} />
+                <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={e => { void fecharPerguntando(e.currentTarget); }} />
               </div>
             )}
           </div>
