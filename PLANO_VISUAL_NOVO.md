@@ -208,9 +208,7 @@ O quadro traz os arquivos principais; a lista inteira de cada tela sai do `arqui
 - Cadastrar a ata ou o contrato pede para salvar antes, se houver mudança na licitação: o cadastro parte do que está salvo.
 - Card: a legenda ou o arquivo escolhido e não adicionado não aparece mais no card seguinte.
 
-**Achados nessa revisão, ainda NÃO corrigidos, para o Matheus decidir:**
-
-- Qualquer tela: quando uma pergunta aparece com o cursor ainda dentro de uma caixa de texto, depois de responder é preciso clicar de novo na caixa para continuar digitando (`devolverFoco`, `Feedback.tsx`).
+**Achado nessa revisão e corrigido em 28/12/2026 (`VoltaDoCursor.ts`):** em qualquer tela, depois de responder a uma pergunta era preciso clicar de novo no campo para continuar digitando. Agora o cursor volta sozinho.
 
 ## 7. Decisões tomadas sozinho (para o usuário rever)
 

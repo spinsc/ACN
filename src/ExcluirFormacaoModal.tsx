@@ -70,10 +70,11 @@ export default function ExcluirFormacaoModal({ id, raizId = null, nome = '', atu
 
   const excluir = async () => {
     if (trava.current || !pronto) return;
-    trava.current = true; setSalvando(true);
+    trava.current = true;
     try {
       const ok = await confirmar(`Excluir ${frase} de "${nomeMostrado}"?\n\nMotivo: ${motivo.trim()}\n\nA formação some das telas e fica guardada; só Admin e gerentes veem a lista das excluídas.`);
       if (!ok) return;
+      setSalvando(true);   // só depois da resposta: com a caixa do motivo desligada o cursor não voltaria a ela
       const r = await excluirFormacao({ id, escopo, motivo, atualizadoEm: atualizadoEm || eu?.atualizado_em || null });
       if (r.erro) { mostrarAviso(`A formação "${nomeMostrado}" NÃO foi excluída\n${r.erro}`, 'erro'); return; }
       try {

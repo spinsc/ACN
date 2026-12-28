@@ -25,6 +25,7 @@ import { iniciarProtecaoDeFundo } from './ProtecaoDeFundo'
 import { iniciarAvisoDeVersaoNova } from './VersaoNova'
 import { iniciarSoltarArquivos } from './SoltarArquivos'
 import { iniciarJanelaFecharFora } from './JanelaFecharFora'
+import { iniciarVoltaDoCursor } from './VoltaDoCursor'
 import type { Livre } from './LivreTipos';
 
 // Guard contra dupla execução no Safari 10 / iOS 10:
@@ -40,6 +41,7 @@ if (!(window as Livre).__ACN_LOADED__) {
   iniciarProtecaoDeFundo(); // arrastar o mouse (ex.: selecionar texto) para fora da janela não a fecha mais
   iniciarSoltarArquivos(); // arrastar arquivo para qualquer campo de anexo (o mesmo que escolher pelo seletor)
   iniciarJanelaFecharFora(); // clicar fora fecha toda janela; com algo por salvar, pergunta antes (depois da proteção do fundo)
+  iniciarVoltaDoCursor(); // depois de uma pergunta do sistema, o cursor volta ao campo em que se digitava
   iniciarAvisoDeVersaoNova(); // aba aberta de antes de uma publicação: explica o erro de arquivo que sumiu e oferece atualizar
   // Todo alert() do sistema vira aviso no canto da tela (mesma mensagem, sem travar a tela)
   window.alert = (mensagem) => mostrarAviso(mensagem);

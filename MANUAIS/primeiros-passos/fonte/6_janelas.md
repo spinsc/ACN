@@ -6,7 +6,7 @@ Clicar **fora** fecha a janela. Se você digitou algo, o sistema pergunta antes.
 
 ![Salvar antes de fechar?](img/14-sair-sem-salvar.jpg)
 
-- **Continuar na janela**: nada muda.
+- **Continuar na janela**: nada muda, e o cursor volta ao campo em que você estava digitando.
 - **Fechar sem salvar**: o que foi digitado se perde.
 - **Salvar e fechar**: grava e fecha. Nas janelas de ação (confirmar, enviar, excluir) essa opção não aparece.
 

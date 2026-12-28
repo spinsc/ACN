@@ -5,7 +5,7 @@
     "titulo": "Primeiros passos",
     "descricao": "O que todo mundo usa, com fotos: entrar e se achar, a tela Início, Menções, Avisos, Análises e conversas, o Calendário, as demandas, Minhas solicitações e como fechar janelas e anexar arquivos.",
     "ordem": 0,
-    "atualizadoEm": "2026-12-27",
+    "atualizadoEm": "2026-12-28",
     "mudancas": [
       {
         "data": "2026-12-27",
@@ -14,6 +14,10 @@
       {
         "data": "2026-12-27",
         "texto": "O ✕ do card do Comercial e da licitação passou a perguntar antes de fechar e diz o que ainda não foi salvo. Minimizar, trocar de aba e o Voltar do navegador também não perdem nada calados."
+      },
+      {
+        "data": "2026-12-28",
+        "texto": "Quando você escolhe continuar numa pergunta do sistema, o cursor volta ao campo em que estava digitando, sem precisar clicar de novo."
       }
     ],
     "caminho": "manuais/primeiros-passos/index.html"

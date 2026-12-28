@@ -11,6 +11,7 @@
 // (e a janela não trava mais a tela inteira do navegador).
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState } from 'react';
+import { guardarCursor, devolverCursor, type Cursor } from './VoltaDoCursor';
 
 export type Tom = 'ok' | 'erro' | 'atencao' | 'info';
 type Aviso = { id: number; texto: string; tom: Tom };
@@ -20,7 +21,7 @@ type Pedido = {
   id: number; tipo: 'confirmar' | 'texto' | 'saida' | 'escolha'; texto: string; padrao?: string;
   podeSalvar?: boolean; salvarDesligado?: boolean; parte?: string; itens?: string[]; aba?: boolean; motivo?: string; opcoes?: Escolha[];
   perigo: boolean; resolver(v: unknown): void;
-  foco: Element | null; selecao: Range[];
+  cursor: Cursor;
 };
 
 let seq = 0;
@@ -88,24 +89,8 @@ function fecharTodosOsAvisos() {
   avisar();
 }
 
-// Guarda onde o cursor estava (ex.: texto selecionado num editor antes de "Inserir link")
-// para devolver exatamente ali quando a janela fecha — como a janela do navegador fazia.
-function guardarFoco() {
-  const sel = window.getSelection();
-  const selecao: Range[] = [];
-  if (sel) for (let i = 0; i < sel.rangeCount; i++) selecao.push(sel.getRangeAt(i).cloneRange());
-  return { foco: document.activeElement, selecao };
-}
-function devolverFoco(p: Pedido) {
-  try {
-    const el = p.foco as HTMLElement | null;
-    if (el && el !== document.body && el.isConnected && typeof el.focus === 'function') el.focus({ preventScroll: true });
-    if (p.selecao.length) {
-      const sel = window.getSelection();
-      if (sel) { sel.removeAllRanges(); p.selecao.forEach(r => sel.addRange(r)); }
-    }
-  } catch { /* elemento já saiu da tela */ }
-}
+// com outra pergunta já na tela, o foco está nela: vale o cursor de antes dela
+const cursorDeAgora = () => (pedidos.length ? pedidos[0].cursor : guardarCursor());
 
 // "delet" (Deletar pedido?, Deletar N registros?) e "invalida" (Regenerar o token invalida o link
 // antigo) ficavam de fora e saíam com o botão azul de confirmação normal — Etapa 7, 29/09/2026.
@@ -123,7 +108,7 @@ export function semPerguntarDeNovo(fazer: () => void) {
  *  `aba` = sai só da aba, não da janela; `motivo` = por que a janela vai fechar. */
 export function perguntarSaida(o: { podeSalvar: boolean; salvarDesligado: boolean; parte?: string; itens?: string[]; aba?: boolean; motivo?: string }): Promise<RespostaDeSaida> {
   return new Promise(resolve => {
-    pedidos = [...pedidos, { id: ++seq, tipo: 'saida', texto: '', perigo: true, ...o, resolver: resolve, ...guardarFoco() }];
+    pedidos = [...pedidos, { id: ++seq, tipo: 'saida', texto: '', perigo: true, ...o, resolver: resolve, cursor: cursorDeAgora() }];
     avisar();
   });
 }
@@ -133,7 +118,7 @@ export function confirmar(mensagem: unknown, perigo = false): Promise<boolean> {
   if (jaRespondido) return Promise.resolve(true);
   return new Promise(resolve => {
     const texto = String(mensagem ?? '');
-    pedidos = [...pedidos, { id: ++seq, tipo: 'confirmar', texto, perigo: perigo || RE_PERIGO.test(texto), resolver: resolve, ...guardarFoco() }];
+    pedidos = [...pedidos, { id: ++seq, tipo: 'confirmar', texto, perigo: perigo || RE_PERIGO.test(texto), resolver: resolve, cursor: cursorDeAgora() }];
     avisar();
   });
 }
@@ -146,20 +131,20 @@ export async function confirmarRemocao(oQue: string, vazio = false): Promise<boo
 /** Mais de dois caminhos (24/12/2026): devolve o id escolhido, ou null se a pessoa voltou sem escolher ("Voltar sem gravar", Esc ou clique fora). */
 export function escolher(mensagem: unknown, opcoes: Escolha[]): Promise<string | null> {
   return new Promise(resolve => {
-    pedidos = [...pedidos, { id: ++seq, tipo: 'escolha', texto: String(mensagem ?? ''), opcoes, perigo: false, resolver: resolve, ...guardarFoco() }];
+    pedidos = [...pedidos, { id: ++seq, tipo: 'escolha', texto: String(mensagem ?? ''), opcoes, perigo: false, resolver: resolve, cursor: cursorDeAgora() }];
     avisar();
   });
 }
 export function pedirTexto(mensagem: unknown, padrao?: unknown): Promise<string | null> {
   return new Promise(resolve => {
-    pedidos = [...pedidos, { id: ++seq, tipo: 'texto', texto: String(mensagem ?? ''), padrao: padrao == null ? '' : String(padrao), perigo: false, resolver: resolve, ...guardarFoco() }];
+    pedidos = [...pedidos, { id: ++seq, tipo: 'texto', texto: String(mensagem ?? ''), padrao: padrao == null ? '' : String(padrao), perigo: false, resolver: resolve, cursor: cursorDeAgora() }];
     avisar();
   });
 }
 function responder(p: Pedido, valor: unknown) {
   pedidos = pedidos.filter(x => x.id !== p.id);
   avisar();
-  devolverFoco(p);
+  devolverCursor(p.cursor, valor === 'continuar' || valor === false || valor === null);   // a pessoa volta a digitar de onde parou (VoltaDoCursor.ts)
   p.resolver(valor);
 }
 
@@ -181,13 +166,21 @@ const Svg = ({ d, size = 18 }: { d: string; size?: number }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style={{ flexShrink: 0, display: 'block' }}><path d={d} fill="currentColor" /></svg>
 );
 
+// Clicar fora da pergunta é ficar. Responde no aperto, e o resto do clique é barrado: senão o navegador tiraria o cursor do campo que acabou de recebê-lo.
+// (O mesmo vale para o Enter do campo de texto, lá embaixo: sem barrar, a tecla iria para o campo de trás e abriria uma linha nele.)
+function noFundo(e: React.MouseEvent, ficar: () => void) {
+  if (e.target !== e.currentTarget) return;
+  e.preventDefault();
+  ficar();
+}
+
 function JanelaSaida({ p }: { p: Pedido }) {
   const refContinuar = useRef<HTMLButtonElement>(null);
   useEffect(() => { const t = setTimeout(() => refContinuar.current?.focus(), 30); return () => clearTimeout(t); }, [p.id]);
   const continuar = () => responder(p, 'continuar');
   const titulo = p.podeSalvar ? 'Salvar antes de fechar?' : p.aba ? 'Sair desta aba sem salvar?' : 'Fechar sem salvar?';
   return (
-    <div className="acn-dialogo-fundo acn-vn" onMouseDown={e => { if (e.target === e.currentTarget) continuar(); }}
+    <div className="acn-dialogo-fundo acn-vn" onMouseDown={e => noFundo(e, continuar)}
       onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); continuar(); } }}>
       <div className="acn-dialogo acn-dialogo-saida" role="dialog" aria-modal="true" aria-label={titulo}>
         <div className="acn-dialogo-corpo">
@@ -220,7 +213,7 @@ function JanelaDeEscolha({ p }: { p: Pedido }) {
   const voltar = () => responder(p, null);
   const { titulo, corpo } = separar(p.texto);
   return (
-    <div className="acn-dialogo-fundo acn-vn" onMouseDown={e => { if (e.target === e.currentTarget) voltar(); }}
+    <div className="acn-dialogo-fundo acn-vn" onMouseDown={e => noFundo(e, voltar)}
       onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); voltar(); } }}>
       <div className="acn-dialogo acn-dialogo-saida" role="dialog" aria-modal="true" aria-label={titulo}>
         <div className="acn-dialogo-corpo">
@@ -253,7 +246,7 @@ function JanelaPedido({ p }: { p: Pedido }) {
   const ok = () => responder(p, p.tipo === 'texto' ? valor : true);
   const { titulo, corpo } = separar(p.texto);
   return (
-    <div className="acn-dialogo-fundo acn-vn" onMouseDown={e => { if (e.target === e.currentTarget) cancelar(); }}
+    <div className="acn-dialogo-fundo acn-vn" onMouseDown={e => noFundo(e, cancelar)}
       onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); cancelar(); } }}>
       <div className="acn-dialogo" role="dialog" aria-modal="true" aria-label={titulo}>
         <div className="acn-dialogo-corpo">
@@ -264,7 +257,7 @@ function JanelaPedido({ p }: { p: Pedido }) {
             {p.tipo === 'texto' && (
               <input ref={refCampo} className="acn-dialogo-campo" value={valor}
                 onChange={e => setValor(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') ok(); }} />
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } }} />
             )}
           </div>
         </div>
