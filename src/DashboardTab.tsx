@@ -836,8 +836,10 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
   }, []);
 
   // Navegação cross-tab vinda do CRM
+  const esquecerNovaOs = () => ['pendingOsFromCrm', 'pendingOsFromViagem'].forEach(k => sessionStorage.removeItem(k));
   useEffect(() => {
-    const handler = () => { irParaTela('sac'); };   // 25/11/2026: confere a permissão (irParaTela)
+    // 25/11/2026: confere a permissão (irParaTela). Ficando na tela (há um card minimizado com algo por salvar), o recado some: senão a Nova OS abriria sozinha na próxima ida ao SAC
+    const handler = () => { irParaTela('sac', { aoFicar: esquecerNovaOs }); };
     window.addEventListener('crm:navegar-sac', handler);
     return () => window.removeEventListener('crm:navegar-sac', handler);
   }, []);
@@ -884,7 +886,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
   useEffect(() => {
     const handler = (e: Livre) => {
       const { aba } = e.detail || {};
-      if (aba) irParaTela(aba);   // 25/11/2026: confere a permissão (antes trocava sem conferir)
+      if (aba) irParaTela(aba, { aoFicar: esquecerNovaOs });   // 25/11/2026: confere a permissão (antes trocava sem conferir)
     };
     window.addEventListener('acn:trocar-aba', handler);
     return () => window.removeEventListener('acn:trocar-aba', handler);

@@ -82,7 +82,7 @@ export type ContextoDoQuadroDoCrm = {
   setDragOverItem: Estado<string | null>;
   setErroAndamentoModal: Estado<string>;
   setEtapaCel: Estado<string | null>;
-  setFormOp: Estado<FormDoCard>;
+  setFormNova: Estado<FormDoCard>;
   setFormVenda: Estado<FormDaVenda>;
   setModalAndamento: Estado<CardCrm | null>;
   setModalCompras: Estado<CardOuVazio | null>;
@@ -112,7 +112,7 @@ export function montarQuadroDoCrm(contexto: ContextoDoQuadroDoCrm) {
     abrirCard, abrirOpInteira, analisePorOrigem, bandasMarkup, cancelamentos, cardsComOp, cardsFob, cardsNaoLidos, celular, currentUser, devolverAoFunil, dragging,
     dragOver, dragOverItem, entregasCompras, erroCarga, estagiosFunil, etapaCel, funil, getEst, getItensEst, getProgOp, hoje, inteiroOuNull, lancarOpDoCard,
     lerAndamentoCrm, load, markupPorOp, oplsInfoPorCard, oplsPorCard, ops, opsDoQuadro, passarPelasPortas, pedidosCompra, podeVerTotais, prazoEmRisco,
-    setAndamentoHistorico, setBuscaVincularLicit, setDragging, setDragOver, setDragOverItem, setErroAndamentoModal, setEtapaCel, setFormOp, setFormVenda, setModalAndamento,
+    setAndamentoHistorico, setBuscaVincularLicit, setDragging, setDragOver, setDragOverItem, setErroAndamentoModal, setEtapaCel, setFormNova, setFormVenda, setModalAndamento,
     setModalCompras, setModalConverter, setModalConverterLicit, setModalEditarTemp, setModalOp, setModalVenda, setModalVincularLicit, setNovoAndamento, setNumOp, setOps,
     setResultVincularLicit, setTempEditSel, setTipoConverter, toque, umaVez, vendas, formOpFromOp, VAZIO_VENDA, fmtData, VAZIO_OP,
   } = contexto;
@@ -253,7 +253,7 @@ export function montarQuadroDoCrm(contexto: ContextoDoQuadroDoCrm) {
     const copiarCard = () => {
       const { janela, extras } = dadosDaCopiaDoCard(op);
       const primeira = estagiosFunil.find(e => !isGanho(e) && !isPerdido(e) && !isDesistencia(e) && !isFinalizada(e));
-      setFormOp({ ...formOpFromOp(janela as Partial<CardCrm>), funil, estagio_id: primeira?.id || '', _copiaDe: op.titulo, _extras: extras });
+      setFormNova({ ...formOpFromOp(janela as Partial<CardCrm>), funil, estagio_id: primeira?.id || '', _copiaDe: op.titulo, _extras: extras });
       setModalOp({ cliente_id: op.cliente_id });   // sem id: é card novo; o cliente_id só faz o nome do cliente aparecer na janela
     };
 
@@ -467,7 +467,7 @@ export function montarQuadroDoCrm(contexto: ContextoDoQuadroDoCrm) {
   const renderColunaKanban = (col: (typeof SUPER_COLS)[number]) => {
         const cards = opsDoQuadro.filter(col.match);
         const estId = col.estDrop();
-        const adicionar = () => { setFormOp({ ...VAZIO_OP, funil, estagio_id: estId }); setModalOp({}); };
+        const adicionar = () => { setFormNova({ ...VAZIO_OP, funil, estagio_id: estId }); setModalOp({}); };
         const comFormacao = cards.filter(o => (markupPorOp[o.id]?.total || 0) > 0);
         const total = comFormacao.reduce((s, o) => s + (markupPorOp[o.id]?.total || 0), 0);
         const temApoio = total > 0 || col.tipo === 'ganho' || !col.terminal;

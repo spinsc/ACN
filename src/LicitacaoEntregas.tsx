@@ -16,6 +16,7 @@
 // ao pedido avisa em vermelho (o pedido seguia oferecendo "Gerar OP" e dava para criar uma segunda).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useFormularioPorGravar, usePorGravar } from './PorGravar';
 import { baseOplDe } from './BaseDoLote';
 import { bancoLicitacoes as supabase } from './banco';
 import { quantidadesDosItens } from './FormacaoCalculo';
@@ -55,6 +56,7 @@ export function EnderecosEntrega({ licitacaoId }: { licitacaoId: string }) {
   const [editando, setEditando] = useState(null);   // null | 'novo' | id
   const [form, setForm] = useState(END_VAZIO);
   const [salvando, setSalvando] = useState(false);
+  useFormularioPorGravar('Endereço de entrega', editando, form);
   const ocupado = useRef(false);                     // dois cliques no mesmo instante: o estado só muda depois do desenho
 
   const carregar = useCallback(async () => {
@@ -177,7 +179,10 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: Livre; curren
   const [form, setForm] = useState<Livre | null>(null);      // { tipo:'item'|'pedido'|'aditivo', itemId?, ...campos }
   const [salvando, setSalvando] = useState(false);
   const [importando, setImportando] = useState(false);
+  useFormularioPorGravar('Item, pedido ou aditivo do contrato', form && [form.tipo, form.id, form.itemId].join(), form);
   const [opPara, setOpPara] = useState<Livre | null>(null);  // pedido em "Gerar OP"
+  const [opCriada, setOpCriada] = useState(false);           // criada a OP, a janela dela ainda fica aberta para os anexos
+  usePorGravar('A OP que está sendo lançada', !!opPara && !opCriada);
   const ocupado = useRef(false);                 // dois cliques no mesmo instante: o estado só muda depois do desenho
 
   const carregar = useCallback(async () => {
@@ -484,8 +489,8 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: Livre; curren
 
       {opPara && (
         <NovaOpOsModal isOpen currentUser={currentUser}
-          onClose={() => { setOpPara(null); carregar(); }}
-          onSaved={(op, tipo) => aoCriarOp(op, tipo)} />
+          onClose={() => { setOpPara(null); setOpCriada(false); carregar(); }}
+          onSaved={(op, tipo) => { setOpCriada(true); return aoCriarOp(op, tipo); }} />
       )}
     </div>
   );

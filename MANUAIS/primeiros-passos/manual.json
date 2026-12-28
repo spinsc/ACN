@@ -7,6 +7,6 @@
   "atualizadoEm": "2026-12-27",
   "mudancas": [
     { "data": "2026-12-27", "texto": "Manual criado, com 15 fotos de dados inventados: entrar, o menu, o Início, os avisos, o Calendário, as demandas e as janelas." },
-    { "data": "2026-12-27", "texto": "O ✕ do card do Comercial e da licitação passou a perguntar antes de fechar com algo não salvo." }
+    { "data": "2026-12-27", "texto": "O ✕ do card do Comercial e da licitação passou a perguntar antes de fechar e diz o que ainda não foi salvo. Minimizar, trocar de aba e o Voltar do navegador também não perdem nada calados." }
   ]
 }

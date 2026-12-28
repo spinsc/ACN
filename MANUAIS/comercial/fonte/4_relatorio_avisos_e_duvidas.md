@@ -45,4 +45,6 @@ Os avisos chegam na caixa de **Menções** e no botão **Avisos**, no alto da te
 
 **A Nova OP diz que um item não tem código.** Use **Pedir cadastro do item**: os administradores são avisados.
 
+**Fechei o card e o sistema perguntou.** Há algo que ainda não foi salvo, e a pergunta diz o quê: os dados do card, uma atualização do andamento, a nota da Área Livre. **Continuar na janela** volta para salvar; **Fechar sem salvar** perde. Vale para o **✕**, o **Fechar**, o Voltar do navegador e a troca de aba. **Minimizar** não perde nada; enquanto o card está minimizado, abrir outro ou ir para outra tela também pergunta.
+
 **Perdi um card do quadro.** Procure pela busca (título, órgão, PV ou OP) e veja se algum filtro está ligado; **Limpar filtros** tira todos.

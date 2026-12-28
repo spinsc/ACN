@@ -1,8 +1,9 @@
 // A janela da licitação (formulário, abas de arquivos, contatos, parceiros, formação de preços, ações da Vencida).
 // L0b (30/11/2026, PLANO_LICITACOES_CONTRATOS.md): saiu do LicitacoesTab.tsx, sem mudar nada do que faz, para a tela principal e a aba nova de Contratos e Atas
 // abrirem a mesma janela sem depender uma da outra.
-import React, { useState, useEffect, useRef, useCallback, useId } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useId } from 'react';
 import { baseOplDe } from './BaseDoLote';
+import { DentroDaAba, JanelaPorGravar, mesmoTextoRico, podeSairSemGravar, temTextoRico, useFormularioPorGravar, usePorGravar } from './PorGravar';   // 27/12/2026: o ✕ pergunta antes de perder o que não foi salvo
 import { useJanelaDialogo } from './JanelaDialogo';   // L1 (30/11/2026): a janela é um diálogo para o teclado e o leitor de tela
 import { CampoRotulado } from './CampoRotulado';      // L1 (30/11/2026): rótulo ligado ao campo
 import { confirmarRemocao } from './Feedback';
@@ -20,7 +21,6 @@ import { EnderecosEntrega, ContratoEntregas } from './LicitacaoEntregas';
 import RichTextInput, { htmlSeguro, limparHtml, pareceHtmlFormatado } from './RichTextInput';
 import { logChange, useUnreadChanges, useMarkAsRead } from './AuditSystem';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
-import { podeDescartarJanela } from './JanelaFecharFora';
 import { LinkDeArquivo, GrupoDeArquivos, BotaoBaixarArquivo } from './ArquivoPrivadoTela'; // 26/11/2026 (plano do bucket privado, B4)
 import { hidratarImagens, limparParaGravar, enviarImagemDeTexto, HtmlComImagens } from './ImagensDeTexto'; // 26/11/2026 (plano do bucket privado, B4b)
 import { CampoTelefone } from './CampoTelefone';
@@ -59,6 +59,7 @@ function ContatosSection({ licitacaoId, currentUser }: { licitacaoId: string; cu
   const [editandoId, setEditandoId] = useState<string|null>(null);
   const contatoVazio = { nome:'', tipo_contato:'', email:'', observacao:'', telefones:[{ numero:'', tipo:'Celular' }] };
   const [form, setForm] = useState<Livre>(contatoVazio);
+  useFormularioPorGravar('Contato do processo', adicionando ? 'novo' : editandoId, form);
   const [erroLeitura, setErroLeitura] = useState('');   // 7.61: leitura que falha não pode parecer "nenhum contato"
   const emAcao = useRef(false);   // 7.61: salvar/excluir uma vez só (o clique duplo gravava duas vezes)
 
@@ -75,8 +76,14 @@ function ContatosSection({ licitacaoId, currentUser }: { licitacaoId: string; cu
   useEffect(() => { fetchContatos(); }, [fetchContatos]);
 
   // 26/10/2026: quando salvar ou mudar o status é barrado por falta de contato, a licitação abre esta seção (recolhida por padrão) já com o formulário de novo contato.
+  const formAberto = useRef(false);
+  formAberto.current = adicionando || !!editandoId;
   useEffect(() => {
-    const abrir = (e: CustomEvent) => { if (e?.detail?.id === licitacaoId) { setExpandido(true); setAdicionando(true); setEditandoId(null); setForm(contatoVazio); } };
+    const abrir = (e: CustomEvent) => {
+      if (e?.detail?.id !== licitacaoId) return;
+      setExpandido(true);
+      if (!formAberto.current) { setAdicionando(true); setForm(contatoVazio); }   // já há um contato sendo preenchido: fica o que foi digitado
+    };
     window.addEventListener('acn:licitacao-contatos-abrir', abrir as EventListener);
     return () => window.removeEventListener('acn:licitacao-contatos-abrir', abrir as EventListener);
   }, [licitacaoId]);
@@ -346,6 +353,7 @@ function AreaLivre({ licitacaoId, tabKey, areasLivres, onAreasLivresChange, curr
     const msgErro = erroDaGravacao(resp);   // L0b: "ok, 0 linhas" também é falha (antes mostrava o "salvo" verde sem ter gravado)
     setSalvando(false);
     setErroSalvar(msgErro);
+    if (msgErro && !editorRef.current) mostrarAviso('Não foi possível salvar o fim da Área Livre da licitação\n' + msgErro, 'erro');   // a janela já fechou: o "NÃO salvou" não tem onde aparecer
     if (!msgErro) {
       onAreasLivresChange(novasAreas);
       setSalvo(true);
@@ -361,13 +369,19 @@ function AreaLivre({ licitacaoId, tabKey, areasLivres, onAreasLivresChange, curr
 
   const autosave = () => {
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(salvarConteudo, 1500);
+    timerRef.current = setTimeout(() => { timerRef.current = null; salvarConteudo(); }, 1500);
   };
+  usePorGravar('Área Livre (não foi possível salvar)', !!erroSalvar);
 
   const salvarAgora = () => {
     if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = null;
     salvarConteudo();
   };
+  // 27/12/2026: fechar a janela antes de 1,5 s da última letra perdia o fim do texto: o que falta grava na saída (no efeito de layout o editor ainda existe)
+  const salvarAgoraRef = useRef(salvarAgora);
+  salvarAgoraRef.current = salvarAgora;
+  useLayoutEffect(() => () => { if (timerRef.current) salvarAgoraRef.current(); }, []);
 
   const inserirImagem = async (file: File) => {
     // bucket privado (B4b, 26/11/2026): a imagem vai ao privado e o texto guarda só a marca (ImagensDeTexto.tsx)
@@ -427,7 +441,6 @@ function AreaLivre({ licitacaoId, tabKey, areasLivres, onAreasLivresChange, curr
     setTimeout(autosave, 100);
   };
 
-  useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
 
   return (
     <div className={'acn-lic-area' + (naoLida ? ' nao-lida' : '')}>
@@ -503,6 +516,7 @@ function SubQuadroDocumentos({ licitacaoId, categoria, label, currentUser, podeE
   const [erroLeitura, setErroLeitura] = useState('');   // 7.61: leitura que falha não pode parecer "nenhum documento"
   const emAcao = useRef(false);   // 7.61: adicionar/excluir uma vez só
 
+  usePorGravar('Arquivo ou legenda em ' + label.replace(/^[^\p{L}]+/u, ''), uploadFiles.length > 0 || !!uploadDesc.trim());
   const htmlAntigo = (areasLivres || {})[`processo:${categoria}`] || '';
   const temLetra = htmlAntigo.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim().length > 0;
   const textoAntigo = temLetra ? htmlAntigo : '';
@@ -650,6 +664,7 @@ function SubQuadroDocumentos({ licitacaoId, categoria, label, currentUser, podeE
 function QuadroParceiros({ licitacaoId, parceiros, erro, aoMudar, currentUser, ehVencida, aoDefinirVencedor }: { licitacaoId: string; parceiros: Livre[]; erro?: string | null; aoMudar: () => void | Promise<void>; currentUser: UsuarioLogado; ehVencida?: boolean; aoDefinirVencedor: (id: string | null) => void | Promise<void> }) {
   const [nome, setNome] = useState('');
   const [salvando, setSalvando] = useState(false);
+  usePorGravar('Nome do parceiro', !!nome.trim());
   const adicionar = async () => {
     const n = nome.trim().replace(/\s+/g, ' ');
     if (!n || salvando) return;
@@ -806,6 +821,7 @@ function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: { licitacaoId:
   return <>{blocos}{avisoDeOutroSetor}</>;
 }
 
+const OBS_DO_STATUS = 'Observação da mudança de status';
 type PropsDaLicitacaoModal = {
   licit: Licitacao; currentUser: UsuarioLogado; onClose: () => void; onRefresh: () => void | Promise<void>; onExcluir?: () => void;
   fecharRef?: React.MutableRefObject<(() => void) | null>; instrumentos?: Instrumento[]; instrumentosLidos?: boolean; verValores?: boolean;
@@ -877,19 +893,14 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   const [salvandoForm, setSalvandoForm] = useState(false);
   const setF = (k: string, v: unknown) => setFormEdit((f) => ({ ...f, [k]: v }));
 
-  // L1 (30/11/2026): o Esc fecha a janela, e o Esc é fácil de apertar sem querer; por isso ele só fecha direto se não há nada por salvar no formulário. O X continua fechando como sempre.
+  // L1 (30/11/2026): o Esc só fecha direto se não há nada por salvar; desde 27/12/2026 (pedido do Matheus) o X, o Fechar e o Voltar também perguntam, e a pergunta vale para a janela toda.
   // `epp` e `temperatura` gravam na hora (cada clique), então não contam como "por salvar". `formSalvoRef` é o retrato do formulário na abertura e depois de cada "Salvar Alterações".
   const retratoDoForm = (f: Livre): string => JSON.stringify({ ...f, epp: undefined, temperatura: undefined });
   const formSalvoRef = useRef<string>('');
   if (!formSalvoRef.current) formSalvoRef.current = retratoDoForm(formEdit);
-  // 27/12/2026: o ✕ e o "Fechar" passam pela mesma pergunta do Esc (antes fechavam calados); o andamento ainda não registrado também conta
-  const temMudancaNaLicit = () => retratoDoForm(formEdit) !== formSalvoRef.current || !!novoText.trim() || novoAnexoFiles.length > 0;
-  const pedirParaFechar = async (alvo?: Element) => {
-    if (temMudancaNaLicit()) { if (!await confirmar('Há alterações neste formulário que ainda não foram salvas.\nFechar mesmo assim?', true)) return; }
-    else if (alvo && !await podeDescartarJanela(alvo)) return;
-    fecharModal();
-  };
-  useJanelaDialogo(containerRef, { ativo: !minimized, aoPedirFechar: () => pedirParaFechar() });
+  usePorGravar('Dados da licitação', () => retratoDoForm(formEdit) !== formSalvoRef.current, salvandoForm);
+  const pedirParaFechar = async () => { if (await podeSairSemGravar()) fecharModal(); };
+  useJanelaDialogo(containerRef, { ativo: !minimized, aoPedirFechar: pedirParaFechar });
 
   // ── Áreas livres ──────────────────────────────────────────────────────────
   // Vindo da lista, a licitação chega sem areas_livres (pesado) — busca aqui.
@@ -922,6 +933,9 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   const [editandoDocId, setEditandoDocId] = useState<string|null>(null);
   const [editandoDocTexto, setEditandoDocTexto] = useState('');
   const novoAnexoRef = useRef<HTMLInputElement>(null);
+  usePorGravar('Nova atualização do andamento', temTextoRico(novoText) || novoAnexoFiles.length > 0, salvandoAndamento);
+  const edicaoAberta = editandoDocId ? andDocs.find(x => x.id === editandoDocId) : null;
+  usePorGravar('Edição de uma atualização do andamento', !!editandoDocId && !mesmoTextoRico(editandoDocTexto, edicaoAberta?.conteudo));
   // Recolhido por padrão, mesmo padrão hide/show de CONTATOS DO PROCESSO —
   // histórico é consulta ocasional, não precisa ocupar espaço sempre.
   const [historicoExpandido, setHistoricoExpandido] = useState(false);
@@ -938,6 +952,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   const [salvandoDoc, setSalvandoDoc] = useState(false);
   const [uploadDesc, setUploadDesc] = useState('');
   const uploadRef = useRef<HTMLInputElement>(null);
+  usePorGravar('Arquivo ou legenda ainda não adicionado', uploadFiles.length > 0 || !!uploadDesc.trim(), salvandoDoc);
 
   // ── Abas destacadas (alteração desde a última vez que o usuário abriu a aba)
   const [abaAlteracoes, setAbaAlteracoes] = useState<Record<string,string>>({}); // categoria -> última alteração
@@ -950,6 +965,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   const [pedidoEmitido, setPedidoEmitido] = useState<string|null>(null);
   const [salvando, setSalvando] = useState(false);
   const [obsEncerramento, setObsEncerramento] = useState('');
+  usePorGravar(OBS_DO_STATUS, temTextoRico(obsEncerramento));
   const [confirmStatus, setConfirmStatus] = useState<string|null>(null);
   // parceiros da licitação (22/10/2026): lista, erro de leitura e o vencedor escolhido na janela "Mover para Vencida"
   const [parceiros, setParceiros] = useState<Livre[]>([]);
@@ -1154,7 +1170,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
     // modal e nunca é resincronizada, então incluir esses campos aqui sobrescreveria
     // qualquer alteração feita por esses outros caminhos com o valor antigo do mount.
     // as datas de Esclarecimentos e de Análise Técnica saíram da tela (22/10/2026): ficam FORA do que se grava, para o salvamento não regravar (nem converter de fuso) o valor antigo
-    const { _cliente_id, _cliente_obj, historico, status, criado_em, criado_por, id, areas_livres, marcadores, data_limite_esclarecimentos: _esc, data_limite_analise_tecnica: _ana, ...editaveis } = formEdit;
+    const { _cliente_id, _cliente_obj, historico, status, criado_em, criado_por, id, areas_livres, marcadores, obs_encerramento: _obs, data_limite_esclarecimentos: _esc, data_limite_analise_tecnica: _ana, ...editaveis } = formEdit;   // a observação do status grava com ele (mudarStatus)
     const novoRow = {
       ...editaveis,
       data_limite_proposta:        inputBRParaUtc(editaveis.data_limite_proposta),
@@ -1165,13 +1181,17 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
         .map(k => [k, editaveis[k] === '' || editaveis[k] == null ? null : Number(editaveis[k])])),
       atualizado_em: agora,
     } as Livre;
-    if (herdadoTravado) for (const k of ['faturamento_empresa', 'fluxo_entrega', 'prazo_entrega', 'destino_cidade', 'destino_uf', 'destino_cep']) delete novoRow[k];   // L2: quem manda é o instrumento
+    const doInstrumento = herdadoTravado ? ['faturamento_empresa', 'fluxo_entrega', 'prazo_entrega', 'destino_cidade', 'destino_uf', 'destino_cep'] : [];
+    for (const k of doInstrumento) delete novoRow[k];   // L2: quem manda é o instrumento
     const msgErroSalvar = erroDaGravacao(await supabase.from('licitacoes').update(novoRow as any).eq('id', licit.id).select('id')); // any-ok: objeto montado em tempo de execução (só as colunas editáveis)
     if (msgErroSalvar) { alert('Erro ao salvar: ' + msgErroSalvar); }
     else {
       logChange({ module: 'licitacoes', entityType: 'licitacoes', entityId: licit.id, changeType: 'UPDATE',
         oldRow: licit, newRow: { ...licit, ...novoRow }, user: currentUser });
-      formSalvoRef.current = retratoDoForm(formEdit);   // o que está na tela agora é o que foi gravado
+      // o que está na tela agora é o que foi gravado; o que é do instrumento não se grava aqui, então volta ao que está no banco
+      const doBanco = Object.fromEntries(doInstrumento.map(k => [k, (licitProp as Record<string, unknown>)[k]]));
+      if (doInstrumento.length) setFormEdit(f => ({ ...f, ...doBanco }));   // só esses campos: o que se digitou enquanto gravava continua, e continua por salvar
+      formSalvoRef.current = retratoDoForm({ ...formEdit, ...doBanco });
       mostrarAviso('Alterações salvas.', 'ok');
       onRefresh();
     }
@@ -1272,7 +1292,8 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   const excluirAndamentoDoc = async (id: string, tabela: 'licitacao_documentos'|'licitacao_anexos') => {
     if (!podeExcluirAnexos) { alert('Você não tem permissão para excluir arquivos.'); return; }
     if (!await confirmar('Remover este registro?')) return;
-    await umaVez('exclusao-' + id, () => excluirComUndo(tabela, id, currentUser?.nome || currentUser?.email, 'Registro de andamento'))();
+    const excluiu = await umaVez('exclusao-' + id, () => excluirComUndo(tabela, id, currentUser?.nome || currentUser?.email, 'Registro de andamento'))();
+    if (excluiu && id === editandoDocId) { setEditandoDocId(null); setEditandoDocTexto(''); }   // era a que estava em edição: não há mais o que salvar
     fetchAndamento();
   };
 
@@ -1292,8 +1313,8 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
           url: null, conteudo: uploadDesc.trim(),
           criado_por: currentUser?.email, criado_por_nome: autor, criado_em: agora,
         }]).select('id').single();
-        if (error) alert('Erro: ' + error.message);
-        else logChange({ module: 'licitacoes', entityType: 'licitacoes', entityId: licit.id, changeType: 'UPDATE',
+        if (error) { alert('Erro: ' + error.message); return; }   // o texto fica na caixa
+        logChange({ module: 'licitacoes', entityType: 'licitacoes', entityId: licit.id, changeType: 'UPDATE',
           oldRow: { [tabDir]: null }, newRow: { [tabDir]: (uploadDesc.slice(0,80) || 'Documento') }, user: currentUser,
           formatters: { [tabDir]: (v: string) => v ? `📎 ${v}` : '—' }, metadata: { ref_id: novoDoc?.id } });
       } else {
@@ -1341,6 +1362,8 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
     if (exigeVencedor && !vencedorSel) { alert('Escolha o parceiro vencedor (ou "Venda direta") antes de confirmar.'); return; }
     // 26/10/2026: sem o contato do cliente a licitação não muda de etapa — menos para Perdida e Descartada, que encerram sem negócio
     if (!STATUS_QUE_NAO_PEDEM_CONTATO.includes(novoStatus) && !await exigirContatoDaLicitacao(`mudar o status para "${novoStatus}"`)) return;
+    // menos na Vencida, mudar o status fecha a janela: o que falta salvar iria junto, sem aviso
+    if (novoStatus !== 'Vencida' && !await podeSairSemGravar({ menos: OBS_DO_STATUS, motivo: 'Mudar o status fecha esta janela.' })) return;
     setSalvando(true);
     const agora = new Date().toISOString();
     const nomeVencedor = exigeVencedor ? (vencedorSel === 'direta' ? 'venda direta (sem parceiro)' : parceiros.find((p) => p.id === vencedorSel)?.nome || '') : '';
@@ -1436,6 +1459,10 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   // Decidido com o usuário: botão manual (não nasce sozinha); o PV é digitado na própria Nova OP (a licitação não tem campo de PV); a OP grava `licitacao_id`.
   // Daí saem a lista das OPs que esta licitação já gerou e o aviso antes de lançar uma segunda (como o "Lançar outra OP" do Comercial).
   const [novaOpAberta, setNovaOpAberta] = useState(false);
+  // as duas janelas abrem dentro desta: o Voltar do navegador as fechava junto, sem perguntar
+  const [opCriada, setOpCriada] = useState(false);   // criada a OP, a janela dela ainda fica aberta para os anexos
+  usePorGravar('A OP que está sendo lançada', novaOpAberta && !opCriada);
+  usePorGravar('O pedido de compra que está sendo feito', modalCompraAberto && !pedidoEmitido);
   const [opsDaLicit, setOpsDaLicit] = useState<string[]>([]);
   const lerOpsDaLicit = async (): Promise<string[] | null> => {
     const [a, b] = await Promise.all([
@@ -1530,8 +1557,8 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   };
 
   // ── Minimizado ────────────────────────────────────────────────────────────
-  if (minimized) {
-    return (
+  // 27/12/2026: a janela continua montada por baixo e só sai da vista; antes o que estava digitado nas partes de dentro (contato, parceiro, análise, legenda) se perdia ao minimizar
+  const barraMinimizada = minimized && (
       <div className="acn-lic-min acn-vn">
         <div className="acn-lic-min-txt">
           <span className="acn-lic-min-st">{s}</span>
@@ -1540,17 +1567,18 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
         </div>
         <div className="acn-lic-min-acoes">
           <Botao pequeno variante="primario" icone={mdiChevronUp} onClick={() => setMinimized(false)}>Restaurar</Botao>
-          <Botao pequeno variante="discreto" icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={async () => { if (temMudancaNaLicit() && !await confirmar('Há alterações neste formulário que ainda não foram salvas.\nFechar mesmo assim?', true)) return; onClose(); }} />
+          <Botao pequeno variante="discreto" icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={pedirParaFechar} />
         </div>
       </div>
-    );
-  }
+  );
 
   // ── Renderização principal ────────────────────────────────────────────────
-  return (
-    <div className="modal-overlay acn-vn acn-lic-overlay acn-lic-ov-card">
+  return (<>
+    {barraMinimizada}
+    <JanelaPorGravar tela="licitacoes" tipo="licitacao" id={licit.id} restaurar={() => setMinimized(false)} />
+    <div className={minimized ? undefined : 'modal-overlay acn-vn acn-lic-overlay acn-lic-ov-card'} hidden={minimized}>
       <div ref={containerRef} className={'acn-lic-cont' + (isDragging ? ' arrastando' : '')}
-        role="dialog" aria-modal="true" aria-label={'Licitação ' + (licit.numero || licit.nome_projeto || '')} tabIndex={-1}>
+        role={minimized ? undefined : 'dialog'} aria-modal={!minimized || undefined} aria-label={'Licitação ' + (licit.numero || licit.nome_projeto || '')} tabIndex={-1}>
 
         {/* ══ PAINEL ESQUERDO: Formulário ══ */}
         <div className="acn-lic-esq" style={estSplit.esquerda}>
@@ -1567,7 +1595,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
               <SeletorModoSplit modo={modoSplit} onModo={setModoSplit} estreita={janelaEstreita} />
               <Botao variante="discreto" pequeno icone={mdiLink} title="Copiar o link desta licitação para colar numa mensagem ou e-mail" aria-label="Copiar o link desta licitação" onClick={() => copiarLinkDoRegistroComAviso('licitacoes', 'licitacao', licit.id, 'da licitação')} />
               <Botao variante="discreto" pequeno icone={mdiWindowMinimize} title="Minimizar" aria-label="Minimizar" onClick={() => setMinimized(true)} />
-              <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={e => { void pedirParaFechar(e.currentTarget); }} />
+              <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={pedirParaFechar} />
             </div>
           </div>
 
@@ -1647,7 +1675,10 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                   )}
                 {herdadoTravado && <p className="acn-ajuda">A empresa, o prazo e o fluxo de entrega passam a valer pela ata ou contrato: aqui ficam só para consulta.</p>}
                 {aoCadastrarInstrumento && (ehVencida || s === 'Finalizada') && instrumentosLidos && (
-                  <Botao pequeno icone={mdiFileDocumentPlusOutline} onClick={aoCadastrarInstrumento}>Cadastrar ata ou contrato</Botao>
+                  <Botao pequeno icone={mdiFileDocumentPlusOutline} onClick={() => {
+                    if (retratoDoForm(formEdit) !== formSalvoRef.current) { mostrarAviso('Salve as alterações antes de cadastrar a ata ou o contrato\nO cadastro parte do que está salvo na licitação (empresa, prazo e fluxo de entrega).', 'atencao'); return; }
+                    aoCadastrarInstrumento();
+                  }}>Cadastrar ata ou contrato</Botao>
                 )}
               </div>
             )}
@@ -1878,8 +1909,8 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
 
             {novaOpAberta && (
               <NovaOpOsModal isOpen currentUser={currentUser}
-                onClose={() => setNovaOpAberta(false)}
-                onSaved={(op: Opl) => aoLancarOp(op)} />
+                onClose={() => { setNovaOpAberta(false); setOpCriada(false); }}
+                onSaved={(op: Opl) => { setOpCriada(true); void aoLancarOp(op); }} />
             )}
 
             {showAcoesVencida && (
@@ -1896,10 +1927,13 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                   Lançar OP
                 </Botao>
                 {opsLancadas}
-                <Botao icone={mdiPackageVariantClosed} className="acn-botao-cheio" onClick={() => { setTabDir('entregas'); if (modoSplit === 'esquerda') setModoSplit(janelaEstreita ? 'direita' : 'dividido'); }}>
+                <Botao icone={mdiPackageVariantClosed} className="acn-botao-cheio" onClick={async () => { if (tabDir !== 'entregas' && !await podeSairSemGravar({ aba: true })) return; setTabDir('entregas'); if (modoSplit === 'esquerda') setModoSplit(janelaEstreita ? 'direita' : 'dividido'); }}>
                   Contrato e Entregas — registrar pedidos e gerar OPs
                 </Botao>
-                <Botao className="acn-botao-cheio" onClick={e => { void pedirParaFechar(e.currentTarget); }}>
+                <Botao data-acn-salvar icone={mdiContentSaveOutline} className="acn-botao-cheio" onClick={salvarForm} disabled={salvandoForm}>
+                  {salvandoForm ? 'Salvando...' : 'Salvar Alterações'}
+                </Botao>
+                <Botao className="acn-botao-cheio" onClick={pedirParaFechar}>
                   Fechar
                 </Botao>
               </div>
@@ -1998,7 +2032,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
 
           {/* Tab bar — quebra em linhas em vez de rolar horizontalmente, pra caber tudo na tela */}
           <div className="acn-lic-abas-barra">
-            <Abas className="acn-lic-abas" ativa={tabDir} onChange={(k) => { setTabDir(k); marcarAbaLida(k); }}
+            <Abas className="acn-lic-abas" ativa={tabDir} onChange={async k => { if (k !== tabDir && !await podeSairSemGravar({ aba: true })) return; setTabDir(k); marcarAbaLida(k); }}
               itens={(ehVencida ? [...TABS_DIREITO, { key:'entregas', label:'📦 Contrato e Entregas' }] : TABS_DIREITO).map(t => {
                 const destacada = tabDir !== t.key && (isAbaDestacada(t.key) || camposNaoLidos.has(t.key));
                 return { id: t.key, rotulo: <>{t.label}{destacada && <i className="acn-lic-aba-ponto" />}</>, classe: destacada ? 'destacada' : '' };
@@ -2009,7 +2043,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                 <SeletorModoSplit modo={modoSplit} onModo={setModoSplit} estreita={janelaEstreita} />
                 <Botao variante="discreto" pequeno icone={mdiLink} title="Copiar o link desta licitação para colar numa mensagem ou e-mail" aria-label="Copiar o link desta licitação" onClick={() => copiarLinkDoRegistroComAviso('licitacoes', 'licitacao', licit.id, 'da licitação')} />
                 <Botao variante="discreto" pequeno icone={mdiWindowMinimize} title="Minimizar" aria-label="Minimizar" onClick={() => setMinimized(true)} />
-                <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={e => { void pedirParaFechar(e.currentTarget); }} />
+                <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={pedirParaFechar} />
               </div>
             )}
           </div>
@@ -2039,13 +2073,13 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
             {/* ── CONTRATO E ENTREGAS (só Vencida) ── usa o fluxo/prazo do formulário,
                 que é o valor atual; `licit` é a cópia da abertura */}
             {tabDir === 'entregas' && ehVencida && (
-              <ContratoEntregas currentUser={currentUser}
-                licit={{ ...licit, fluxo_entrega: formEdit.fluxo_entrega, prazo_entrega: formEdit.prazo_entrega }} />
+              <DentroDaAba><ContratoEntregas currentUser={currentUser}
+                licit={{ ...licit, fluxo_entrega: formEdit.fluxo_entrega, prazo_entrega: formEdit.prazo_entrega }} /></DentroDaAba>
             )}
 
             {/* ── ARQUIVOS DE LICITAÇÃO — sub-quadros por categoria fixa ── */}
             {tabDir === 'processo' && (
-              <div className="acn-lic-processo">
+              <div className="acn-lic-processo"><DentroDaAba>
                 {SUBQUADROS_ARQUIVOS.map((linha, i) => (
                   <div key={i} className="acn-lic-processo-linha">
                     {linha.map(sq => (
@@ -2057,7 +2091,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                     ))}
                   </div>
                 ))}
-              </div>
+              </DentroDaAba></div>
             )}
 
             {/* ── ABAS DE DOCUMENTOS (demais abas — Docs Enviados, Fase Contrato, Atestados) ── */}
@@ -2137,7 +2171,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
         />
       )}
     </div>
-  );
+  </>);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

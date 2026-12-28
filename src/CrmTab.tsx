@@ -4,7 +4,7 @@ import { baseOplDe } from './BaseDoLote';
 import { gravarOPSeNaEtapa } from './GravarSeNaEtapa';
 import { bancoCrm as supabase } from './banco';
 import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
-import { hidratarImagens } from './ImagensDeTexto';   // 26/11/2026 (plano do bucket privado, B4b)
+import { hidratarImagens, limparParaGravar } from './ImagensDeTexto';   // 26/11/2026 (plano do bucket privado, B4b)
 import { ColaboradorSelect } from './ColaboradorSelect';
 import { DEPTOS } from './RhDepartamentos';
 import { ClienteAutocomplete } from './ClienteUtils';
@@ -75,6 +75,7 @@ import { cardsEmRisco } from './DataPrometida';
 import { ehChaveDaFila, ehEscolhaDeQuem } from './FilaDeOps';   // Onda 5: a lista vira fila
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { explicarErroDoBanco } from './ErroDoBanco';
+import { podeSairSemGravar, porGravar, temTextoRico } from './PorGravar';
 import { useRegistroNoEndereco, lerPorCodigo, consumirDicaDeAbertura } from './RegistroNoEndereco';   // 26/11/2026 (Fase 3 do plano de endereços): o card aberto tem endereço próprio
 import { desdeQuandoEmLote, desdeQuandoDaLista, COLUNAS_MARCOS_OP } from './EtapasOp';
 import { indicePendencias, travaConclusaoProducao } from './OpPendencias';
@@ -425,6 +426,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [salvandoAndamento, setSalvandoAndamento] = useState(false);
   const [motivoTexto, setMotivoTexto]       = useState('');
   const [formOp, setFormOp]                 = useState({ ...VAZIO_OP });
+  const [formNova, setFormNova]             = useState({ ...VAZIO_OP });   // a janela "Nova venda direta" tem o seu: com um card minimizado, ela escrevia por cima do dele
   const [formVenda, setFormVenda]           = useState({ ...VAZIO_VENDA });
   const [salvando, setSalvando]             = useState(false);
   const [filtFat, setFiltFat]               = useState<'todos'|'pendente'|'faturado'>('todos');
@@ -468,7 +470,6 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   // ── modal ABRIR (split-screen CRM) ──
   const [modalAbrir, setModalAbrir]         = useState<CardCrm | null>(null);
-  const mudancaNaoSalvaRef = useRef(false);   // o card minimizado tinha mudança por salvar?
   const corpoCardNovoRef = useRef<HTMLSpanElement>(null);
   const [abrirTabDir, setAbrirTabDir]       = useState<string>('andamento');
   // Formação de Preços do card continua montada (escondida) depois de aberta —
@@ -482,9 +483,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [abrirNovoText, setAbrirNovoText]   = useState('');
   const [abrirUploadFile, setAbrirUploadFile] = useState<File|null>(null);
   const [abrirUploadDesc, setAbrirUploadDesc] = useState('');
-  const [abrirSalvandoDoc, setAbrirSalvandoDoc] = useState(false);
+  const [abrirSalvandoDoc, setAbrirSalvandoDoc] = useState<'' | 'andamento' | 'doc'>('');   // qual das duas gravações está em curso
+  const [salvandoCard, setSalvandoCard] = useState(false);   // a do formulário do card (`salvando` é o das outras janelas da tela)
   const abrirUploadRef = useRef<HTMLInputElement>(null);
   const abrirNotaRef  = useRef<HTMLDivElement>(null);
+  const abrirNotaSalvaRef = useRef<string | null>(null), leituraDaNota = useRef(0);   // a nota como está gravada (nula = ainda não lida); a última leitura pedida
   const abrirNotaImgRef = useRef<HTMLInputElement>(null);
   const [abrirNotaSalvando, setAbrirNotaSalvando] = useState(false);
   // ── resize + minimize do modal Abrir ──
@@ -521,21 +524,41 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ── auditoria/colaboração (POC — infraestrutura global, ver AuditSystem.tsx) ──
   const { camposNaoLidos, naoLidos } = useUnreadChanges('crm_oportunidades', modalAbrir?.id, currentUser);
   const marcarComoLido = useMarkAsRead('crm_oportunidades', modalAbrir?.id, currentUser);
+  const cardAbertoRef = useRef<CardCrm | null>(null);
+  cardAbertoRef.current = modalAbrir;
   // 27/12/2026: o ✕ e o Cancelar do card novo perguntam antes de jogar fora o que foi digitado
   const fecharCardNovo = async () => { if (await podeDescartarJanela(corpoCardNovoRef.current)) setModalOp(null); };
-
+  // o que foi digitado nas abas e não foi gravado não passa de um card para o outro
+  const limparOEscrito = () => { setAbrirNovoText(''); setAbrirUploadDesc(''); setAbrirUploadFile(null); setEditandoAndId(null); setEditandoAndTexto(''); };
   const fecharModalAbrir = () => {
     marcarComoLido();
     if (modalAbrir?.id) marcarCardLidoLocal(modalAbrir.id); // some o destaque do card na hora, sem esperar reload
-    setModalAbrir(null); setAbrirMinimized(false);
+    setModalAbrir(null); setAbrirMinimized(false); limparOEscrito(); cardAbertoRef.current = null;
+  };
+  // 27/12/2026 (pedido do Matheus): o ✕ e o Fechar perguntam antes de perder o que não foi salvo (PorGravar.tsx)
+  const pedirParaFechar = async () => { if (await podeSairSemGravar()) fecharModalAbrir(); };
+  /** O card minimizado volta como estava; sem nada por salvar, com os dados de agora, lidos do banco (ele pode ter mudado de etapa, e a linha do quadro pode ser de horas atrás). */
+  const restaurarCard = async (id: string) => {
+    setAbrirMinimized(false);
+    if (porGravar().length) return;
+    const { data } = await supabase.from('crm_oportunidades').select('*').eq('id', id).maybeSingle();
+    if (data && cardAbertoRef.current?.id === id && !porGravar().length) { setFormOp(formOpFromOp(data)); setModalAbrir(data); }
+  };
+  const mostrarCard = (op: CardCrm, aba = 'andamento') => { setFormOp(formOpFromOp(op)); setModalAbrir(op); setAbrirTabDir(aba); limparOEscrito(); setAbrirMinimized(false); };
+  const abrirCard = async (op: CardCrm) => {
+    const aberto = cardAbertoRef.current;
+    if (aberto?.id === op.id) return restaurarCard(op.id);   // já está aberto, minimizado
+    if (!aberto || await podeSairSemGravar()) mostrarCard(op);
   };
 
   // ─────────────────────────────────────────────────────────────────────────
   // CARGA
   // ─────────────────────────────────────────────────────────────────────────
   const [analisePorOrigem, setAnalisePorOrigem] = useState<Record<string, { total: number; feitos: number }>>({});
+  const jaCarregou = useRef(false);
   const load = useCallback(async (silent=false) => {
-    if (!silent) setLoading(true);
+    // só na primeira carga: o "Carregando CRM..." tira a tela inteira, e com ela a janela do card (aberta ou minimizada) e o que se escreveu nela
+    if (!silent && !jaCarregou.current && !cardAbertoRef.current) setLoading(true);
     const [r1, r2, r3, r4, r5] = await Promise.all([
       supabase.from('crm_estagios_funil').select('*').order('ordem'),
       supabase.from('crm_oportunidades').select('*').order('posicao', { ascending: true }).order('criado_em', { ascending: false }),
@@ -547,7 +570,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // já estava na tela fica, e a faixa diz o motivo.
     const falhou = [r1, r2, r3, r4, r5].find(r => r.error);
     if (falhou) { setErroCarga(explicarErroDoBanco(falhou.error)); if (!silent) setLoading(false); return; }
-    setErroCarga('');
+    setErroCarga(''); jaCarregou.current = true;
     setEstagios(r1.data || []);
     setOps(r2.data || []);
     // o selo "Análise x/y" dos cartões: uma consulta para o quadro inteiro (antes era uma por cartão e derrubou o banco em 28/10/2026); leitura que falha mantém o que já estava
@@ -624,11 +647,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     tela: 'crm', tipo: 'card', rotulo: 'o card',
     aberto: modalAbrir?.id ? String(modalAbrir.id) : null,
     ler: (chave) => lerPorCodigo(supabase.from('crm_oportunidades').select('*').eq('id', chave).maybeSingle()),
-    mostrar: (op) => {
-      setFormOp(formOpFromOp(op)); setModalAbrir(op);
-      setAbrirTabDir(consumirDicaDeAbertura('crm', 'card', op.id) || 'andamento');
-      setAbrirNovoText(''); setAbrirMinimized(false);
-    },
+    mostrar: (op) => mostrarCard(op, consumirDicaDeAbertura('crm', 'card', op.id) || 'andamento'),
     fechar: fecharModalAbrir,
   });
 
@@ -649,7 +668,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       window.__acnDeepLink = null;
       supabase.from('crm_oportunidades').select('*').eq('id', pend.contextoId).maybeSingle()
         .then(({ data: op }) => {
-          if (op) { setFormOp(formOpFromOp(op)); setModalAbrir(op); setAbrirTabDir('andamento'); setAbrirNovoText(''); }
+          if (op) void abrirCard(op);
         });
     };
     tentarAbrir();
@@ -662,7 +681,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (modalOp?.cliente_id) {
       supabase.from('clientes').select('id,nome').eq('id', modalOp.cliente_id).single()
         .then(({ data }) => {
-          if (data) setFormOp((f) => ({ ...f, _cliente_nome: data.nome }));
+          if (data) setFormNova((f) => ({ ...f, _cliente_nome: data.nome }));
         });
     }
   }, [modalOp]);
@@ -728,7 +747,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
     if (porta === 'contato') {
       mostrarAviso(mensagemContatoDoCard(contato, true) + '\nO card foi aberto para você preencher.', 'atencao');
-      setFormOp(formOpFromOp(op)); setModalAbrir(op); setAbrirTabDir('andamento'); setAbrirNovoText('');
+      void abrirCard(op);
       return;
     }
     if (porta === 'enviado') {
@@ -827,22 +846,28 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // grava o texto novo + editado_em/editado_por, sem mexer na data de criação, e confere o erro (a tela só volta ao normal se gravou).
   const [editandoAndId, setEditandoAndId] = useState<string | null>(null);
   const [editandoAndTexto, setEditandoAndTexto] = useState('');
+  // a janela "Atualizar andamento" do quadro tem a edição dela: com um card minimizado, uma apagava a outra
+  const [edicaoDoQuadro, setEdicaoDoQuadro] = useState<{ id: string; texto: string } | null>(null);
   const salvarEdicaoAndCrm = umaVez('edicao-andamento-crm', async () => {
-    if (!editandoAndId || !editandoAndTexto.trim()) return;
-    const id = editandoAndId, texto = editandoAndTexto.trim();
-    const opId = modalAndamento?.id || modalAbrir?.id;
+    if (editandoAndId && modalAbrir && await gravarEdicaoAnd(modalAbrir, editandoAndId, editandoAndTexto.trim())) { setEditandoAndId(null); setEditandoAndTexto(''); }
+  });
+  const salvarEdicaoDoQuadro = umaVez('edicao-andamento-crm', async () => {
+    if (edicaoDoQuadro && modalAndamento && await gravarEdicaoAnd(modalAndamento, edicaoDoQuadro.id, edicaoDoQuadro.texto.trim())) setEdicaoDoQuadro(null);
+  });
+  const gravarEdicaoAnd = async (card: CardCrm, id: string, texto: string): Promise<boolean> => {
+    if (!texto) return false;
     const { error } = await supabase.from('crm_historico')
       .update({ texto, editado_em: new Date().toISOString(), editado_por: currentUser?.nome || currentUser?.email || 'Usuário' }).eq('id', id);
-    if (error) { mostrarAviso(`Não foi possível salvar a edição\n${explicarErroDoBanco(error)}`, 'erro'); return; }
+    if (error) { mostrarAviso(`Não foi possível salvar a edição\n${explicarErroDoBanco(error)}`, 'erro'); return false; }
     await salvarMencoes({
       texto, mencionanteId: String(currentUser?.id || ''), mencionanteNome: currentUser?.nome || 'Sistema',
-      contexto: 'crm', contextoId: String(opId), contextoDescricao: `CRM: ${(modalAndamento || modalAbrir)?.titulo || '—'}`,
+      contexto: 'crm', contextoId: String(card.id), contextoDescricao: `CRM: ${card.titulo || '—'}`,
       campo: 'andamento_crm', abaDestino: 'crm',
     });
-    setEditandoAndId(null); setEditandoAndTexto('');
     if (modalAndamento) await lerAndamentoCrm(modalAndamento.id);
     if (modalAbrir) await fetchAbrirTabContent(modalAbrir, 'andamento');
-  });
+    return true;
+  };
 
   // Onda 7.1: quem anota no card mexeu nele (sai de "Parados"). Vale para o andamento pelas duas janelas e para a nota do pedido de compra
   const anotarMovimento = async (cardId: string) => {
@@ -917,45 +942,45 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const inteiroOuNull = (v: unknown) => { const d = String(v ?? '').replace(/\D/g, ''); return d === '' ? null : Number(d.slice(0, 5)); };
 
   const salvarOportunidade = umaVez('salvar-oportunidade', async () => {
-    if (!formOp.titulo?.trim()) return;
+    if (!formNova.titulo?.trim()) return;
     // 26/10/2026: contato do cliente obrigatório (nome e telefone ou e-mail), no card novo e na edição (card perdido ou desistido salva sem)
-    const estDestinoNovo = getEst(formOp.estagio_id);
+    const estDestinoNovo = getEst(formNova.estagio_id);
     if (!isPerdido(estDestinoNovo) && !isDesistencia(estDestinoNovo)) {
-      const contato = conferirContatoDoCard(formOp);
+      const contato = conferirContatoDoCard(formNova);
       if (!contato.ok) { alert(mensagemContatoDoCard(contato)); return; }
     }
     setSalvando(true);
     const p: Database['public']['Tables']['crm_oportunidades']['Insert'] = {
       funil,
-      carros_previstos:  inteiroOuNull(formOp.carros_previstos),
-      titulo:            formOp.titulo?.trim() || null,
-      tipo_licitacao:    formOp.tipo_licitacao  || 'ordinaria',
-      numero_edital:     limpar(formOp.numero_edital),
-      orgao:             limpar(formOp.orgao),
-      data_sessao:       limpar(formOp.data_sessao),
-      hora_sessao:       limpar(formOp.hora_sessao) || null,
-      sub_status:        formOp.sub_status || 'andamento',
-      empresa_vencedora: limpar(formOp.empresa_vencedora) || null,
-      data_validade_ata: limpar(formOp.data_validade_ata),
-      data_prev_fechamento: limpar(formOp.data_prev_fechamento),
-      valor_registrado:  formOp.valor_registrado
-        ? numeroOuNulo(formOp.valor_registrado)
+      carros_previstos:  inteiroOuNull(formNova.carros_previstos),
+      titulo:            formNova.titulo?.trim() || null,
+      tipo_licitacao:    formNova.tipo_licitacao  || 'ordinaria',
+      numero_edital:     limpar(formNova.numero_edital),
+      orgao:             limpar(formNova.orgao),
+      data_sessao:       limpar(formNova.data_sessao),
+      hora_sessao:       limpar(formNova.hora_sessao) || null,
+      sub_status:        formNova.sub_status || 'andamento',
+      empresa_vencedora: limpar(formNova.empresa_vencedora) || null,
+      data_validade_ata: limpar(formNova.data_validade_ata),
+      data_prev_fechamento: limpar(formNova.data_prev_fechamento),
+      valor_registrado:  formNova.valor_registrado
+        ? numeroOuNulo(formNova.valor_registrado)
         : null,
-      valor_acn:         formOp.valor_acn
-        ? numeroOuNulo(formOp.valor_acn)
+      valor_acn:         formNova.valor_acn
+        ? numeroOuNulo(formNova.valor_acn)
         : null,
-      faturamento_empresa: formOp.faturamento_empresa || 'ACN',
-      cliente_id:        limpar(formOp.cliente_id),
-      estagio_id:        limpar(formOp.estagio_id),
-      responsavel_id:    limpar(formOp.responsavel_id),
-      responsavel_nome:  limpar(formOp.responsavel_nome),
-      motivo_perda:      limpar(arrumarMotivo(formOp.motivo_perda)),
-      nome_contato:      limpar(formOp.nome_contato),
-      contato:           limpar(formOp.contato),
-      contato_email:     limpar(formOp.contato_email),
-      prox_contato:      limpar(formOp.prox_contato) || null,
-      hora_prox_contato: limpar(formOp.hora_prox_contato) || null,
-      participantes:     Array.isArray(formOp.participantes) ? formOp.participantes : [],
+      faturamento_empresa: formNova.faturamento_empresa || 'ACN',
+      cliente_id:        limpar(formNova.cliente_id),
+      estagio_id:        limpar(formNova.estagio_id),
+      responsavel_id:    limpar(formNova.responsavel_id),
+      responsavel_nome:  limpar(formNova.responsavel_nome),
+      motivo_perda:      limpar(arrumarMotivo(formNova.motivo_perda)),
+      nome_contato:      limpar(formNova.nome_contato),
+      contato:           limpar(formNova.contato),
+      contato_email:     limpar(formNova.contato_email),
+      prox_contato:      limpar(formNova.prox_contato) || null,
+      hora_prox_contato: limpar(formNova.hora_prox_contato) || null,
+      participantes:     Array.isArray(formNova.participantes) ? formNova.participantes : [],
     };
     if (!p.estagio_id) {
       const first = estagiosFunil.find(e => !isGanho(e) && !isPerdido(e));
@@ -968,7 +993,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       if (primeira) { portaDepois = p.estagio_id; p.estagio_id = primeira.id; }
     }
     // a cópia leva também o que esta janela não mostra (CopiarCard.ts); o que está nela vale por cima
-    if (!modalOp?.id && formOp._extras) Object.assign(p, { ...formOp._extras, ...p });
+    if (!modalOp?.id && formNova._extras) Object.assign(p, { ...formNova._extras, ...p });
     let saveError = null;
     let idSalvo: string | null = modalOp?.id || null;
     if (modalOp?.id) {
@@ -986,13 +1011,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       alert('Erro ao salvar: ' + (explicarErroDoBanco(saveError)));
       return;
     }
-    if (idSalvo) await avisarParticipantesDoCard(idSalvo, modalOp, formOp, p.titulo);
+    if (idSalvo) await avisarParticipantesDoCard(idSalvo, modalOp, formNova, p.titulo);
     setModalOp(null);
     await load();
     if (portaDepois && idSalvo) {
       const { data: novo, error: erroNovo } = await supabase.from('crm_oportunidades').select('*').eq('id', idSalvo).maybeSingle();
       if (erroNovo || !novo) { mostrarAviso(`O card foi criado, mas não deu para abrir a etapa escolhida\n${erroNovo ? explicarErroDoBanco(erroNovo) : 'card não encontrado'}. Arraste-o para lá.`, 'atencao'); return; }
-      await passarPelasPortas(novo as unknown as CardCrm, portaDepois, (formOp.empresa_vencedora || undefined) as 'ACN'|'DETECH'|undefined);
+      await passarPelasPortas(novo as unknown as CardCrm, portaDepois, (formNova.empresa_vencedora || undefined) as 'ACN'|'DETECH'|undefined);
     }
   });
 
@@ -1011,11 +1036,12 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   }, [modalAbrir?.id]);
 
   useEffect(() => {
-    if (!modalAbrir) return;
+    if (!modalAbrir || loading) return;   // com o "Carregando CRM..." na tela (link, F5) a janela ainda não existe: a nota lida ali se perdia, o editor ficava em branco e salvar apagava a que existia
     fetchAbrirTabContent(modalAbrir, abrirTabDir);
+    abrirNotaSalvaRef.current = null;
     // pequeno delay para o DOM do contenteditable estar montado
     setTimeout(() => carregarNotaLivre(modalAbrir, abrirTabDir), 100);
-  }, [modalAbrir?.id, abrirTabDir]);
+  }, [modalAbrir?.id, abrirTabDir, loading]);
 
   // Registra "últimas visualizadas" — upsert, dispara uma vez por abertura
   // (não por troca de aba dentro do mesmo processo já aberto).
@@ -1664,7 +1690,12 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   };
   useEffect(() => { contarDevolvidasComercial(); }, []);
 
+  const abaDoCardRef = useRef(abrirTabDir), leituraDaAba = useRef(0);
+  abaDoCardRef.current = abrirTabDir;
   const fetchAbrirTabContent = async (op: CardCrm, tab: string) => {
+    // pedida por algo que terminou depois (um arquivo que subia): se a tela já é outra aba ou outro card, a lista dela não muda
+    if (cardAbertoRef.current?.id !== op.id || abaDoCardRef.current !== tab) return;
+    const vez = ++leituraDaAba.current;
     setAbrirDocs([]);
     setAbrirAndamentoHist([]);
     // 7.62: a leitura que falhava virava "Nenhuma atualização/nenhum documento registrado" — agora a aba mostra o motivo
@@ -1672,6 +1703,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       const { data, error } = await supabase.from('crm_historico')
         .select('*').eq('oportunidade_id', op.id).eq('tipo', 'observacao')
         .order('criado_em', { ascending: false });
+      if (vez !== leituraDaAba.current) return;
       if (error) { setErroAbrir(explicarErroDoBanco(error)); return; }
       setErroAbrir('');
       setAbrirAndamentoHist(data || []);
@@ -1679,6 +1711,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       const { data, error } = await supabase.from('licitacao_documentos')
         .select('*').eq('licitacao_id', op.id).eq('categoria', tab)
         .order('criado_em', { ascending: false });
+      if (vez !== leituraDaAba.current) return;
       if (error) { setErroAbrir(explicarErroDoBanco(error)); return; }
       setErroAbrir('');
       setAbrirDocs(data || []);
@@ -1690,16 +1723,19 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   // ── Nota Livre (editor rico) ──
   const carregarNotaLivre = async (op: CardCrm, tab: string) => {
+    const vez = ++leituraDaNota.current;
     // a mais recente (se por qualquer motivo houver duas linhas, "maybeSingle" sozinho falhava e a nota aparecia vazia)
     const { data, error } = await supabase.from('licitacao_documentos')
       .select('conteudo').eq('licitacao_id', op.id).eq('categoria', 'nota__' + tab).eq('nome', '__nota_livre__')
       .order('criado_em', { ascending: false }).limit(1)
       .maybeSingle();
+    if (vez !== leituraDaNota.current) return;   // resposta atrasada, de outra aba ou outro card
+    const escrito = abrirNotaSalvaRef.current === null ? abrirNotaRef.current?.innerHTML || '' : '';   // o que se escreveu antes de a nota chegar (ou com a leitura falhando) fica, abaixo dela
     // 7.62: a leitura que falhava deixava o editor vazio — e salvar APAGAVA a nota que existia. Agora o editor avisa e o salvar fica travado.
     if (error) { setErroNota(explicarErroDoBanco(error)); return; }
     setErroNota('');
     const html = limparHtml(data?.conteudo || '');
-    if (abrirNotaRef.current) { abrirNotaRef.current.innerHTML = html; hidratarImagens(abrirNotaRef.current); }   // B4b: a nota guarda só a marca da imagem; o endereço assinado entra agora, só para mostrar
+    if (abrirNotaRef.current) { abrirNotaRef.current.innerHTML = html; abrirNotaSalvaRef.current = limparParaGravar(abrirNotaRef.current.innerHTML); if (temTextoRico(escrito)) abrirNotaRef.current.innerHTML += limparHtml(escrito); hidratarImagens(abrirNotaRef.current); }   // B4b: a nota guarda só a marca da imagem; o endereço assinado entra agora, só para mostrar
   };
 
 
@@ -2136,7 +2172,6 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (!data) { mostrarAviso(error ? `Não foi possível abrir a OP\n${explicarErroDoBanco(error)}` : 'Não foi possível abrir a OP\nEla não foi encontrada — pode ter sido excluída. Atualize a tela.', error ? 'erro' : 'atencao'); return; }
     setOplDoCardAberta(data);
   };
-  const abrirCard = (op: CardCrm) => { setFormOp(formOpFromOp(op)); setModalAbrir(op); setAbrirTabDir('andamento'); setAbrirNovoText(''); };
 
   // ─────────────────────────────────────────────────────────────────────────
   // RELATÓRIO POR ESTÁGIO
@@ -2503,7 +2538,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         {painelDasOps?.visoes}
         {podePassarCarteira(currentUser) && <Botao variante="discreto" icone={mdiAccountSwitchOutline} onClick={() => setPassandoCarteira(true)}>Passar cards e OPs</Botao>}
         <Botao variante="secundario" icone={mdiPlus} onClick={() => setModalNovaOpOs({})}>Nova OP / OS</Botao>
-        <Botao variante="primario" icone={mdiPlus} onClick={() => { setFormOp({ ...VAZIO_OP, funil }); setModalOp({}); }}>Nova venda direta</Botao>
+        <Botao variante="primario" icone={mdiPlus} onClick={() => { setFormNova({ ...VAZIO_OP, funil }); setModalOp({}); }}>Nova venda direta</Botao>
       </>}>
         {/* os filtros valem no quadro, no Relatório e nas OPs em aberto */}
         {temFiltros && <div className={'acn-crm-filtros' + (celular && !verFiltrosCel ? ' recolhidos' : '')}>
@@ -2613,7 +2648,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           abrirCard, abrirOpInteira, analisePorOrigem, bandasMarkup, cancelamentos, cardsComOp, cardsFob, cardsNaoLidos, celular, currentUser, devolverAoFunil, dragging,
           dragOver, dragOverItem, entregasCompras, erroCarga, estagiosFunil, etapaCel, funil, getEst, getItensEst, getProgOp, hoje, inteiroOuNull, lancarOpDoCard,
           lerAndamentoCrm, load, markupPorOp, oplsInfoPorCard, oplsPorCard, ops, opsDoQuadro, passarPelasPortas, pedidosCompra, podeVerTotais, prazoEmRisco,
-          setAndamentoHistorico, setBuscaVincularLicit, setDragging, setDragOver, setDragOverItem, setErroAndamentoModal, setEtapaCel, setFormOp, setFormVenda,
+          setAndamentoHistorico, setBuscaVincularLicit, setDragging, setDragOver, setDragOverItem, setErroAndamentoModal, setEtapaCel, setFormNova, setFormVenda,
           setModalAndamento, setModalCompras, setModalConverter, setModalConverterLicit, setModalEditarTemp, setModalOp, setModalVenda, setModalVincularLicit,
           setNovoAndamento, setNumOp, setOps, setResultVincularLicit, setTempEditSel, setTipoConverter, toque, umaVez, vendas, formOpFromOp, VAZIO_VENDA, fmtData, VAZIO_OP,
         })}
@@ -2668,7 +2703,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       {/* ══════ MODAL CRIAR/EDITAR OP ══════ */}
       {modalOp !== null && (
         <JanelaVn nome="Venda Direta" tamanho="media" className="acn-jop-form acn-crm-op" classeFundo="acn-crm-fundo-vn acn-crm-ov-op" onFechar={fecharCardNovo}
-          titulo={<>{modalOp?.id ? 'Editar Venda Direta' : formOp._copiaDe ? 'Copiar card' : 'Nova Venda Direta'}</>}
+          titulo={<>{modalOp?.id ? 'Editar Venda Direta' : formNova._copiaDe ? 'Copiar card' : 'Nova Venda Direta'}</>}
           rodape={<>
               <Botao variante="primario" onClick={salvarOportunidade} disabled={salvando}>
                 {salvando ? 'Salvando...' : 'Salvar'}
@@ -2676,8 +2711,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               <Botao onClick={fecharCardNovo}>Cancelar</Botao>
           </>}>
               <span ref={corpoCardNovoRef} hidden />
-              {!modalOp?.id && formOp._copiaDe && (
-                <Faixa tom="info">Cópia de <strong>{formOp._copiaDe}</strong>. Nada é gravado até salvar. Número do PV, datas, arquivos, formação de preços, histórico, OPs e vendas não vêm junto.</Faixa>
+              {!modalOp?.id && formNova._copiaDe && (
+                <Faixa tom="info">Cópia de <strong>{formNova._copiaDe}</strong>. Nada é gravado até salvar. Número do PV, datas, arquivos, formação de preços, histórico, OPs e vendas não vêm junto.</Faixa>
               )}
               {/* Campos texto */}
               {([
@@ -2687,21 +2722,21 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 <div key={key}>
                   <label className="acn-label">{label}</label>
                   {key === 'valor_registrado'
-                    ? <CampoMoeda className="acn-input" value={formOp[key]||''} placeholder={placeholder} onChange={reais => setFormOp((f) => ({...f, [key]: reais}))} />
-                    : <input className="acn-input" type={type||'text'} value={formOp[key]||''} placeholder={placeholder}
-                        onChange={e => setFormOp((f) => ({...f, [key]: e.target.value}))} />}
+                    ? <CampoMoeda className="acn-input" value={formNova[key]||''} placeholder={placeholder} onChange={reais => setFormNova((f) => ({...f, [key]: reais}))} />
+                    : <input className="acn-input" type={type||'text'} value={formNova[key]||''} placeholder={placeholder}
+                        onChange={e => setFormNova((f) => ({...f, [key]: e.target.value}))} />}
                 </div>
               ))}
 
               <div>
                 <label className="acn-label">Cliente (opcional)</label>
                 <ClienteAutocomplete
-                  value={formOp._cliente_nome || ''}
-                  onChange={v => setFormOp((f) => ({ ...f, _cliente_nome: v, cliente_id: null }))}
-                  onSelect={c => setFormOp((f) => ({ ...f, _cliente_nome: c.nome, cliente_id: c.id }))}
+                  value={formNova._cliente_nome || ''}
+                  onChange={v => setFormNova((f) => ({ ...f, _cliente_nome: v, cliente_id: null }))}
+                  onSelect={c => setFormNova((f) => ({ ...f, _cliente_nome: c.nome, cliente_id: c.id }))}
                   placeholder="Vincular cliente do cadastro..."
                 />
-                {formOp.cliente_id && (
+                {formNova.cliente_id && (
                   <div className="acn-ajuda acn-txt-ok">
                     <Icone path={mdiCheck} size={12} /> Cliente vinculado — dados serão puxados automaticamente ao lançar OS
                   </div>
@@ -2711,8 +2746,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               <div>
                 <label className="acn-label">Responsável / Operador</label>
                 <ColaboradorSelect departamentos={DEPTOS.comercial}
-                  value={formOp.responsavel_nome||''}
-                  onChange={v => setFormOp((f) => ({...f, responsavel_nome: v}))}
+                  value={formNova.responsavel_nome||''}
+                  onChange={v => setFormNova((f) => ({...f, responsavel_nome: v}))}
                   placeholder="Selecione o operador"
                 />
               </div>
@@ -2724,33 +2759,33 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 <div>
                   <label className="acn-label">Nome *</label>
                   <input className="acn-input" placeholder="Nome do contato"
-                    value={formOp.nome_contato||''} onChange={e => setFormOp((f) => ({...f, nome_contato: e.target.value}))} />
+                    value={formNova.nome_contato||''} onChange={e => setFormNova((f) => ({...f, nome_contato: e.target.value}))} />
                 </div>
                 <div className="acn-grade-2">
                   <div>
                     <label className="acn-label">Telefone</label>
-                    <CampoTelefone valor={formOp.contato||''} placeholder="(99) 99999-9999"
-                      onChange={v => setFormOp((f) => ({...f, contato: v}))} />
+                    <CampoTelefone valor={formNova.contato||''} placeholder="(99) 99999-9999"
+                      onChange={v => setFormNova((f) => ({...f, contato: v}))} />
                   </div>
                   <div>
                     <label className="acn-label">E-mail</label>
                     <input className="acn-input" placeholder="email@exemplo.com"
-                      value={formOp.contato_email||''} onChange={e => setFormOp((f) => ({...f, contato_email: e.target.value}))} />
+                      value={formNova.contato_email||''} onChange={e => setFormNova((f) => ({...f, contato_email: e.target.value}))} />
                   </div>
                 </div>
                 <div className="acn-grade-2">
                   <div>
                     <label className="acn-label">Próximo Contato</label>
                     <input type="date" className="acn-input"
-                      value={formOp.prox_contato||''} onChange={e => setFormOp((f) => ({...f, prox_contato: e.target.value}))} />
+                      value={formNova.prox_contato||''} onChange={e => setFormNova((f) => ({...f, prox_contato: e.target.value}))} />
                   </div>
                   <div>
                     <label className="acn-label">Hora do Contato</label>
                     <input type="time" className="acn-input"
-                      value={formOp.hora_prox_contato||''} onChange={e => setFormOp((f) => ({...f, hora_prox_contato: e.target.value}))} />
+                      value={formNova.hora_prox_contato||''} onChange={e => setFormNova((f) => ({...f, hora_prox_contato: e.target.value}))} />
                   </div>
                 </div>
-                <ParticipantesPicker value={participantesDe(formOp)} onChange={v => setFormOp((f) => ({...f, participantes: v}))} donoEmail={currentUser?.email} rotulo="Quem mais acompanha este contato (aparece na agenda deles)" />
+                <ParticipantesPicker value={participantesDe(formNova)} onChange={v => setFormNova((f) => ({...f, participantes: v}))} donoEmail={currentUser?.email} rotulo="Quem mais acompanha este contato (aparece na agenda deles)" />
               </div>
 
               {/* ── Empresa / Faturamento ── */}
@@ -2760,8 +2795,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   <div>
                     <label className="acn-label">Empresa Faturante</label>
                     <select className="acn-input"
-                      value={formOp.faturamento_empresa||'ACN'}
-                      onChange={e => setFormOp((f) => ({ ...f, faturamento_empresa: e.target.value }))}>
+                      value={formNova.faturamento_empresa||'ACN'}
+                      onChange={e => setFormNova((f) => ({ ...f, faturamento_empresa: e.target.value }))}>
                       <option value="ACN">ACN</option>
                       <option value="Detech">Detech</option>
                     </select>
@@ -2773,11 +2808,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                     </label>
                     <CampoMoeda className="acn-input"
                       placeholder="Valor que entra como receita"
-                      value={formOp.valor_acn||''}
-                      onChange={reais => setFormOp((f) => ({ ...f, valor_acn: reais }))} />
+                      value={formNova.valor_acn||''}
+                      onChange={reais => setFormNova((f) => ({ ...f, valor_acn: reais }))} />
                   </div>
                 </div>
-                {(formOp.faturamento_empresa==='Detech' || formOp.classificacao==='Parceiro') && !formOp.valor_acn && (
+                {(formNova.faturamento_empresa==='Detech' || formNova.classificacao==='Parceiro') && !formNova.valor_acn && (
                   <div className="acn-ajuda atencao acn-crm-aviso-ic">
                     <Icone path={mdiAlertOutline} size={12} />Preencha o Valor ACN/Detech para que o relatório contabilize corretamente a receita real.
                   </div>
@@ -3015,7 +3050,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
       {/* ══════ MODAL ANDAMENTO ══════ */}
       {modalAndamento && (
-        <JanelaVn nome="Andamento da Negociação" tamanho="media" className="acn-jop-form acn-crm-and" classeFundo="acn-crm-fundo-vn acn-crm-ov-and" onFechar={() => setModalAndamento(null)}
+        <JanelaVn nome="Andamento da Negociação" tamanho="media" className="acn-jop-form acn-crm-and" classeFundo="acn-crm-fundo-vn acn-crm-ov-and" onFechar={() => { setModalAndamento(null); setEdicaoDoQuadro(null); }}
           titulo="Andamento da Negociação" sub={modalAndamento.titulo}>
               {/* Nova observação */}
               <div className="acn-quadro acn-crm-and-nova">
@@ -3039,9 +3074,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 )}
                 {andamentoHistorico.map((h,i)=>(
                   <div key={h.id||i} className="acn-crm-and-item">
-                    {editandoAndId === h.id ? (
-                      <EdicaoDeAtualizacao rico texto={editandoAndTexto} onChange={setEditandoAndTexto}
-                        onSalvar={salvarEdicaoAndCrm} onCancelar={() => { setEditandoAndId(null); setEditandoAndTexto(''); }} />
+                    {edicaoDoQuadro?.id === h.id ? (
+                      <EdicaoDeAtualizacao rico texto={edicaoDoQuadro.texto} onChange={(texto: string) => setEdicaoDoQuadro({ id: h.id, texto })}
+                        onSalvar={salvarEdicaoDoQuadro} onCancelar={() => setEdicaoDoQuadro(null)} />
                     ) : (<>
                       {pareceHtmlFormatado(h.texto!)
                         ? <div className="acn-crm-and-txt" dangerouslySetInnerHTML={{ __html: htmlSeguro(h.texto!) }} />   /* 26/11/2026 (pacote de segurança S5): o andamento era mostrado sem limpeza */
@@ -3052,7 +3087,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                         <MarcaAtualizacaoEditada editadoEm={h.editado_em} editadoPor={h.editado_por} />
                         {podeEditarAtualizacao(currentUser, h.usuario_nome) && (
                           <Botao variante="discreto" pequeno icone={mdiPencilOutline} title="Editar esta atualização" aria-label="Editar esta atualização"
-                            onClick={() => { setEditandoAndId(h.id); setEditandoAndTexto(h.texto || ''); }} />
+                            onClick={() => setEdicaoDoQuadro({ id: h.id, texto: h.texto || '' })} />
                         )}
                       </div>
                     </>)}
@@ -3285,8 +3320,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             <span>{modalAbrir.titulo}</span>
           </div>
           <div className="acn-crm-ab-min-acoes">
-            <Botao pequeno variante="primario" icone={mdiChevronUp} onClick={() => setAbrirMinimized(false)}>Restaurar</Botao>
-            <Botao pequeno variante="discreto" icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={async () => { if (mudancaNaoSalvaRef.current && !await confirmar('Há alterações neste card que ainda não foram salvas.\nFechar mesmo assim?', true)) return; fecharModalAbrir(); }} />
+            <Botao pequeno variante="primario" icone={mdiChevronUp} onClick={() => restaurarCard(modalAbrir.id)}>Restaurar</Botao>
+            <Botao pequeno variante="discreto" icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={pedirParaFechar} />
           </div>
         </div>
       )}
@@ -3297,14 +3332,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         </div>
       )}
       {/* Onda 8.1: a janela do card mora em CrmJanelaDoCard.tsx (o estado dela continua aqui) */}
-      {modalAbrir && !abrirMinimized && montarJanelaDoCard({
+      {modalAbrir && montarJanelaDoCard({
         currentUser, formOpFromOp, abrirAndamentoHist, abrirContainerRef, abrirDocs, abrirDragStartW, abrirDragStartX, abrirEstreita, abrirIsDragging, abrirLeftWidth,
-        abrirModoSplit, abrirNotaImgRef, abrirNotaRef, abrirNotaSalvando, abrirNovoText, abrirSalvandoDoc, abrirTabDir, abrirUploadDesc, abrirUploadFile, abrirUploadRef,
+        abrirModoSplit, abrirMinimized, abrirNotaImgRef, abrirNotaRef, abrirNotaSalvaRef, abrirNotaSalvando, abrirNovoText, abrirSalvandoDoc, abrirTabDir, abrirUploadDesc, abrirUploadFile, abrirUploadRef,
         anotarMovimento, avisarParticipantesDoCard, camposNaoLidos, carregarNotaLivre, editandoAndId, editandoAndTexto, erroAbrir, erroNota, estagiosFunil,
-        fecharModalAbrir, mudancaNaoSalvaRef, fetchAbrirTabContent, formacaoMontadaId, formOp, getEst, inteiroOuNull, lancarOpDoCard, limpar, load, modalAbrir, naoLidos, oplsDoCard, ops,
-        passarPelasPortas, salvando, salvarEdicaoAndCrm, setAbrirIsDragging, setAbrirMinimized, setAbrirModoSplit, setAbrirNotaSalvando, setAbrirNovoText,
+        fecharModalAbrir, fetchAbrirTabContent, formacaoMontadaId, formOp, getEst, inteiroOuNull, lancarOpDoCard, limpar, load, modalAbrir, naoLidos, oplsDoCard, ops,
+        passarPelasPortas, pedirParaFechar, salvando: salvandoCard, salvarEdicaoAndCrm, setAbrirIsDragging, setAbrirMinimized, setAbrirModoSplit, setAbrirNotaSalvando, setAbrirNovoText,
         setAbrirSalvandoDoc, setAbrirTabDir, setAbrirUploadDesc, setAbrirUploadFile, setEditandoAndId, setEditandoAndTexto, setFormOp, setModalAbrir, setModalEditarTemp,
-        setModalSolicitarAnalise, setOplDoCardAberta, setOps, setSalvando, setTempEditSel, umaVez,
+        setModalSolicitarAnalise, setOplDoCardAberta, setOps, setSalvando: setSalvandoCard, setTempEditSel, umaVez,
       })}
 
     {/* ── Modal Editar OPL (aba OPLs em Aberto) ── */}

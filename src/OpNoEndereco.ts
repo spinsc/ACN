@@ -12,7 +12,7 @@
 // A janela aberta DE UM endereço (e não por um módulo) é montada pelo `OpDoEndereco`, que lê a OP do banco; esta lista de janelas abertas
 // existe para ele não abrir uma segunda por cima de uma que um módulo já abriu, e para uma OP aberta de dentro de outra (o lote) não fechar a de baixo.
 import { useEffect, useRef } from 'react';
-import { aoMudarEndereco, enderecoAtual, irParaEndereco, temPassoAnterior, voltarUmPasso } from './EnderecoDoNavegador';
+import { aoMudarEndereco, enderecoAtual, enderecoPorBaixo, irParaEndereco, temPassoAnterior, voltarUmPasso } from './EnderecoDoNavegador';
 import { mesmaChave, montarEndereco, montarEnderecoDaOp, registroDoEndereco } from './Rotas';
 import { copiarTexto } from './CopiarTexto';
 import type { Opl } from './OpTipo';
@@ -43,7 +43,7 @@ export function informarTelaDeBaixo(id: string): void {
  */
 export function tirarEnderecoDeRegistroSemTela(): void {
   if (temPassoAnterior()) { voltarUmPasso(); return; }
-  irParaEndereco(montarEndereco(telaDeBaixo || 'inicio'), { substituir: true });
+  irParaEndereco(enderecoPorBaixo() || montarEndereco(telaDeBaixo || 'inicio'), { substituir: true });   // com um card ou uma licitação por baixo, a barra é a dela (o endereço da tela a fecharia)
 }
 
 /** Tira o endereço da OP da barra (ver `tirarEnderecoDeRegistroSemTela`). */

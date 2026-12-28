@@ -21,7 +21,6 @@ import { arrumarMotivo, erroDaSaida } from './MotivosDePerda';
 import type { Database } from './banco/tipos.crm';
 import { numeroOuNulo } from './LerValor';
 import { soOQueMudou } from './SoOQueMudou';
-import { podeDescartarJanela } from './JanelaFecharFora';
 import { Faixa, Botao, Chips, Abas } from './Interface';
 import Icone from './Icone';
 import { baseOplDe } from './BaseDoLote';
@@ -41,6 +40,7 @@ import { AnaliseStatusPanel } from './AnaliseWidget';
 import { GrupoDeArquivos, LinkDeArquivo } from './ArquivoPrivadoTela';
 import Linkify from './Linkify';
 import { EdicaoDeAtualizacao, MarcaAtualizacaoEditada } from './AtualizacaoEditavel';
+import { DentroDaAba, FormularioPorGravar, JanelaPorGravar, PorGravar, mesmoTextoRico, podeSairSemGravar, temTextoRico } from './PorGravar';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { CardCrm, Opl, EstagioCrm, FormDoCard, HistoricoCrm, DocumentoDeLicitacao, CampoDeTexto, Temperatura } from './CrmTipos';
@@ -99,10 +99,13 @@ export type ContextoDaJanelaDoCard = {
   abrirLeftWidth: number;
   abrirModoSplit: ModoSplit;
   abrirNotaImgRef: RefObject<HTMLInputElement | null>;
+  abrirMinimized: boolean;
   abrirNotaRef: RefObject<HTMLDivElement | null>;
+  /** a nota como está gravada; nula enquanto a leitura não chega */
+  abrirNotaSalvaRef: RefObject<string | null>;
   abrirNotaSalvando: boolean;
   abrirNovoText: string;
-  abrirSalvandoDoc: boolean;
+  abrirSalvandoDoc: '' | 'andamento' | 'doc';
   abrirTabDir: string;
   abrirUploadDesc: string;
   abrirUploadFile: File | null;
@@ -117,7 +120,8 @@ export type ContextoDaJanelaDoCard = {
   erroNota: string;
   estagiosFunil: EstagioCrm[];
   fecharModalAbrir: () => void;
-  mudancaNaoSalvaRef: { current: boolean };
+  /** o ✕ e o Fechar: pergunta antes se houver algo por salvar */
+  pedirParaFechar: () => void;
   fetchAbrirTabContent: (op: CardCrm, tab: string) => Promise<void>;
   formacaoMontadaId: string | null;
   formOp: FormDoCard;
@@ -138,7 +142,7 @@ export type ContextoDaJanelaDoCard = {
   setAbrirModoSplit: (m: ModoSplit) => void;
   setAbrirNotaSalvando: Estado<boolean>;
   setAbrirNovoText: Estado<string>;
-  setAbrirSalvandoDoc: Estado<boolean>;
+  setAbrirSalvandoDoc: Estado<'' | 'andamento' | 'doc'>;
   setAbrirTabDir: Estado<string>;
   setAbrirUploadDesc: Estado<string>;
   setAbrirUploadFile: Estado<File | null>;
@@ -155,12 +159,14 @@ export type ContextoDaJanelaDoCard = {
   umaVez: <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => (...args: A) => Promise<R | undefined>;
 };
 
+const DADOS_DO_CARD = 'Dados do card';
+
 export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
   const {
     currentUser, formOpFromOp, abrirAndamentoHist, abrirContainerRef, abrirDocs, abrirDragStartW, abrirDragStartX, abrirEstreita, abrirIsDragging, abrirLeftWidth,
-    abrirModoSplit, abrirNotaImgRef, abrirNotaRef, abrirNotaSalvando, abrirNovoText, abrirSalvandoDoc, abrirTabDir, abrirUploadDesc, abrirUploadFile, abrirUploadRef,
-    anotarMovimento, avisarParticipantesDoCard, camposNaoLidos, carregarNotaLivre, editandoAndId, editandoAndTexto, erroAbrir, erroNota, estagiosFunil, fecharModalAbrir, mudancaNaoSalvaRef,
-    fetchAbrirTabContent, formacaoMontadaId, formOp, getEst, inteiroOuNull, lancarOpDoCard, limpar, load, modalAbrir, naoLidos, oplsDoCard, ops, passarPelasPortas,
+    abrirModoSplit, abrirMinimized, abrirNotaImgRef, abrirNotaRef, abrirNotaSalvaRef, abrirNotaSalvando, abrirNovoText, abrirSalvandoDoc, abrirTabDir, abrirUploadDesc, abrirUploadFile, abrirUploadRef,
+    anotarMovimento, avisarParticipantesDoCard, camposNaoLidos, carregarNotaLivre, editandoAndId, editandoAndTexto, erroAbrir, erroNota, estagiosFunil, fecharModalAbrir,
+    fetchAbrirTabContent, formacaoMontadaId, formOp, getEst, inteiroOuNull, lancarOpDoCard, limpar, load, modalAbrir, naoLidos, oplsDoCard, ops, passarPelasPortas, pedirParaFechar,
     salvando, salvarEdicaoAndCrm, setAbrirIsDragging, setAbrirMinimized, setAbrirModoSplit, setAbrirNotaSalvando, setAbrirNovoText, setAbrirSalvandoDoc, setAbrirTabDir,
     setAbrirUploadDesc, setAbrirUploadFile, setEditandoAndId, setEditandoAndTexto, setFormOp, setModalAbrir, setModalEditarTemp, setModalSolicitarAnalise,
     setOplDoCardAberta, setOps, setSalvando, setTempEditSel, umaVez,
@@ -197,7 +203,7 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
   ] as const;
   const salvarAbrirAndamento = umaVez('abrir-andamento', async () => {
     if (!abrirNovoText.trim() || !modalAbrir) return;
-    setAbrirSalvandoDoc(true);
+    setAbrirSalvandoDoc('andamento');
     try {
       const agora = new Date().toISOString();
       const { data: novoAndamento, error } = await supabase.from('crm_historico').insert([{
@@ -222,16 +228,16 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
       logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: modalAbrir.id, changeType: 'UPDATE',
         oldRow: { andamento: null }, newRow: { andamento: abrirNovoText.slice(0, 120) }, user: currentUser,
         metadata: { ref_id: novoAndamento?.id } });
-      setAbrirNovoText('');
+      setAbrirNovoText(t => (t.startsWith(abrirNovoText) ? t.slice(abrirNovoText.length).trimStart() : t));   // só sai o que foi registrado: o que se escreveu enquanto gravava fica
       await anotarMovimento(modalAbrir.id);
       await fetchAbrirTabContent(modalAbrir, 'andamento');
     } finally {
-      setAbrirSalvandoDoc(false);
+      setAbrirSalvandoDoc('');
     }
   });
   const salvarAbrirDoc = umaVez('abrir-doc', async () => {
     if (!modalAbrir || (!abrirUploadFile && !abrirUploadDesc.trim())) return;
-    setAbrirSalvandoDoc(true);
+    setAbrirSalvandoDoc('doc');
     try {
       const agora = new Date().toISOString();
       let url = '';
@@ -265,12 +271,13 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
       logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: modalAbrir.id, changeType: 'UPDATE',
         oldRow: { [abrirTabDir]: null }, newRow: { [abrirTabDir]: nome || abrirUploadDesc.slice(0, 80) }, user: currentUser,
         formatters: { [abrirTabDir]: (v: string) => v ? `📎 ${v}` : '—' }, metadata: { ref_id: novoDoc?.id } });
-      setAbrirUploadFile(null);
-      setAbrirUploadDesc('');
-      if (abrirUploadRef.current) abrirUploadRef.current.value = '';
+      // só sai o que foi enviado: a legenda e o arquivo do próximo, escolhidos enquanto este subia, ficam
+      setAbrirUploadFile(f => (f === abrirUploadFile ? null : f));
+      setAbrirUploadDesc(d => (d === abrirUploadDesc ? '' : d));
+      if (abrirUploadRef.current && (!abrirUploadFile || abrirUploadRef.current.files?.[0] === abrirUploadFile)) abrirUploadRef.current.value = '';
       await fetchAbrirTabContent(modalAbrir!, abrirTabDir);
     } finally {
-      setAbrirSalvandoDoc(false);
+      setAbrirSalvandoDoc('');
     }
   });
   const excluirAbrirDoc = async (id: string, tabela: string, label?: string) => {
@@ -290,10 +297,12 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
   // Agora: grava a nova primeiro, só então apaga a(s) anterior(es).
   const salvarNotaLivre = umaVez('nota-livre', async () => {
     if (!modalAbrir || !abrirNotaRef.current) return;
+    if (!erroNota && abrirNotaSalvaRef.current === null) { mostrarAviso('Não dá para salvar a nota ainda\nA nota que já existe está sendo lida. Tente de novo em um instante; o que você escreveu fica.', 'atencao'); return; }
     if (erroNota) { mostrarAviso('Não dá para salvar a nota\nA nota que já existe não foi lida (' + erroNota + '); salvar agora a substituiria sem você ver. Use "Tentar de novo" acima do editor.', 'erro'); return; }
     setAbrirNotaSalvando(true);
+    const editor = abrirNotaRef.current;
     try {
-      const html = limparParaGravar(abrirNotaRef.current.innerHTML);   // B4b: tira o endereço assinado (expira em 1 hora) e deixa só a marca da imagem
+      const html = limparParaGravar(editor.innerHTML);   // B4b: tira o endereço assinado (expira em 1 hora) e deixa só a marca da imagem
       const cat = 'nota__' + abrirTabDir;
       const { data: antigas, error: errLer } = await supabase.from('licitacao_documentos').select('id')
         .eq('licitacao_id', modalAbrir.id).eq('categoria', cat).eq('nome', '__nota_livre__');
@@ -313,6 +322,7 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
         if (errDel) mostrarAviso(temTexto ? `A nota foi salva, mas a versão anterior não foi removida\n${explicarErroDoBanco(errDel)}` : `Não foi possível apagar a nota\n${explicarErroDoBanco(errDel)}`, temTexto ? 'atencao' : 'erro');
         if (errDel && !temTexto) return;
       }
+      if (abrirNotaRef.current === editor) abrirNotaSalvaRef.current = html;   // trocou de aba enquanto gravava: a nota da tela já é outra
       if (temTexto) {
         logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: modalAbrir.id, changeType: 'UPDATE',
           oldRow: { [`nota_${abrirTabDir}`]: null }, newRow: { [`nota_${abrirTabDir}`]: 'editada' }, user: currentUser,
@@ -340,7 +350,6 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
     document.execCommand('insertHTML', false,
       `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color:#0369a1;text-decoration:underline;">${label}</a>`);
   };
-  // 23/12/2026: só vai ao banco o que a pessoa mudou nesta janela. Mandar tudo desfazia o que outra pessoa fez no card enquanto ela estava aberta.
   const montarPayload = (formOp: ReturnType<typeof formOpFromOp>): Database['public']['Tables']['crm_oportunidades']['Update'] => ({
     carros_previstos:  inteiroOuNull(formOp.carros_previstos),
     titulo:            formOp.titulo?.trim() || null,
@@ -390,17 +399,16 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
     ctrl_data_saida:            limpar(formOp.ctrl_data_saida),
     ctrl_prazo_garantia:        limpar(formOp.ctrl_prazo_garantia) || '12 MESES',
   });
-  // 27/12/2026: o ✕ e o "Fechar" jogavam fora, sem perguntar, o que foi mudado e não salvo. A conta é a mesma do Salvar (o que mudou), mais o andamento ainda não enviado.
-  const temMudancaNoCard = () => !!modalAbrir && (!!abrirNovoText.trim() || String(formOp.numero_pv || '').trim() !== String(modalAbrir.numero_pv || '').trim()
-    || Object.keys(soOQueMudou(montarPayload(formOp), montarPayload(formOpFromOp(modalAbrir)))).length > 0);
-  const fecharPerguntando = async (alvo: Element) => {
-    if (temMudancaNoCard()) { if (!await confirmar('Há alterações neste card que ainda não foram salvas.\nFechar mesmo assim?', true)) return; }
-    else if (!await podeDescartarJanela(alvo)) return;
-    fecharModalAbrir();
+  const mexeuNoPv = String(formOp.numero_pv || '').trim() !== String(modalAbrir.numero_pv || '').trim();
+  const dadosPorSalvar = () => mexeuNoPv || Object.keys(soOQueMudou(montarPayload(formOp), montarPayload(formOpFromOp(modalAbrir)))).length > 0;
+  const notaPorSalvar = () => {
+    const html = abrirNotaRef.current?.innerHTML;
+    if (abrirNotaSalvaRef.current === null) return temTextoRico(html);   // a nota não foi lida, e por isso não se salva: o que se escreveu ali também se perde
+    return html !== undefined && !mesmoTextoRico(limparParaGravar(html), abrirNotaSalvaRef.current);
   };
-  // a janela minimizada (no CrmTab) não tem os campos na tela: leva a resposta de agora
-  const minimizar = () => { mudancaNaoSalvaRef.current = temMudancaNoCard(); setAbrirMinimized(true); };
-  const salvarAbrirForm = umaVez('salvar-abrir-form', async () => {
+  // a trava vale para a gravação; a releitura e a mudança de etapa vêm depois dela, senão o Salvar do próximo card não respondia enquanto isso
+  const salvarAbrirForm = async () => { await (await gravarAbrirForm())?.(); };
+  const gravarAbrirForm = umaVez('salvar-abrir-form', async (): Promise<(() => Promise<void>) | undefined> => {
     if (!formOp.titulo?.trim() || !modalAbrir) return;
     // 26/10/2026: contato do cliente obrigatório (nome e telefone ou e-mail). Card que está sendo PERDIDO ou DESISTIDO salva sem contato.
     const estDestino = getEst(formOp.estagio_id);
@@ -422,7 +430,6 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
     // duplicidade daquele gate (ver confirmarEnviado).
     // 08/12/2026: o PV só é conferido e gravado quando a pessoa o mudou nesta janela — o banco o preenche sozinho quando a OP nasce (gatilho
     // oples_preencher_pv_do_card), e uma janela aberta antes disso o apagaria (Admin) ou ficaria sem salvar nada (vendedor)
-    const mexeuNoPv = String(formOp.numero_pv || '').trim() !== String(modalAbrir.numero_pv || '').trim();
     let numeroPvFinal: string | null = null;
     if (mexeuNoPv && String(formOp.numero_pv || '').trim()) {
       const pv = String(formOp.numero_pv).replace(/\D/g, '').slice(0, 4);
@@ -452,7 +459,10 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
         return;
       }
     }
+    // mudar o estágio fecha a janela: o andamento ou a nota que ainda não foi gravada iria junto
+    if (formOp.estagio_id && formOp.estagio_id !== modalAbrir.estagio_id && !await podeSairSemGravar({ menos: DADOS_DO_CARD, motivo: 'Salvar com outro estágio fecha esta janela.' })) return;
     setSalvando(true);
+    // 23/12/2026: só vai ao banco o que a pessoa mudou nesta janela. Mandar tudo desfazia o que outra pessoa fez no card enquanto ela estava aberta.
     const p = {
       ...soOQueMudou(montarPayload(formOp), montarPayload(formOpFromOp(modalAbrir))),
       ...(mexeuNoPv ? { numero_pv: numeroPvFinal } : {}),
@@ -472,18 +482,17 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
       oldRow: modalAbrir, newRow: p, user: currentUser,
       formatters: { estagio_id: (v) => getEst(v)?.nome || '—' },
     });
-    setModalAbrir(aberto => aberto ? ({ ...aberto, ...p }) as typeof aberto : aberto);   // o próximo salvar compara com o que acabou de ir
-    mostrarAviso('Alterações salvas.', 'ok');   // o aviso verde também diz à janela que não há mais nada por salvar (antes ela perguntava depois de salvar)
+    // com outro estágio a janela fecha já (a pergunta acima valeu para agora; esperando a releitura, o que se escrevesse sumiria): a etapa muda (ou não) pela porta, por cima do quadro, e a
+    // janela reaberta mostra o que ficou gravado
+    if (estagioPedido) fecharModalAbrir();
+    else setModalAbrir(aberto => aberto ? ({ ...aberto, ...p }) as typeof aberto : aberto);   // o próximo salvar compara com o que acabou de ir
+    mostrarAviso('Alterações salvas.', 'ok');
     await avisarParticipantesDoCard(modalAbrir.id, modalAbrir, formOp, formOp.titulo?.trim() || null);
     setSalvando(false);
-    await load(true);
-    if (estagioPedido) {
-      // a janela fecha: a etapa muda (ou não) pela porta, por cima do quadro, e a janela reaberta mostra o que ficou gravado
-      const card = { ...modalAbrir, ...p, id: modalAbrir.id } as CardCrm;
-      const empresa = (formOp.empresa_vencedora || undefined) as 'ACN'|'DETECH'|undefined;
-      fecharModalAbrir();
-      await passarPelasPortas(card, estagioPedido, empresa);
-    }
+    return async () => {
+      await load(true);
+      if (estagioPedido) await passarPelasPortas({ ...modalAbrir, ...p, id: modalAbrir.id } as CardCrm, estagioPedido, (formOp.empresa_vencedora || undefined) as 'ACN'|'DETECH'|undefined);
+    };
   });
   // ─────────────────────────────────────────────────────────────────────────
   // TIPO DE NEGÓCIO (Revenda/Venda/Pós-vendas) — pedido do Rafael Nunes (dono
@@ -519,6 +528,7 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
   ) : null;
   const NotaLivreEditor = (
     <div className={'acn-crm-nota' + (notaNaoLida ? ' nao-lida' : '')}>
+      <DentroDaAba><PorGravar rotulo="Nota da Área Livre" mudou={notaPorSalvar} indo={abrirNotaSalvando} /></DentroDaAba>
       {erroNota && <Faixa tom="erro" acao={<Botao pequeno onClick={() => carregarNotaLivre(modalAbrir!, abrirTabDir)}>Tentar de novo</Botao>}>Não foi possível ler a nota que já existe ({erroNota}). Para não apagá-la sem você ver, o botão "Salvar Nota" fica travado até a leitura dar certo.</Faixa>}
       <div className="acn-crm-nota-barra">
         <span className="acn-crm-nota-tit"><Icone path={mdiPinOutline} size={14} />Área Livre</span>
@@ -530,6 +540,7 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
           onChange={e => { const f = e.target.files?.[0]; if (f) inserirImagemNota(f); e.target.value=''; }} />
       </div>
       <div
+        key={abrirTabDir}
         ref={abrirNotaRef}
         contentEditable
         suppressContentEditableWarning
@@ -555,7 +566,13 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
     </div>
   );
   return (
-    <div className="acn-crm-ab-fundo acn-vn">
+    // minimizada, a janela continua montada e só sai da vista: o que estava digitado nela (nota, análise, formação) volta como estava
+    <div key={modalAbrir.id} className={abrirMinimized ? undefined : 'acn-crm-ab-fundo acn-vn'} hidden={abrirMinimized}>
+      <JanelaPorGravar tela="crm" tipo="card" id={modalAbrir.id} restaurar={() => setAbrirMinimized(false)} />
+      <PorGravar rotulo={DADOS_DO_CARD} mudou={dadosPorSalvar} indo={salvando} />
+      <PorGravar rotulo="Nova atualização do andamento" mudou={!!abrirNovoText.trim()} indo={abrirSalvandoDoc === 'andamento'} />
+      <FormularioPorGravar rotulo="Edição de uma atualização do andamento" aberto={editandoAndId} valor={editandoAndTexto} />
+      <PorGravar rotulo="Texto ou arquivo ainda não adicionado" mudou={!!abrirUploadFile || !!abrirUploadDesc.trim()} indo={abrirSalvandoDoc === 'doc'} />
       <div ref={abrirContainerRef} className="acn-crm-ab-raiz">
 
         {/* ── ESQUERDO: formulário editável ── */}
@@ -583,8 +600,8 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
             <div className="acn-crm-ab-acoes">
               <SeletorModoSplit modo={abrirModoSplit} onModo={setAbrirModoSplit} estreita={abrirEstreita} />
               <Botao variante="discreto" pequeno icone={mdiLink} aria-label="Copiar o link deste card" title="Copiar o link deste card para colar numa mensagem ou e-mail" onClick={() => copiarLinkDoRegistroComAviso('crm', 'card', modalAbrir.id, 'do card')} />
-              <Botao variante="discreto" pequeno icone={mdiMinus} aria-label="Minimizar" title="Minimizar" onClick={minimizar} />
-              <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" title="Fechar" onClick={e => { void fecharPerguntando(e.currentTarget); }} />
+              <Botao variante="discreto" pequeno icone={mdiMinus} aria-label="Minimizar" title="Minimizar" onClick={() => setAbrirMinimized(true)} />
+              <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" title="Fechar" onClick={pedirParaFechar} />
             </div>
           </div>
 
@@ -655,7 +672,7 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
             <div className="acn-crm-ab-campo" style={campoDestaque('estagio_id')}>
               <div className="acn-label">Estágio</div>
               <select className="acn-input" value={formOp.estagio_id||''} onChange={e => setFormOp((f) => ({...f, estagio_id: e.target.value}))}>
-                <option value="">— Selecione —</option>
+                {!modalAbrir.estagio_id && <option value="">— Selecione —</option>}
                 {estagiosFunil.map(e => (
                   <option key={e.id} value={e.id}>{e.nome}</option>
                 ))}
@@ -764,7 +781,7 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
             <Botao variante="primario" icone={mdiContentSaveOutline} className="acn-crm-ab-salvar" data-acn-salvar onClick={salvarAbrirForm} disabled={salvando}>
               {salvando ? 'Salvando...' : 'Salvar Alterações'}
             </Botao>
-            <Botao onClick={e => { void fecharPerguntando(e.currentTarget); }}>Fechar</Botao>
+            <Botao onClick={pedirParaFechar}>Fechar</Botao>
             <Botao icone={mdiWrenchOutline} onClick={() => lancarOpDoCard(modalAbrir)}>Nova OP / OS</Botao>
           </div>
         </div>
@@ -788,7 +805,7 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
 
           {/* Tab bar — quebra em linhas em vez de rolar horizontalmente, pra caber tudo na tela */}
           <div className="acn-crm-ab-abas-barra">
-            <Abas className="acn-crm-ab-abas" ativa={abrirTabDir} onChange={(k) => setAbrirTabDir(k)}
+            <Abas className="acn-crm-ab-abas" ativa={abrirTabDir} onChange={async k => { if (k !== abrirTabDir && await podeSairSemGravar({ aba: true })) setAbrirTabDir(k); }}
               itens={TABS_CRM.map(t => ({ id: t.key, icone: t.icone, classe: t.naoLida ? 'destacada' : '',
                 rotulo: <>{t.label}{t.naoLida && <i className="acn-crm-ab-aba-ponto" title="Alteração que você ainda não viu" />}</> }))} />
             {abrirModoSplit === 'direita' && (
@@ -796,8 +813,8 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
                 <span title={modalAbrir.titulo} className="acn-crm-ab-abas-nome">{modalAbrir.titulo}</span>
                 <SeletorModoSplit modo={abrirModoSplit} onModo={setAbrirModoSplit} estreita={abrirEstreita} />
                 <Botao variante="discreto" pequeno icone={mdiLink} title="Copiar o link deste card para colar numa mensagem ou e-mail" aria-label="Copiar o link deste card" onClick={() => copiarLinkDoRegistroComAviso('crm', 'card', modalAbrir.id, 'do card')} />
-                <Botao variante="discreto" pequeno icone={mdiMinus} title="Minimizar" aria-label="Minimizar" onClick={minimizar} />
-                <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={e => { void fecharPerguntando(e.currentTarget); }} />
+                <Botao variante="discreto" pequeno icone={mdiMinus} title="Minimizar" aria-label="Minimizar" onClick={() => setAbrirMinimized(true)} />
+                <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={pedirParaFechar} />
               </div>
             )}
           </div>
@@ -833,6 +850,7 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
                 {/* Solicitações com setores, pareceres e cancelamento — o
                     mesmo painel da Licitação (antes aqui só havia o badge
                     e não dava para ver os pareceres nem cancelar). */}
+                <DentroDaAba>
                 <AnaliseStatusPanel
                   origemId={modalAbrir.id}
                   origemTitulo={modalAbrir.titulo}
@@ -841,6 +859,7 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
                   currentUser={currentUser}
                   onSolicitarNova={() => setModalSolicitarAnalise(modalAbrir)}
                 />
+                </DentroDaAba>
 
                 <hr className="acn-crm-ab-sep" />
 
@@ -861,7 +880,7 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
                       onChange={e => setAbrirUploadFile(e.target.files?.[0]||null)} />
                   </div>
                   <Botao variante="primario" pequeno icone={mdiContentSaveOutline} onClick={salvarAbrirDoc}
-                    disabled={abrirSalvandoDoc || (!abrirUploadFile && !abrirUploadDesc.trim())}>
+                    disabled={!!abrirSalvandoDoc || (!abrirUploadFile && !abrirUploadDesc.trim())}>
                     {abrirSalvandoDoc ? 'Salvando...' : 'Salvar Análise'}
                   </Botao>
                 </div>
@@ -912,7 +931,7 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
                   <MencaoTextarea value={abrirNovoText} onChange={v => setAbrirNovoText(v)}
                     placeholder="Descreva o andamento... use @Nome para mencionar alguém"
                     rows={3} />
-                  <Botao variante="primario" pequeno icone={mdiPlus} onClick={salvarAbrirAndamento} disabled={abrirSalvandoDoc || !abrirNovoText.trim()}>
+                  <Botao variante="primario" pequeno icone={mdiPlus} onClick={salvarAbrirAndamento} disabled={!!abrirSalvandoDoc || !abrirNovoText.trim()}>
                     {abrirSalvandoDoc ? 'Salvando...' : 'Registrar'}
                   </Botao>
                 </div>
@@ -967,7 +986,7 @@ export function montarJanelaDoCard(contexto: ContextoDaJanelaDoCard) {
                     onChange={e => setAbrirUploadFile(e.target.files?.[0]||null)} />
                   <input className="acn-input" placeholder="Legenda / descrição (opcional)"
                     value={abrirUploadDesc} onChange={e => setAbrirUploadDesc(e.target.value)} />
-                  <Botao variante="primario" pequeno icone={mdiPlus} onClick={salvarAbrirDoc} disabled={abrirSalvandoDoc || (!abrirUploadFile && !abrirUploadDesc.trim())}>
+                  <Botao variante="primario" pequeno icone={mdiPlus} onClick={salvarAbrirDoc} disabled={!!abrirSalvandoDoc || (!abrirUploadFile && !abrirUploadDesc.trim())}>
                     {abrirSalvandoDoc ? 'Salvando...' : 'Salvar'}
                   </Botao>
                 </div>

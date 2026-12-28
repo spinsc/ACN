@@ -193,9 +193,23 @@ O quadro traz os arquivos principais; a lista inteira de cada tela sai do `arqui
 - Análises: reabrir o próprio parecer o devolve para a caixa; reabrir o de outra pessoa pergunta antes de apagá-lo; parecer que mudou depois de a tela ser lida, ou solicitação cancelada, não reabre.
 - Pedir análise: se os setores não forem gravados, o pedido é desfeito e a janela avisa (antes fechava como se tivesse dado certo e nenhum setor recebia).
 
+**Corrigidos em 27/12/2026, a pedido do Matheus (o ✕ do card do Comercial e da licitação).** A pergunta do ✕, do card novo e da nova licitação saiu primeiro pela sessão do financeiro (`c1c64056`); esta parte juntou-se a ela:
+
+- O ✕, o Fechar, o Esc (licitação), o Voltar do navegador e o ✕ da barra minimizada perguntam antes de fechar com algo por salvar, e dizem o quê: dados, andamento, nota, análise, contato, parceiro, endereço, legenda ou arquivo escolhido. Trocar de aba pergunta só pelo que sai com ela.
+- Minimizar guarda a janela inteira. Antes, no card, a nota da Área Livre voltava em branco, e salvar ali apagaria a que existia.
+- Salvar o card com outro estágio e mudar o status da licitação fecham a janela: avisam antes, se houver algo por salvar.
+- Com a janela minimizada, o resto da tela também passa pela pergunta: outra licitação pela Tabela, pelo Relatório ou por Contratos e Atas, a página de uma ata, o selo do frete e os avisos do painel.
+- Card: a "Nova venda direta", o "+ Adicionar" e o "Copiar card" escreviam por cima do card minimizado; mudar a temperatura apagava da tela a nota e a análise em edição. Pedir o mesmo card ou licitação que está minimizado o traz de volta.
+- Licitação marcada como Vencida: não havia mais como salvar os dados na mesma janela; o botão voltou.
+- Licitação, Área Livre: o fim do texto grava mesmo fechando antes do salvamento automático.
+- O balão do chat cobria o ✕ da barra minimizada.
+- Card aberto por link, busca ou F5: a nota da Área Livre aparecia em branco, e salvar ali apagava a que existia. Agora ela é lida quando a janela aparece, e não se salva antes de ela chegar.
+- Restaurar o card minimizado sem nada por salvar traz os dados de agora, lidos do banco.
+- Cadastrar a ata ou o contrato pede para salvar antes, se houver mudança na licitação: o cadastro parte do que está salvo.
+- Card: a legenda ou o arquivo escolhido e não adicionado não aparece mais no card seguinte.
+
 **Achados nessa revisão, ainda NÃO corrigidos, para o Matheus decidir:**
 
-- Card do Comercial e janela da licitação: o ✕ fecha sem perguntar, com qualquer campo mudado e não salvo.
 - Qualquer tela: quando uma pergunta aparece com o cursor ainda dentro de uma caixa de texto, depois de responder é preciso clicar de novo na caixa para continuar digitando (`devolverFoco`, `Feedback.tsx`).
 
 ## 7. Decisões tomadas sozinho (para o usuário rever)

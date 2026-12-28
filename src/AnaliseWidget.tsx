@@ -6,7 +6,8 @@ import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/1
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { ehAdminOuGerente, podeEditarParecerDaAnalise } from './utils/permissoes';
 import { pedirTexto, confirmar } from './Feedback';
-import { useRascunhos, type Rascunho } from './TextosPorGravar';
+import { TextosSemCaixa, useRascunhos, type Rascunho } from './TextosPorGravar';
+import { usePorGravar } from './PorGravar';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { diaBR, Botao, Selo } from './Interface';
 import { FaixaVn, SeloVn } from './VisualNovo';
@@ -480,14 +481,15 @@ export function AnaliseStatusPanel({ origemId, currentUser, onSolicitarNova }: {
   const [solicitacoes, setSolicitacoes] = useState<SolicitacaoComSetores[]>([]);
   const [erro, setErro] = useState('');
   const [loading, setLoading] = useState(true);
-  const [obsSetor, setObsSetor] = useState<Record<string, string>>({});
-  const { de, marca } = useRascunhos();   // o parecer em edição: concluir ou cancelar outro setor relê a lista e o apagava
+  const { de, ha, indo, semCaixa } = useRascunhos();   // o parecer em edição e a observação de cada setor: concluir ou cancelar outro setor relê a lista e os apagava
+  const obsDe = (s: SetorDaAnalise) => de('obs:' + s.id, '', 'A observação do setor ' + (SETOR_LABEL[s.setor] || s.setor));
   const [finalizando, setFinalizando] = useState<string|null>(null);
+  usePorGravar('Texto da análise', ha, indo);
   // outra pessoa reabriu o setor com o parecer dele em edição aqui: o texto passa para a caixa da observação, senão sumiria da tela e voltaria depois por cima do parecer novo
   useEffect(() => {
     solicitacoes.flatMap(s => s.analise_setores || []).filter(s => s.status === 'pendente' && de(s.id).texto !== null).forEach(s => {
       const r = de(s.id);
-      if (r.mudou) setObsSetor(p => ({ ...p, [s.id]: [p[s.id], r.texto].map(t => (t || '').trim()).filter(Boolean).join('\n\n') }));
+      if (r.mudou) obsDe(s).mudar([obsDe(s).texto, r.texto].map(t => (t || '').trim()).filter(Boolean).join('\n\n'));
       r.mudar(null);
     });
   }, [solicitacoes]);
@@ -518,12 +520,12 @@ export function AnaliseStatusPanel({ origemId, currentUser, onSolicitarNova }: {
 
   const concluirSetor = async (setor: SetorDaAnalise, sol: SolicitacaoDeAnalise) => {
     if (!await confirmar(`Concluir a análise do setor ${setor?.setor || ''}?`)) return;
-    setFinalizando(setor.id);
+    setFinalizando(setor.id); obsDe(setor).gravando(true);
     const usuario = currentUser?.nome || currentUser?.email || 'Sistema';
-    try { await concluirAnaliseSetor(setor, sol, { notas: obsSetor[setor.id], usuario }); }
-    catch (e) { alert((e as Error).message); setFinalizando(null); load(true); return; }   // o texto escrito fica na caixa
+    try { await concluirAnaliseSetor(setor, sol, { notas: obsDe(setor).texto || undefined, usuario }); }
+    catch (e) { alert((e as Error).message); setFinalizando(null); obsDe(setor).gravando(false); load(true); return; }   // o texto escrito fica na caixa
     setFinalizando(null);
-    setObsSetor(p => { const n = { ...p }; delete n[setor.id]; return n; }); de(setor.id).mudar(null);
+    obsDe(setor).mudar(null); de(setor.id).mudar(null);
     load(true);
   };
 
@@ -532,11 +534,13 @@ export function AnaliseStatusPanel({ origemId, currentUser, onSolicitarNova }: {
   const ativas = solicitacoes.filter(s => s.status === 'em_andamento');
   const finalizadas = solicitacoes.filter(s => s.status === 'finalizada');
   const canceladas = solicitacoes.filter(s => s.status === 'cancelada');
+  // a caixa que existe agora: a observação em cada setor que ainda não respondeu, o parecer em cada um que respondeu. O texto da que saiu (solicitação cancelada) aparece para copiar
+  const temCaixa = (chave: string) => [...ativas, ...finalizadas].some(sol => (sol.analise_setores || []).some(s =>
+    chave === 'obs:' + s.id ? sol.status === 'em_andamento' && s.status !== 'analisado' && s.status !== 'cancelado' : chave === s.id && (s.status === 'analisado' || sol.status === 'finalizada')));
   const cancelar = async (sol: SolicitacaoDeAnalise) => { if (await cancelarSolicitacaoAnalise(sol, currentUser)) load(true); };
 
   return (
     <div className="acn-vn acn-van-painel">
-      {marca}
       <div className="acn-vn-cartao acn-van-pedir">
         <div><b>Solicitar Análise Técnica/Comercial</b><small>Demande a análise para os setores necessários.</small></div>
         <Botao variante="primario" icone={mdiPlus} onClick={onSolicitarNova}>Solicitar</Botao>
@@ -544,6 +548,7 @@ export function AnaliseStatusPanel({ origemId, currentUser, onSolicitarNova }: {
 
       {erro && <FaixaVn tom="ruim" titulo="Não foi possível ler as análises" acao={<Botao pequeno onClick={() => load()}>Tentar de novo</Botao>}>Isso não quer dizer que não haja nenhuma. ({erro})</FaixaVn>}
 
+      <TextosSemCaixa textos={semCaixa(temCaixa)} de={de} />
       {ativas.map(sol => {
         const setores = sol.analise_setores || [];
         const qtdFeita = setores.filter(s => s.status === 'analisado').length;
@@ -569,8 +574,8 @@ export function AnaliseStatusPanel({ origemId, currentUser, onSolicitarNova }: {
                 ) : s.status === 'cancelado' ? null : (
                   <div className="acn-van-obs">
                     <textarea className="acn-input" rows={4} readOnly={finalizando === s.id} aria-label={'Observações da análise de ' + (SETOR_LABEL[s.setor] || s.setor)}
-                      value={obsSetor[s.id] || ''}
-                      onChange={e => setObsSetor(p => ({ ...p, [s.id]: e.target.value }))}
+                      value={obsDe(s).texto || ''}
+                      onChange={e => obsDe(s).mudar(e.target.value)}
                       placeholder="Observações da análise (opcional)..." />
                     <Botao variante="primario" icone={finalizando === s.id ? mdiTimerSand : mdiCheckCircleOutline} onClick={() => concluirSetor(s, sol)} disabled={finalizando === s.id}>
                       {finalizando === s.id ? 'Salvando...' : 'Análise Finalizada'}

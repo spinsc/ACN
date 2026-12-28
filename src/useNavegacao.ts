@@ -22,6 +22,7 @@ import { decidirEndereco, enderecoEhDaTela, montarEndereco, montarEnderecoDoRegi
 import { aoMudarEndereco, enderecoAtual, irParaEndereco } from './EnderecoDoNavegador';
 import { guardarDicaDeAbertura } from './RegistroNoEndereco';
 import { detalheTemAlteracao, podeSairDoDetalhe } from './JanelaFecharFora';
+import { perdeAoIr, podeSairSemGravar, restaurarJanela, sairJaRespondido } from './PorGravar';
 
 /** Por que nenhuma tela está aberta: o sistema ainda confere o acesso da pessoa, ou ela não tem a tela do link. */
 export type Bloqueio = { tipo: 'conferindo' | 'semAcesso'; tela: string };
@@ -53,13 +54,17 @@ function bloqueioDaDecisao(d: Decisao): Bloqueio | null {
 
 /** Visual novo, R15 (24/12/2026): com algo digitado e não salvo no detalhe ao lado da lista, sair pergunta antes. Devolve `false` quando ficou perguntando:
  *  quem chamou não continua, e `seguir` faz a navegação se a pessoa quiser sair. Sem nada por salvar, devolve `true` na hora (o caminho de sempre). */
-function sairSemPerguntar(seguir: () => void): boolean {
-  if (!detalheTemAlteracao()) return true;
+function sairSemPerguntar(seguir: () => void, destino: string, mesmaTela = false, aoFicar?: () => void): boolean {
+  const detalhe = !mesmaTela && detalheTemAlteracao(), janela = perdeAoIr(destino);   // 27/12/2026: também o card ou a licitação (minimizada, ou por baixo de uma OP) com algo por salvar
+  if (!detalhe && !janela) return true;
   // o recado de uso único é desta navegação: sai do global (ficando na tela, ele não pode abrir nada depois) e volta só se a pessoa quiser seguir
   const global = window as unknown as { __acnDeepLink?: unknown };
   const recado = global.__acnDeepLink;
   global.__acnDeepLink = null;
-  void podeSairDoDetalhe().then(pode => { if (pode) { global.__acnDeepLink = recado; seguir(); } });
+  void (async () => {
+    if ((detalhe && !await podeSairDoDetalhe()) || (janela && !await podeSairSemGravar())) { aoFicar?.(); return; }
+    global.__acnDeepLink = recado; sairJaRespondido(seguir);
+  })();
   return false;
 }
 
@@ -137,9 +142,9 @@ export function useNavegacao(entrada: EntradaDaNavegacao) {
    * Abre uma tela (o menu, o logo e todos os atalhos internos passam por aqui). Confere a permissão: sem ela, avisa e não troca nada
    * (e apaga o recado de uso único `__acnDeepLink`, que ninguém mais vai ler e poderia abrir um registro numa tela montada depois).
    * Devolve se a tela abriu. `substituir` troca o endereço sem criar passo no histórico. `aoAbrir` roda quando a tela abre mesmo, também depois da
-   * pergunta de "não salvo" (enquanto ela está na tela, a função devolve `false`).
+   * pergunta de "não salvo" (enquanto ela está na tela, a função devolve `false`); `aoFicar`, se a pessoa preferir continuar onde está.
    */
-  const irParaTela = useCallback((id: string, opcoes: { substituir?: boolean; aoAbrir?: () => void } = {}): boolean => {
+  const irParaTela = useCallback((id: string, opcoes: { substituir?: boolean; aoAbrir?: () => void; aoFicar?: () => void } = {}): boolean => {
     const atual = ctxRef.current;
     const recusar = (texto: string) => {
       (window as unknown as { __acnDeepLink?: unknown }).__acnDeepLink = null;
@@ -148,8 +153,10 @@ export function useNavegacao(entrada: EntradaDaNavegacao) {
     };
     if (!atual.ids.includes(id)) return recusar('Não encontrei a tela de destino.');
     if (!atual.podeVer(id)) return recusar(TEXTO_SEM_ACESSO);
-    const ficaOnde = id === telaRef.current && !registroDoRecado((window as unknown as { __acnDeepLink?: unknown }).__acnDeepLink, id);   // clicar na tela em que já se está não tira ninguém do detalhe
-    if (!ficaOnde && !sairSemPerguntar(() => { irParaTela(id, opcoes); })) return false;
+    const pedido = registroDoRecado((window as unknown as { __acnDeepLink?: unknown }).__acnDeepLink, id);
+    const destino = pedido ? montarEnderecoDoRegistroDaTela(id, pedido.tipo, pedido.chave) : enderecoEhDaTela(enderecoAtual(), id) ? enderecoAtual() : montarEndereco(id);
+    // clicar na tela em que já se está não tira ninguém do detalhe
+    if (!sairSemPerguntar(() => { irParaTela(id, opcoes); }, destino, id === telaRef.current && !pedido, opcoes.aoFicar)) return false;
     // Fase 3: o recado "abra este registro" (Menção, chat, aviso, vínculo) que é de um registro DESTA tela vira o endereço dele, num passo só; apaga-se o recado para a tela não
     // abrir o registro uma segunda vez (ela lê o endereço, ao montar ou já montada, pelo gancho `useRegistroNoEndereco`)
     const global = window as unknown as { __acnDeepLink?: unknown };
@@ -157,7 +164,7 @@ export function useNavegacao(entrada: EntradaDaNavegacao) {
     if (doRecado) global.__acnDeepLink = null;
     if (doRecado?.dica) guardarDicaDeAbertura(id, doRecado.tipo, doRecado.chave, doRecado.dica);   // a OS de uma Menção abre o Acompanhamento, não o resumo
     setTela(id); setBloqueio(null);
-    if (doRecado) irParaEndereco(montarEnderecoDoRegistroDaTela(id, doRecado.tipo, doRecado.chave), { substituir: !!opcoes.substituir });
+    if (doRecado) { irParaEndereco(destino, { substituir: !!opcoes.substituir }); restaurarJanela(id, doRecado.tipo, doRecado.chave); }
     // Fase 4: o endereço de agora já é desta tela (a aba aberta, ou a janela de um registro dela): fica como está. Clicar no menu na tela em que se está nunca derrubou a aba nem fechou a janela
     // (a tela não é montada de novo), e o endereço não pode contradizer isso passando a mostrar a tela sem aba.
     else if (!enderecoEhDaTela(enderecoAtual(), id)) irParaEndereco(montarEndereco(id), { substituir: !!opcoes.substituir });
@@ -179,10 +186,12 @@ export function useNavegacao(entrada: EntradaDaNavegacao) {
     };
     if (!atual.ids.includes(tela)) return recusar('Não encontrei a tela de destino.');
     if (!atual.podeVer(tela)) return recusar(TEXTO_SEM_ACESSO);
-    if (!sairSemPerguntar(() => { irParaRegistro(tela, tipo, chave, opcoes); })) return false;
+    const destino = montarEnderecoDoRegistroDaTela(tela, tipo, chave);
+    if (!sairSemPerguntar(() => { irParaRegistro(tela, tipo, chave, opcoes); }, destino)) return false;
     if (opcoes.dica) guardarDicaDeAbertura(tela, tipo, chave, opcoes.dica);
     setTela(tela); setBloqueio(null);
-    irParaEndereco(montarEnderecoDoRegistroDaTela(tela, tipo, chave), { substituir: !!opcoes.substituir });
+    irParaEndereco(destino, { substituir: !!opcoes.substituir });
+    restaurarJanela(tela, tipo, chave);
     return true;
   }, []);
 

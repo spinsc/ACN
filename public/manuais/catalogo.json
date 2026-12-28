@@ -13,7 +13,7 @@
       },
       {
         "data": "2026-12-27",
-        "texto": "O ✕ do card do Comercial e da licitação passou a perguntar antes de fechar com algo não salvo."
+        "texto": "O ✕ do card do Comercial e da licitação passou a perguntar antes de fechar e diz o que ainda não foi salvo. Minimizar, trocar de aba e o Voltar do navegador também não perdem nada calados."
       }
     ],
     "caminho": "manuais/primeiros-passos/index.html"
@@ -392,8 +392,12 @@
     "titulo": "Manual de Contratos e Atas (Licitações)",
     "descricao": "Passo a passo completo das atas de registro de preços e dos contratos que nascem das licitações vencidas, com fotos: a lista de Contratos e Atas e a fila A cadastrar, cadastrar o instrumento, os itens e o saldo (inclusive colar a lista do edital e puxar os itens da Formação de Preço), registrar empenhos (o saldo ao vivo e a adesão carona), as entregas, as notas fiscais com o acompanhamento do pagamento, os documentos, os aditivos de prazo e de quantidade e a vigência vencida, os quatro avisos do painel Avisos (vigência, entrega, ata sem empenho e pagamento atrasado) e como ajustar os dias deles, quem vê valores, o que trava cada passo e as dúvidas comuns.",
     "ordem": 5,
-    "atualizadoEm": "2026-12-26",
+    "atualizadoEm": "2026-12-27",
     "mudancas": [
+      {
+        "data": "2026-12-27",
+        "texto": "Cadastrar a ata ou o contrato pela janela da licitação pede para salvar antes, se houver mudança não salva. A janela da licitação passou a perguntar antes de fechar e diz o que falta salvar, e a licitação marcada como Vencida continua com o Salvar Alterações."
+      },
       {
         "data": "2026-12-26",
         "texto": "Contratos e Atas com o visual novo: abre em Lista, com os dados da ata ou do contrato ao lado; a Tabela de antes continua, com todas as colunas; no celular, Números e avisos. Nas janelas, o botão que grava vem primeiro. Nenhum botão nem campo saiu. Todas as fotos da tela foram refeitas."
@@ -775,6 +779,10 @@
     "ordem": 8,
     "atualizadoEm": "2026-12-27",
     "mudancas": [
+      {
+        "data": "2026-12-27",
+        "texto": "Fechar o card com algo não salvo pergunta antes e diz o que falta salvar. Minimizar guarda o que estava digitado, inclusive a nota da Área Livre."
+      },
       {
         "data": "2026-12-27",
         "texto": "O card passa sozinho de Empenhado para Faturado quando a entrega da última OP dele é confirmada. Os que já estavam entregues foram movidos."

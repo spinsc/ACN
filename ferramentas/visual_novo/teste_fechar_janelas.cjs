@@ -54,8 +54,8 @@ const CARD = {
   async abas() { await cena('card só olhando', card, async p => { for (const a of ['Arquivos', 'Informações', 'Andamento']) await clicar(p, AB + ' .acn-crm-ab-abas [role=tab]', a, 700).catch(() => {}); await clicar(p, X); confere('card só olhando as abas: o ✕ fecha direto', !await aberto(p) && !await quantas(p), await pergunta(p)); }); },
   async campo() { await cena('card mudado', card, async (p, b) => {
     b.gravacoes.length = 0; await titulo(p, ' mudado');
-    await clicar(p, X); confere('card mudado: o ✕ pergunta', NAO_SALVO.test(await pergunta(p)), await pergunta(p)); await responder(p, 'Cancelar'); confere('card mudado: Cancelar deixa aberto, com o texto', await aberto(p) && /mudado/.test(await p.evaluate(() => [...document.querySelectorAll('.acn-crm-ab-raiz input')].map(i => i.value).join('|'))));
-    await clicar(p, AB + ' .acn-crm-ab-rodape button', 'Fechar'); confere('card mudado: o Fechar do pé pergunta', NAO_SALVO.test(await pergunta(p)), await pergunta(p)); await responder(p, 'Sim, continuar'); confere('card mudado: confirmando, fecha sem gravar', !await aberto(p) && !b.gravacoes.some(g => g.tab === 'crm_oportunidades'), b.gravacoes);
+    await clicar(p, X); confere('card mudado: o ✕ pergunta', NAO_SALVO.test(await pergunta(p)), await pergunta(p)); await responder(p, 'Continuar na janela'); confere('card mudado: Cancelar deixa aberto, com o texto', await aberto(p) && /mudado/.test(await p.evaluate(() => [...document.querySelectorAll('.acn-crm-ab-raiz input')].map(i => i.value).join('|'))));
+    await clicar(p, AB + ' .acn-crm-ab-rodape button', 'Fechar'); confere('card mudado: o Fechar do pé pergunta', NAO_SALVO.test(await pergunta(p)), await pergunta(p)); await responder(p, 'Fechar sem salvar'); confere('card mudado: confirmando, fecha sem gravar', !await aberto(p) && !b.gravacoes.some(g => g.tab === 'crm_oportunidades'), b.gravacoes);
   }); },
   async salvar() { await cena('card salvo', card, async (p, b) => {
     b.gravacoes.length = 0; await titulo(p, ' novo'); await clicar(p, AB + ' .acn-crm-ab-salvar', '', 2500); confere('card salvo: gravou', b.gravacoes.some(g => g.tab === 'crm_oportunidades'), b.gravacoes);
@@ -66,8 +66,8 @@ const CARD = {
   }); },
   async minimizado() { await cena('card minimizado', card, async p => {
     await titulo(p, ' min'); await clicar(p, AB + ' button[aria-label="Minimizar"]'); await clicar(p, '.acn-crm-ab-min button[aria-label="Fechar"]');
-    confere('minimizado com mudança: o ✕ da barra pergunta', NAO_SALVO.test(await pergunta(p)), await pergunta(p)); await responder(p, 'Cancelar'); confere('a barra continua', await existe(p, '.acn-crm-ab-min'));
-    await clicar(p, '.acn-crm-ab-min button', 'Restaurar', 900); await clicar(p, X); confere('restaurado, o ✕ ainda pergunta', NAO_SALVO.test(await pergunta(p)), await pergunta(p)); await responder(p, 'Cancelar');
+    confere('minimizado com mudança: o ✕ da barra pergunta', NAO_SALVO.test(await pergunta(p)), await pergunta(p)); await responder(p, 'Continuar na janela'); confere('a barra continua', await existe(p, '.acn-crm-ab-min'));
+    await clicar(p, '.acn-crm-ab-min button', 'Restaurar', 900); await clicar(p, X); confere('restaurado, o ✕ ainda pergunta', NAO_SALVO.test(await pergunta(p)), await pergunta(p)); await responder(p, 'Continuar na janela');
   }); },
   async minimizadoLimpo() { await cena('card minimizado sem mudança', card, async p => {
     await clicar(p, AB + ' button[aria-label="Minimizar"]'); await clicar(p, '.acn-crm-ab-min button[aria-label="Fechar"]'); confere('minimizado sem mudança: fecha direto', !await existe(p, '.acn-crm-ab-min') && !await quantas(p), await pergunta(p));
@@ -103,8 +103,8 @@ const LICIT = {
   }); },
   async campo() { await cena('licitação mudada', licit, async (p, b) => {
     b.gravacoes.length = 0; await digitar(p, LC, 'Nome do Projeto', ' mudado');
-    await clicar(p, LX); confere('licitação mudada: o ✕ pergunta', NAO_SALVO.test(await pergunta(p)), await pergunta(p)); await responder(p, 'Cancelar'); confere('Cancelar deixa aberta', await existe(p, LC));
-    await clicar(p, LX); await responder(p, 'Sim, continuar'); confere('confirmando, fecha sem gravar', !await existe(p, LC) && !b.gravacoes.some(g => g.tab === 'licitacoes'), b.gravacoes);
+    await clicar(p, LX); confere('licitação mudada: o ✕ pergunta', NAO_SALVO.test(await pergunta(p)), await pergunta(p)); await responder(p, 'Continuar na janela'); confere('Cancelar deixa aberta', await existe(p, LC));
+    await clicar(p, LX); await responder(p, 'Fechar sem salvar'); confere('confirmando, fecha sem gravar', !await existe(p, LC) && !b.gravacoes.some(g => g.tab === 'licitacoes'), b.gravacoes);
   }); },
   async salvar() { await cena('licitação salva', licit, async (p, b) => {
     b.gravacoes.length = 0; await digitar(p, LC, 'Nome do Projeto', ' novo'); await clicar(p, LC + ' .acn-lic-rodape button', 'Salvar Alterações', 2500); confere('licitação salva: gravou', b.gravacoes.some(g => g.tab === 'licitacoes'), b.gravacoes);
@@ -112,7 +112,7 @@ const LICIT = {
   }); },
   async minimizada() { await cena('licitação minimizada', licit, async p => {
     await digitar(p, LC, 'Nome do Projeto', ' min'); await clicar(p, LC + ' button[aria-label="Minimizar"]'); await clicar(p, '.acn-lic-min button[aria-label="Fechar"]');
-    confere('minimizada com mudança: o ✕ da barra pergunta', NAO_SALVO.test(await pergunta(p)), await pergunta(p)); await responder(p, 'Cancelar');
+    confere('minimizada com mudança: o ✕ da barra pergunta', NAO_SALVO.test(await pergunta(p)), await pergunta(p)); await responder(p, 'Continuar na janela');
     await clicar(p, '.acn-lic-min button', 'Restaurar', 900); await clicar(p, LX); confere('restaurada, o ✕ ainda pergunta', NAO_SALVO.test(await pergunta(p)), await pergunta(p));
   }); },
   async epp() { await cena('licitação: botão que grava na hora', licit, async (p, b) => {

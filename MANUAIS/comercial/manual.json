@@ -6,6 +6,7 @@
   "ordem": 8,
   "atualizadoEm": "2026-12-27",
   "mudancas": [
+    { "data": "2026-12-27", "texto": "Fechar o card com algo não salvo pergunta antes e diz o que falta salvar. Minimizar guarda o que estava digitado, inclusive a nota da Área Livre." },
     { "data": "2026-12-27", "texto": "O card passa sozinho de Empenhado para Faturado quando a entrega da última OP dele é confirmada. Os que já estavam entregues foram movidos." },
     { "data": "2026-12-26", "texto": "Editar a OP: a NFS-e e a Empresa da nota de serviço passaram a ser gravadas (apareciam na janela e o salvar não as guardava). Quem digitou antes deve conferir." },
     { "data": "2026-12-26", "texto": "Primeira versão do manual. Inclui a regra nova: depois de a nota sair, o Comercial vê o valor e o número da nota, mas só um gerente ou o Admin muda." }

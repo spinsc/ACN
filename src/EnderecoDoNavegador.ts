@@ -39,9 +39,30 @@ function repassar(hash: string, origem: Origem): void {
   }
 }
 
+/** 27/12/2026: quem pode segurar a saída (uma janela com algo por salvar, PorGravar.tsx). Devolve nulo se não há o que perder, ou a pergunta feita à pessoa e o endereço em que se fica. */
+let guarda: ((hash: string, de: string) => { pergunta: Promise<boolean>; endereco: string } | null) | null = null;
+let passando = false;   // a pessoa já respondeu: este passo segue
+let porBaixo: () => string | null = () => null;
+export function guardarSaida(fn: typeof guarda, baixo: typeof porBaixo): void { guarda = fn; porBaixo = baixo; }
+/** O endereço da janela (card, licitação) que está aberta por baixo de uma OP, viagem ou demanda, ou nulo. */
+export const enderecoPorBaixo = (): string | null => porBaixo();
+
 function aoMudarPeloNavegador(): void {
   const hash = window.location.hash;
   if (hash === ultimoEndereco) return;
+  const saida = passando ? null : guarda?.(hash, ultimoEndereco);
+  passando = false;
+  if (saida) {
+    // o navegador já andou: a barra volta ao endereço da janela enquanto se pergunta, e o passo é refeito se a pessoa quiser sair. O passo de baixo passa a ser o que se recusou: se não for a
+    // própria tela, fechar a janela depois não pode voltar para ele (`recusado`, em temPassoAnterior)
+    const mudou = saida.endereco !== ultimoEndereco;
+    ultimoEndereco = saida.endereco;
+    const marca = ultimoEndereco.startsWith(hash.split('?')[0] + '/') ? MARCA : { ...MARCA, recusado: 1 };
+    try { window.history.pushState(marca, '', window.location.pathname + window.location.search + ultimoEndereco); } catch { /* sem histórico: a janela fica, só a barra não acompanha */ }
+    if (mudou) repassar(ultimoEndereco, 'sistema');   // a janela que estava por cima já fechou: quem a abre esquece dela
+    void saida.pergunta.then(pode => { if (pode) { passando = true; voltarUmPasso(); } });
+    return;
+  }
   ultimoEndereco = hash;
   repassar(hash, 'navegador');
 }
@@ -88,10 +109,15 @@ export function irParaEndereco(hash: string, opcoes: { substituir?: boolean } = 
 export function abrirComoLink(hash: string): void {
   if (typeof window === 'undefined') return;
   if (hash === window.location.hash) return;
-  const url = window.location.pathname + window.location.search + hash;
-  try { window.history.pushState(MARCA, '', url); } catch { window.location.hash = hash; return; }   // sem a API do histórico: o `#` novo avisa pelo próprio navegador
-  ultimoEndereco = hash;
-  repassar(hash, 'navegador');
+  const seguir = () => {
+    const url = window.location.pathname + window.location.search + hash;
+    try { window.history.pushState(MARCA, '', url); } catch { window.location.hash = hash; return; }   // sem a API do histórico: o `#` novo avisa pelo próprio navegador
+    ultimoEndereco = hash;
+    repassar(hash, 'navegador');
+  };
+  const saida = guarda?.(hash, ultimoEndereco);   // 27/12/2026: o selo do frete na OP aberta por cima do card e os avisos do painel também tiram a janela da tela
+  if (saida) void saida.pergunta.then(pode => { if (pode) seguir(); });
+  else seguir();
 }
 
 /** Tira o endereço da barra (sair do sistema): a próxima pessoa que entrar neste computador não pode parar na tela da anterior. */
@@ -105,7 +131,7 @@ export function zerarEndereco(): void {
 export function temPassoAnterior(): boolean {
   if (typeof window === 'undefined') return false;
   const estado = window.history.state;
-  return !!estado && estado.acn === 1;
+  return !!estado && estado.acn === 1 && !estado.recusado;
 }
 
 /**

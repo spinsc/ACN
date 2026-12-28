@@ -18,7 +18,7 @@ export type RespostaDeSaida = 'continuar' | 'descartar' | 'salvar';
 export type Escolha = { id: string; rotulo: string; principal?: boolean };
 type Pedido = {
   id: number; tipo: 'confirmar' | 'texto' | 'saida' | 'escolha'; texto: string; padrao?: string;
-  podeSalvar?: boolean; salvarDesligado?: boolean; parte?: string; opcoes?: Escolha[];
+  podeSalvar?: boolean; salvarDesligado?: boolean; parte?: string; itens?: string[]; aba?: boolean; motivo?: string; opcoes?: Escolha[];
   perigo: boolean; resolver(v: unknown): void;
   foco: Element | null; selecao: Range[];
 };
@@ -119,10 +119,11 @@ export function semPerguntarDeNovo(fazer: () => void) {
   try { fazer(); } finally { jaRespondido = false; }
 }
 
-/** A pergunta do clique fora de uma janela com algo por salvar. Sem um salvar (janela de ação), só há "continuar" e "descartar". */
-export function perguntarSaida(o: { podeSalvar: boolean; salvarDesligado: boolean; parte?: string }): Promise<RespostaDeSaida> {
+/** A pergunta do clique fora de uma janela com algo por salvar. Sem um salvar (janela de ação), só há "continuar" e "descartar". `itens` = o nome do que se perde (PorGravar.tsx);
+ *  `aba` = sai só da aba, não da janela; `motivo` = por que a janela vai fechar. */
+export function perguntarSaida(o: { podeSalvar: boolean; salvarDesligado: boolean; parte?: string; itens?: string[]; aba?: boolean; motivo?: string }): Promise<RespostaDeSaida> {
   return new Promise(resolve => {
-    pedidos = [...pedidos, { id: ++seq, tipo: 'saida', texto: '', perigo: true, podeSalvar: o.podeSalvar, salvarDesligado: o.salvarDesligado, parte: o.parte, resolver: resolve, ...guardarFoco() }];
+    pedidos = [...pedidos, { id: ++seq, tipo: 'saida', texto: '', perigo: true, ...o, resolver: resolve, ...guardarFoco() }];
     avisar();
   });
 }
@@ -184,7 +185,7 @@ function JanelaSaida({ p }: { p: Pedido }) {
   const refContinuar = useRef<HTMLButtonElement>(null);
   useEffect(() => { const t = setTimeout(() => refContinuar.current?.focus(), 30); return () => clearTimeout(t); }, [p.id]);
   const continuar = () => responder(p, 'continuar');
-  const titulo = p.podeSalvar ? 'Salvar antes de fechar?' : 'Fechar sem salvar?';
+  const titulo = p.podeSalvar ? 'Salvar antes de fechar?' : p.aba ? 'Sair desta aba sem salvar?' : 'Fechar sem salvar?';
   return (
     <div className="acn-dialogo-fundo acn-vn" onMouseDown={e => { if (e.target === e.currentTarget) continuar(); }}
       onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); continuar(); } }}>
@@ -193,17 +194,17 @@ function JanelaSaida({ p }: { p: Pedido }) {
           <div className="acn-dialogo-icone perigo"><Svg d={ICONE.atencao} size={20} /></div>
           <div className="acn-dialogo-texto">
             <h4>{titulo}</h4>
-            <p>{p.podeSalvar
+            {p.itens ? <><p>{p.motivo ? p.motivo + ' ' : ''}Ainda não foi salvo e se perde:</p><ul>{p.itens.map(i => <li key={i}>{i}</li>)}</ul></> : <p>{p.podeSalvar
               ? 'O que você digitou ou mudou nesta janela ainda não foi salvo.'
               : p.parte
                 ? `O que você escreveu em um bloco com botão próprio (“${p.parte}”) ainda não foi gravado e se perde. Continue na janela e grave esse bloco antes.`
-                : 'O que você digitou ou mudou nesta janela ainda não foi gravado e se perde. Para gravar, continue na janela e use o botão dela.'}</p>
+                : 'O que você digitou ou mudou nesta janela ainda não foi gravado e se perde. Para gravar, continue na janela e use o botão dela.'}</p>}
             {p.podeSalvar && p.salvarDesligado && <p className="acn-dialogo-falta">Para salvar falta preencher algo obrigatório: continue na janela.</p>}
           </div>
         </div>
         <div className="acn-dialogo-rodape">
-          <button type="button" ref={refContinuar} className="acn-dialogo-btn secundario" onClick={continuar}>Continuar na janela</button>
-          <button type="button" className="acn-dialogo-btn perigo" onClick={() => responder(p, 'descartar')}>Fechar sem salvar</button>
+          <button type="button" ref={refContinuar} className="acn-dialogo-btn secundario" onClick={continuar}>{p.aba ? 'Continuar nesta aba' : 'Continuar na janela'}</button>
+          <button type="button" className="acn-dialogo-btn perigo" onClick={() => responder(p, 'descartar')}>{p.aba ? 'Sair sem salvar' : 'Fechar sem salvar'}</button>
           {p.podeSalvar && (
             <button type="button" className="acn-dialogo-btn primario" disabled={p.salvarDesligado} onClick={() => responder(p, 'salvar')}>Salvar e fechar</button>
           )}

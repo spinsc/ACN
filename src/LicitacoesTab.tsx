@@ -22,6 +22,7 @@ import { CampoTelefone } from './CampoTelefone';
 import { conferirContatoDeLicitacao, mensagemContatoDaLicitacao } from './ContatoObrigatorio';
 import { podeExcluirLicitacao, bloqueiosDeExclusao } from './ExclusaoDeCard';
 import { Botao, Chips, Faixa, SelectMultiplo, hojeISO } from './Interface';
+import { podeSairSemGravar, restaurarJanela } from './PorGravar';
 import { useRegistroNoEndereco, lerPorCodigo } from './RegistroNoEndereco'; // 26/11/2026 (Fase 3 do plano de endereços): a licitação aberta tem endereço próprio
 import { useAbaNoEndereco } from './AbaNoEndereco';   // L1 (30/11/2026): Processos, Relatório e Últimas visualizadas são abas com endereço
 import { combinaBusca } from './SearchUtils';
@@ -497,13 +498,14 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
     fechar: () => setContratoAberto(null),
   });
   /** O instrumento acabou de ser gravado (e relido): entra na lista, e o recém-cadastrado abre na própria página. */
-  const aoGravarInstrumento = (linha: Instrumento) => {
+  const aoGravarInstrumento = async (linha: Instrumento) => {
     const eraNovo = !instrumentos.some(x => x.id === linha.id);
     substituirInstr(linha);
     setContratoAberto(c => c && c.id === linha.id ? { ...c, ...linha } : c);
     setFormInstrumento(null);
     if (eraNovo) {
-      const f = fecharLicitacaoRef.current; if (f) f(); else setSelected(null);   // cadastrou pela janela da licitação: a janela se fecha como pelo X (marca como lido)
+      if (!await podeSairSemGravar()) return;   // há algo por salvar na janela da licitação: ela fica
+      fecharLicitacao();   // cadastrou pela janela da licitação: ela se fecha
       setContratoAberto(linha);
     }
   };
@@ -517,10 +519,16 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
     substituirInstr(linha);
     setContratoAberto(c => c && c.id === linha.id ? { ...c, ...linha } : c);
   };
-  const abrirInstrumentoDaJanela = (i: Instrumento) => {
-    const f = fecharLicitacaoRef.current; if (f) f(); else setSelected(null);
-    setContratoAberto(i);
+  const fecharLicitacao = () => { if (!selected) return; const f = fecharLicitacaoRef.current; if (f) f(); else setSelected(null); };   // como pelo X (marca como lido)
+  /** A página da ata ou do contrato toma o lugar da janela da licitação, também da minimizada: com algo por salvar nela, pergunta antes. */
+  const abrirInstrumento = async (i: Instrumento) => { if (await podeSairSemGravar()) { fecharLicitacao(); setContratoAberto(i); } };
+  /** Com outra licitação minimizada e algo por salvar nela, abrir esta pergunta antes. A mesma volta à tela. Todo clique que abre licitação passa por aqui. */
+  const abrirLicitacao = async (l: Licitacao) => {
+    if (selected?.id !== l.id && !await podeSairSemGravar()) return;
+    setSelected(l); restaurarJanela('licitacoes', 'licitacao', l.id);
   };
+  const abrirLicitacaoRef = useRef(abrirLicitacao);
+  abrirLicitacaoRef.current = abrirLicitacao;
   /** Clicar na aba em que já está, com a página de um instrumento aberta, volta à lista (o mesmo que o "Voltar" da página). */
   const trocarAba = (id: string) => { if (contratoAberto && (id === 'contratos_atas' || id === aba)) { setContratoAberto(null); return; } setAba(id); };
 
@@ -536,7 +544,7 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
       if (!pend || pend.contexto !== 'licitacao') return;
       (window as any).__acnDeepLink = null; // any-ok: recado entre telas, guardado na janela
       supabase.from('licitacoes').select('*').eq('id', pend.contextoId).maybeSingle()
-        .then(({ data }) => { if (data) setSelected(data); });
+        .then(({ data }) => { if (data) void abrirLicitacaoRef.current(data); });
     };
     tentarAbrir();
     window.addEventListener('acn:abrir-registro', tentarAbrir);
@@ -831,22 +839,22 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
               aoVoltar={() => setContratoAberto(null)} podeEditar={isAnalista} aoRelerInstrumento={relerInstrumentoAberto}
               aoEditar={() => setFormInstrumento({ licitacao: licitacoes.find(l => l.id === contratoAberto.licitacao_id) || null!, instrumento: contratoAberto })}
               aoCadastrarOutro={() => { const l = licitacoes.find(x => x.id === contratoAberto.licitacao_id); if (l) setFormInstrumento({ licitacao: l }); }}
-              aoAbrirLicitacao={() => { const l = licitacoes.find(x => x.id === contratoAberto.licitacao_id); if (l) setSelected(l); }}
+              aoAbrirLicitacao={() => { const l = licitacoes.find(x => x.id === contratoAberto.licitacao_id); if (l) void abrirLicitacao(l); }}
             />
           ) : (
             <ContratosAtasTab
               instrumentos={instrumentos} carregando={carregandoInstr} erro={erroInstr} erroValores={erroValoresInstr} recarregar={recarregarInstr}
               licitacoes={licitacoes} carregandoLicitacoes={loading} erroLicitacoes={erroLista}
               verValores={verValores} podeCadastrar={isAnalista}
-              aoAbrirInstrumento={setContratoAberto}
+              aoAbrirInstrumento={abrirInstrumento}
               aoCadastrar={(l: Licitacao) => setFormInstrumento({ licitacao: l })}
-              aoAbrirLicitacao={setSelected}
+              aoAbrirLicitacao={(l: Licitacao) => void abrirLicitacao(l)}
               visao={visaoDosContratos} escolhido={contratoEscolhido} onEscolher={setContratoEscolhido}
             />
           )}
         </TelaSobDemanda>
       ) : vistaRelatorio ? (
-        <RelatorioStatus licitacoes={licitacoes} loading={loading && !licitacoes.length} onOpenLicit={setSelected} markupPorLicit={markupPorLicit} verValores={verValores} />
+        <RelatorioStatus licitacoes={licitacoes} loading={loading && !licitacoes.length} onOpenLicit={abrirLicitacao} markupPorLicit={markupPorLicit} verValores={verValores} />
       ) : naLista ? (
         <ListaDetalhe<Licitacao> itens={lista} chave={l => l.id} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de licitações" aviso={vazio ?? undefined}
           grupos={gruposDaLista} grupoDe={gruposDaLista && (l => grupoDaLicitacao.get(l.id) ?? '')} avisoFora={loading || erroLista ? null : undefined}
@@ -855,7 +863,7 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
           // a licitação de agora, mesmo que o filtro a esconda: a que acabou de mudar de situação não pode aparecer com a antiga
           detalhe={l0 => { const l = licitacoes.find(x => x.id === l0.id) ?? l0; return (
             <DetalheDaLicitacao l={l} naoLida={licitacoesNaoLidas.has(String(l.id))} markup={markupPorLicit[l.id]} analises={analisesPendentesPorLicit[l.id] ?? []} verValores={verValores}
-              instrumentos={instrumentosDaLicitacao(instrumentos, l.id)} erroInstrumentos={erroInstr} aoAbrir={() => setSelected(l)} aoAbrirInstrumento={setContratoAberto} />
+              instrumentos={instrumentosDaLicitacao(instrumentos, l.id)} erroInstrumentos={erroInstr} aoAbrir={() => void abrirLicitacao(l)} aoAbrirInstrumento={abrirInstrumento} />
           ); }} />
       ) : visaoAgora === 'numeros' ? numeros : (
         <>
@@ -863,9 +871,9 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
           {vazio ?? (gruposPeriodo ? gruposPeriodo.map((g, i) => (
             <section key={i} className="acn-licv-grupo">
               <h3><span>{g.label}</span><em>{g.itens.length}</em></h3>
-              <TabelaDeLicitacoes licitacoes={g.itens} naoLidas={licitacoesNaoLidas} markup={markupPorLicit} aoAbrir={setSelected} rotulo={g.label} />
+              <TabelaDeLicitacoes licitacoes={g.itens} naoLidas={licitacoesNaoLidas} markup={markupPorLicit} aoAbrir={abrirLicitacao} rotulo={g.label} />
             </section>
-          )) : <TabelaDeLicitacoes licitacoes={lista} naoLidas={licitacoesNaoLidas} markup={markupPorLicit} aoAbrir={setSelected} rotulo="Licitações" />)}
+          )) : <TabelaDeLicitacoes licitacoes={lista} naoLidas={licitacoesNaoLidas} markup={markupPorLicit} aoAbrir={abrirLicitacao} rotulo="Licitações" />)}
         </>
       )}
       </TelaVn>
@@ -887,7 +895,7 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
           instrumentosLidos={!carregandoInstr && !erroInstr}
           verValores={verValores}
           aoCadastrarInstrumento={() => setFormInstrumento({ licitacao: selected })}
-          aoAbrirInstrumento={abrirInstrumentoDaJanela}   // 26/11/2026 (Fase 3): a janela guarda a licitação que recebeu ao abrir; trocar de licitação pelo endereço sem desmontá-la mostraria os dados da anterior
+          aoAbrirInstrumento={abrirInstrumento}   // 26/11/2026 (Fase 3): a janela guarda a licitação que recebeu ao abrir; trocar de licitação pelo endereço sem desmontá-la mostraria os dados da anterior
           licit={selected}
           fecharRef={fecharLicitacaoRef}
           currentUser={currentUser}

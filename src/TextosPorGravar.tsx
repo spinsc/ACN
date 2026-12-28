@@ -25,7 +25,7 @@ export function useTextosPorGravar(textos: TextoPorGravar[]) {
   const conta = abertos.length ? JSON.stringify(abertos.map(t => t.texto)) : '';
   useEffect(() => { avisarAlteracao(ref.current, '', conta); }, [conta]);
   const podeSair = async () => { const pergunta = perguntaDeSaida(textos); return !pergunta || await confirmar(pergunta); };
-  return { marca: <span ref={ref} hidden />, podeSair };
+  return { marca: <span ref={ref} hidden />, podeSair, ha: abertos.length > 0, indo: abertos.length > 0 && abertos.every(t => t.indo) };
 }
 
 /** O texto de UMA caixa guardado no painel, e não na caixa: recolher, filtrar ou reler a lista não o perde. `texto` nulo = ninguém escreveu nada; `outros` = há outra caixa por gravar. */

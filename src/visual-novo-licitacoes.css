@@ -145,7 +145,7 @@ html body .acn-vn .acn-lic-rodape > .acn-input.acn-lic-mudar:not(#acn) { flex: 0
 .acn-vn .acn-lic-status-cor { color: var(--acn-vn-tinta); }
 .acn-vn .acn-lic-divisor { width: 8px; background: var(--acn-vn-linha); }
 .acn-vn .acn-lic-divisor:is(:hover, .arrastando) { background: var(--acn-vn-halo); }
-.acn-lic-min.acn-vn { gap: 12px; padding: 10px 22px; background: var(--acn-vn-folha); border-top: 1px solid var(--acn-vn-linha); }
+.acn-lic-min.acn-vn { gap: 12px; padding: 10px 92px 10px 22px; /* o balão do chat ficava em cima do ✕ */ background: var(--acn-vn-folha); border-top: 1px solid var(--acn-vn-linha); }
 .acn-vn .acn-lic-min-txt { flex-wrap: wrap; font-size: 14px; color: var(--acn-vn-tinta); }
 .acn-vn .acn-lic-min-st { text-transform: none; font-size: 13px; color: var(--acn-vn-apagado); }
 /* o lado das abas */

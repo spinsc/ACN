@@ -267,7 +267,7 @@ html body .acn-vn .acn-crm-ab-abas .acn-aba.destacada:not(#acn) { background: va
 .acn-vn .acn-crm-ab-item.nao-lido { border-color: var(--acn-vn-atencao-borda); background: var(--acn-vn-atencao-claro); }
 .acn-vn .acn-crm-ab-item-txt { font-size: 14px; color: var(--acn-vn-tinta); }
 .acn-vn .acn-crm-ab-item-arq { font-size: 14px; color: var(--acn-vn-link); word-break: normal; overflow-wrap: anywhere; }
-.acn-crm-ab-min.acn-vn { padding: 10px 22px; border-top: 1px solid var(--acn-vn-linha); background: var(--acn-vn-folha); }
+.acn-crm-ab-min.acn-vn { padding: 10px 92px 10px 22px; /* o balão do chat ficava em cima do ✕ */ border-top: 1px solid var(--acn-vn-linha); background: var(--acn-vn-folha); }
 .acn-vn .acn-crm-ab-min-txt { font-size: 15px; color: var(--acn-vn-tinta); }
 .acn-vn .acn-msp { border-color: var(--acn-vn-borda); border-radius: 8px; }
 html body .acn-vn .acn-msp .acn-b.acn-msp-bt:not(#acn) { min-width: 34px; min-height: 32px; border-radius: 0; background: var(--acn-vn-folha); color: var(--acn-vn-texto); font-size: 16px; }

@@ -11,7 +11,7 @@
 **Passo a passo**
 
 1. Abra **Comercial › Licitações › Contratos e Atas** e a visão **A cadastrar** (ou, na janela da licitação vencida, o botão **Cadastrar ata ou contrato** do quadro **Atas e contratos**).
-2. Na linha da licitação, clique em **Cadastrar ata ou contrato**. A janela abre **já preenchida com o que a licitação sabe** (empresa, órgão, prazo de entrega, fluxo e destino).
+2. Na linha da licitação, clique em **Cadastrar ata ou contrato**. A janela abre **já preenchida com o que a licitação sabe** (empresa, órgão, prazo de entrega, fluxo e destino). Se houver mudança não salva na janela da licitação, o sistema pede para **Salvar Alterações** antes: o cadastro parte do que está salvo.
 3. Escolha o **Tipo \*** (**Ata de registro de preços** ou **Contrato**) e escreva o **Número \*** (por exemplo, 012/2026).
 4. Confira a **Empresa que fatura \*** (ACN ou Detech), o **Órgão gerenciador** e a **Esfera**. Se quiser, escolha o **Responsável (opcional)**: ele recebe os avisos junto com o perfil Licitações.
 5. Em **Vigência**, preencha a **Data de assinatura**, o **Início da vigência** e o **Fim da vigência \*** (é com ele que o sistema avisa o vencimento). Deixe a **Situação** em **Em vigor** e marque **Pode ser prorrogada (renovação)** se o edital permite.

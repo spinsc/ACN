@@ -191,7 +191,7 @@ const FASE3 = [
     janela: '.acn-crm-ab-fundo', titulo: '.acn-crm-ab-titulo', fechar: '.acn-crm-ab-acoes button[aria-label="Fechar"]', copiar: '.acn-crm-ab-acoes button[aria-label="Copiar o link deste card"]', acoes: '.acn-crm-ab-acoes' },
   { tipo: 'pedido', tela: 'compras', nome: 'compras', menu: 'Compras', aba: 'Compras · ACN', rotulo: 'o pedido de compra', de: 'do pedido', contextoMencao: 'compra', abaMencao: 'compras',
     tabela: 'pcp_pedidos_compra', colunas: 'id,numero_pedido', filtro: 'numero_pedido=not.is.null', ordem: 'numero_pedido.desc', esperado: (r) => 'Mesa de Cotações — ' + r.numero_pedido,
-    janela: '[role="dialog"][aria-label="Mesa de cotações"]', titulo: '.modal-title', fechar: null, copiar: '[role="dialog"][aria-label="Mesa de cotações"] button[aria-label="Copiar o link deste pedido"]', acoes: '[role="dialog"][aria-label="Mesa de cotações"] .acn-modal-cab' },
+    janela: '[role="dialog"][aria-label="Mesa de cotações"]', titulo: '.acn-vn-titulo-linha h1', fechar: null, copiar: '[role="dialog"][aria-label="Mesa de cotações"] button[aria-label="Copiar o link deste pedido"]', acoes: '[role="dialog"][aria-label="Mesa de cotações"] .acn-modal-cab' },
   { tipo: 'os', tela: 'sac', nome: 'sac', menu: 'SAC', aba: 'SAC · ACN', rotulo: 'a OS', de: 'da OS', contextoMencao: 'sac', abaMencao: 'sac',
     tabela: 'sac_ordens_servico', colunas: 'id,numero_os', filtro: 'numero_os=not.is.null', ordem: 'data_abertura.desc', esperado: (r) => 'Resumo da OS ' + r.numero_os,
     janela: '[role="dialog"][aria-label^="Resumo da OS"]', titulo: null, fechar: '[role="dialog"][aria-label^="Resumo da OS"] button[aria-label="Fechar"]', copiar: '[role="dialog"][aria-label^="Resumo da OS"] button[aria-label="Copiar o link desta OS"]', acoes: '[role="dialog"][aria-label^="Resumo da OS"] .acn-opl-cab-acoes' },
@@ -3099,12 +3099,12 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     await espera(300);
     await page.keyboard.press('Escape'); await espera(800);
     let p = await page.evaluate(() => ({ janela: !!document.querySelector('.acn-lic-cont'), pergunta: (document.querySelector('.acn-dialogo') || {}).innerText || '' }));
-    confere('Esc com alteração por salvar: a janela fica e pergunta antes de fechar', p.janela && /não foram salvas/.test(p.pergunta), JSON.stringify(p));
+    confere('Esc com alteração por salvar: a janela fica e pergunta antes de fechar', p.janela && /Dados da licitação/.test(p.pergunta), JSON.stringify(p));
     await page.keyboard.press('Escape'); await espera(700);
     p = await page.evaluate(() => ({ janela: !!document.querySelector('.acn-lic-cont'), pergunta: !!document.querySelector('.acn-dialogo') }));
     confere('Esc na pergunta cancela a pergunta e mantém a janela', p.janela && !p.pergunta, JSON.stringify(p));
     await page.keyboard.press('Escape'); await espera(700);
-    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-dialogo button')].find(x => /Fechar mesmo|Confirmar|OK|Sim/i.test(x.innerText)) || document.querySelector('.acn-dialogo .acn-b.primario, .acn-dialogo button:last-child'); b && b.click(); });
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-dialogo button')].find(x => /Fechar sem salvar/i.test(x.innerText)) || document.querySelector('.acn-dialogo .acn-b.primario, .acn-dialogo button:last-child'); b && b.click(); });
     await esperarSemJanela3(page, F); await espera(800);
     j = await lerJanela();
     confere('confirmar o aviso fecha a janela e devolve o endereço da lista', !j.aberta && j.hash === '#/licitacoes?tipo=todos', JSON.stringify(j));
